@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { clamp } from "./track.ts";
 import type { Track } from "./track.ts";
+import { MissileObstacles } from "./missile-obstacles.ts";
 import { roadFrame, roadStrip, roadStations } from "./road-cross-section.ts";
 
 export {
@@ -152,11 +153,13 @@ function contact(
 /** Physical top faces only: route eligibility and checkpoints belong to Race. */
 export class RoadSurface {
   readonly lowestRoadY: number;
+  readonly missileObstacles: MissileObstacles;
   private readonly root: SurfaceNode;
   private readonly triangles: readonly SurfaceTriangle[];
 
   constructor(track: Track) {
     const triangles: SurfaceTriangle[] = [];
+    this.missileObstacles = new MissileObstacles(track);
     const stations = roadStations(track);
     for (let i = 0; i < stations.length - 1; i++) {
       const u = stations[i];
@@ -168,6 +171,14 @@ export class RoadSurface {
           stations[i + 1] * track.length -
           (stations[i + 1] === track.config.jump ? 0.000001 : 0);
         const b = roadFrame(track, bStation, branch);
+        this.missileObstacles.addSpan(
+          a,
+          b,
+          u * track.length,
+          bStation,
+          branch,
+          i,
+        );
         const leftA = clamp(-a.width, a.clipMin, a.clipMax);
         const rightA = clamp(a.width, a.clipMin, a.clipMax);
         const leftB = clamp(-b.width, b.clipMin, b.clipMax);

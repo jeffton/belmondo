@@ -1,10 +1,11 @@
+import { MISSILE_RANGE } from "./missile-aim.ts";
 import { toMetres } from "./units.ts";
 
 // Cutout instrument pictograms keep each silhouette distinct even without tint.
 export const WEAPON_UI = {
   MISSILE: {
     color: "#ff535b",
-    description: `Homing missile / ${Math.round(toMetres(220))} m lock`,
+    description: `Homing missile / ${Math.round(toMetres(MISSILE_RANGE))} m lock`,
     glyph:
       '<path d="M43 5 29 9 19 18 11 19 6 25 14 26 6 35 15 34 13 42 21 35 24 40 29 34 30 26 39 17Z"/>',
   },

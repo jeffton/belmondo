@@ -21,6 +21,13 @@ import { advanceRacerBodies } from "./race-motion.ts";
 import { resolveRaceContacts } from "./race-collisions.ts";
 import { settleFinishCrossings } from "./race-progress.ts";
 import { advanceOrdnance } from "./race-ordnance.ts";
+import {
+  chooseMissileAim,
+  missileLaunchDirection,
+  missileSpeed,
+  MISSILE_LIFE,
+  type MissileAim,
+} from "./missile-aim.ts";
 import type { Track } from "./track.ts";
 import type { TrackPickup } from "./pickups.ts";
 import type { RoadSurface } from "./road-surface.ts";
@@ -161,6 +168,14 @@ export class Race {
   declare laps: number[];
   declare racers: Racer[];
   declare player: Racer;
+  private missileAim: MissileAim | null = null;
+
+  get missileTarget() {
+    return this.player.weapon === "MISSILE" && !this.finished
+      ? (this.missileAim?.target ?? null)
+      : null;
+  }
+
   constructor(
     track: Track,
     craft = 0,
@@ -381,7 +396,10 @@ export class Race {
       return;
     r.weapon = null;
     r.shield = Math.min(100, r.shield + 10);
-    if (r.id === 0) this.events.push({ kind: "scrap" });
+    if (r.id === 0) {
+      this.missileAim = null;
+      this.events.push({ kind: "scrap" });
+    }
   }
   fire(r = this.player) {
     if (
@@ -407,6 +425,28 @@ export class Race {
         owner: r.id,
         life: 14,
       });
+    } else if (weapon === "MISSILE") {
+      const aim = chooseMissileAim(
+        this,
+        r,
+        r === this.player ? this.missileAim?.target : undefined,
+      );
+      if (r === this.player) this.missileAim = null;
+      if (aim?.target === this.player)
+        this.emit("incoming", "MISSILE LOCK / INCOMING");
+      this.shots.push({
+        s: r.s,
+        x: r.x,
+        branch: r.branch,
+        owner: r.id,
+        target: aim?.target.id,
+        position: r.position.clone(),
+        velocity: missileLaunchDirection(r, aim).multiplyScalar(
+          missileSpeed(this),
+        ),
+        type: weapon,
+        life: MISSILE_LIFE,
+      });
     } else {
       const forward = new THREE.Vector3(Math.sin(r.yaw), 0, Math.cos(r.yaw));
       const right = new THREE.Vector3(forward.z, 0, -forward.x);
@@ -422,44 +462,23 @@ export class Race {
           };
         })
         .filter((t) => t.d > 0 && t.height < 12);
-      const target = targets
-        .filter(
-          (t) => t.d < 220 && t.side < t.d * 0.6 && t.r.branch === r.branch,
+      for (const target of targets)
+        if (
+          target.d < 90 &&
+          target.side < 10 &&
+          this.pulsePathClear(r, target.r)
         )
-        .sort((a, b) => a.d - b.d)[0];
-      if (weapon === "PULSE") {
-        for (const target of targets)
-          if (
-            target.d < 90 &&
-            target.side < 10 &&
-            this.pulsePathClear(r, target.r)
-          )
-            this.damage(target.r, 18, "PULSE");
-        this.shots.push({
-          s: r.s,
-          x: r.x,
-          branch: r.branch,
-          position: r.position.clone(),
-          owner: r.id,
-          type: weapon,
-          direction: forward,
-          life: 0.35,
-        });
-      } else {
-        if (target?.r.id === 0)
-          this.emit("incoming", "MISSILE LOCK / INCOMING");
-        this.shots.push({
-          s: r.s,
-          x: r.x,
-          branch: r.branch,
-          owner: r.id,
-          target: target?.r.id,
-          position: r.position.clone(),
-          velocity: forward.clone().multiplyScalar(320 * this.classSpec.pace),
-          type: weapon,
-          life: 3,
-        });
-      }
+          this.damage(target.r, 18, "PULSE");
+      this.shots.push({
+        s: r.s,
+        x: r.x,
+        branch: r.branch,
+        position: r.position.clone(),
+        owner: r.id,
+        type: weapon,
+        direction: forward,
+        life: 0.35,
+      });
     }
   }
   advanceFinishers(dt: number) {
@@ -588,8 +607,14 @@ export class Race {
       classDt,
       finishCrossings,
     );
-    advanceOrdnance(this, dt, classDt);
+    advanceOrdnance(this, dt, classDt, previousPositions);
     settleFinishCrossings(this, finishCrossings, dt);
+    this.missileAim =
+      this.player.weapon === "MISSILE" &&
+      !this.finished &&
+      !this.player.recoveredThisStep
+        ? chooseMissileAim(this, this.player, this.missileAim?.target)
+        : null;
   }
   get position() {
     if (this.resultPosition !== null) return this.resultPosition;

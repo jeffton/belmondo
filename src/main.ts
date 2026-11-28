@@ -932,7 +932,7 @@ function animate(now: number) {
       }
       race.events.length = 0;
     }
-    world.draw(race, paused ? 0 : dt, false, controls.steeringKind);
+    world.draw(race, paused ? 0 : dt, false, controls.steeringKind, paused);
   }
   if (state === "results") podiumTrophy.draw(dt);
   updateAdaptiveQuality(dt);

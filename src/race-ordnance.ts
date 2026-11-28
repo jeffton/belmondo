@@ -1,38 +1,76 @@
-import { clamp } from "./track.ts";
-import type { Race } from "./race.ts";
+import type { Vector3 } from "three";
+import {
+  missileHitFraction,
+  missileObstruction,
+  steerMissile,
+} from "./missile-aim.ts";
+import type { MissileShot, Race, Racer } from "./race.ts";
 
-export function advanceOrdnance(race: Race, dt: number, classDt: number) {
-  const { pace } = race.classSpec;
+function advanceMissile(
+  race: Race,
+  shot: MissileShot,
+  dt: number,
+  classDt: number,
+  fraction: number,
+  previousPositions: ReadonlyMap<Racer, Vector3>,
+) {
+  steerMissile(race, shot, classDt);
+  const from = shot.position;
+  const to = from.clone().addScaledVector(shot.velocity, dt);
+  const obstruction = missileObstruction(race, from, to);
+  let impact = obstruction;
+  let hit: Racer | undefined;
+  for (const target of race.racers) {
+    if (
+      target.id === shot.owner ||
+      target.eliminated ||
+      target.finished ||
+      target.recoveredThisStep
+    )
+      continue;
+    const before = previousPositions.get(target) ?? target.position;
+    const end =
+      fraction === 1
+        ? target.position
+        : before.clone().lerp(target.position, fraction);
+    const t = missileHitFraction(from, to, before, end);
+    if (t >= impact || t > 1) continue;
+    if (
+      missileObstruction(
+        race,
+        from.clone().lerp(to, t),
+        before.clone().lerp(end, t),
+      ) <= 1
+    )
+      continue;
+    impact = t;
+    hit = target;
+  }
+  from.lerp(to, Math.min(1, impact));
+  if (impact <= 1) {
+    if (hit) race.damage(hit, 28, "MISSILE");
+    shot.life = 0;
+  }
+}
+
+export function advanceOrdnance(
+  race: Race,
+  dt: number,
+  classDt: number,
+  previousPositions: ReadonlyMap<Racer, Vector3>,
+) {
   for (const shot of race.shots) {
-    shot.life -= classDt;
-    if (shot.type !== "MISSILE") continue;
-    const previous = shot.position.clone();
-    const candidate = race.racers[shot.target!];
-    const target =
-      candidate && !candidate.eliminated && !candidate.finished
-        ? candidate
-        : null;
-    if (target) {
-      const desired = target.position.clone().sub(shot.position).normalize();
-      shot.velocity
-        .lerp(desired.multiplyScalar(320 * pace), 1 - Math.exp(-classDt * 3))
-        .normalize()
-        .multiplyScalar(320 * pace);
-    }
-    shot.position.addScaledVector(shot.velocity, dt);
-    if (target) {
-      const segment = shot.position.clone().sub(previous);
-      const t = clamp(
-        target.position.clone().sub(previous).dot(segment) / segment.lengthSq(),
-        0,
-        1,
+    const step = Math.min(classDt, shot.life);
+    if (shot.type === "MISSILE" && step > 0)
+      advanceMissile(
+        race,
+        shot,
+        dt * (step / classDt),
+        step,
+        step / classDt,
+        previousPositions,
       );
-      const closest = previous.addScaledVector(segment, t);
-      if (closest.distanceTo(target.position) < 5) {
-        race.damage(target, 28, "MISSILE");
-        shot.life = 0;
-      }
-    }
+    shot.life -= step;
   }
   race.shots = race.shots.filter((s) => s.life > 0);
   for (const mine of race.mines) {

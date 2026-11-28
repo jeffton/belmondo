@@ -62,16 +62,27 @@ const PALETTES: Record<
   },
 };
 
+const RECESS = 0.85;
+const ceilingHeight = (track: Track) =>
+  track.config.name === "FAULTLINE" ? 40 : 16;
+
+export function tunnelReach(track: Track) {
+  return Math.hypot(
+    ceilingHeight(track) + RECESS,
+    PALETTES[track.config.name].chamfer + RECESS,
+  );
+}
+
 /** Solid plinths, recessed wall bays and a load-bearing chamfered vault. */
 export function tunnelSegment(a: TrackFrame, b: TrackFrame, track: Track) {
   const palette = PALETTES[track.config.name];
   const quads = [];
   const s = a.u * track.length;
   const { spacing, shoulder, chamfer } = palette;
-  const ceiling = track.config.name === "FAULTLINE" ? 40 : 16;
+  const ceiling = ceilingHeight(track);
   const rib =
     Math.floor(s / spacing) !== Math.floor((b.u * track.length) / spacing);
-  const recess = rib ? 0 : 0.85;
+  const recess = rib ? 0 : RECESS;
   const point = (f: TrackFrame, x: number, y: number) =>
     f.p.clone().addScaledVector(f.right, x).addScaledVector(f.up, y);
   const xAt = (f: TrackFrame, x: number) =>

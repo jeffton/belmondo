@@ -5,7 +5,13 @@ import type { buildTrackLighting } from "./track-lighting.ts";
 import { clamp } from "./track.ts";
 import { roadFrame, roadPoint, roadStrip } from "./road-cross-section.ts";
 import { RAIL_PROFILE } from "./rail-profile.ts";
-import { railPoint, railBackDepth, railHeight } from "./rail-geometry.ts";
+import {
+  railPoint,
+  railBackDepth,
+  railHeight,
+  hasRailImpactBlock,
+  RAIL_IMPACT_DEPTH,
+} from "./rail-geometry.ts";
 import { railFaceUV } from "./rail-face.ts";
 import { tunnelSegment } from "./tunnel-architecture.ts";
 import { applyJumpMarkings } from "./jump-markings.ts";
@@ -320,7 +326,6 @@ function addRailPanel(
             ],
     });
   };
-  const joint = i % 3 === 0;
   // Mineral-paint light/dark panels cover the physical slope itself;
   // there is no added banner, curb or luminous strip.
   face(0, 0.38, 0xffffff, 0, "rail");
@@ -345,14 +350,14 @@ function addRailPanel(
   });
   // Substantial cast impact blocks project OUT of the physical boundary.
   // The continuous inner face/height remains exactly the collision wall.
-  if (joint && (branch === 0 || side !== a.innerSide)) {
-    face(-2, H, 0x7e8a91, 2.6);
+  if (hasRailImpactBlock(i, branch, side, a.innerSide)) {
+    face(-2, H, 0x7e8a91, RAIL_IMPACT_DEPTH);
     quads.push({
       p: [
         wallPoint(a, edgeA, H, backA),
         wallPoint(b, edgeB, H, backB),
-        wallPoint(b, edgeB, H, 2.6),
-        wallPoint(a, edgeA, H, 2.6),
+        wallPoint(b, edgeB, H, RAIL_IMPACT_DEPTH),
+        wallPoint(a, edgeA, H, RAIL_IMPACT_DEPTH),
       ],
       color: 0xaeb1a8,
       kind: "edge",
@@ -365,8 +370,8 @@ function addRailPanel(
         p: [
           wallPoint(f, edge, -2, back(f)),
           wallPoint(f, edge, H, back(f)),
-          wallPoint(f, edge, H, 2.6),
-          wallPoint(f, edge, -2, 2.6),
+          wallPoint(f, edge, H, RAIL_IMPACT_DEPTH),
+          wallPoint(f, edge, -2, RAIL_IMPACT_DEPTH),
         ],
         color: 0x68757e,
         kind: "edge",

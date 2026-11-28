@@ -35,13 +35,25 @@ export function railPoint(
     );
 }
 
+export const RAIL_BACK_DEPTH = 1.1;
+export const RAIL_IMPACT_DEPTH = 2.6;
+
+export function hasRailImpactBlock(
+  index: number,
+  branch: number,
+  side: number,
+  innerSide: number,
+) {
+  return index % 3 === 0 && (!branch || side !== innerSide);
+}
+
 /** Opposed median faces meet without extending their caps into the other route. */
 export function railBackDepth(
   track: Track,
   frame: TrackFrame & RoadBounds & { branch?: number },
   side: number,
 ) {
-  if (!frame.branch || side !== frame.innerSide) return 1.1;
+  if (!frame.branch || side !== frame.innerSide) return RAIL_BACK_DEPTH;
   const a = track.frame(
       frame.u * track.length,
       frame.innerSide === 1 ? frame.branch : -frame.branch,
@@ -50,7 +62,7 @@ export function railBackDepth(
       frame.u * track.length,
       frame.innerSide === 1 ? -frame.branch : frame.branch,
     );
-  if (Math.abs(a.p.y - b.p.y) > 0.05) return 1.1;
+  if (Math.abs(a.p.y - b.p.y) > 0.05) return RAIL_BACK_DEPTH;
   const station = frame.u * track.length;
   const axis = track.frame(station).right;
   const leftBranch = frame.innerSide === 1 ? frame.branch : -frame.branch;
@@ -71,5 +83,8 @@ export function railBackDepth(
     RAIL_PROFILE.height,
   );
   const clearance = right.sub(left).dot(axis);
-  return Math.min(1.1, Math.max(0, clearance / (2 * frame.right.dot(axis))));
+  return Math.min(
+    RAIL_BACK_DEPTH,
+    Math.max(0, clearance / (2 * frame.right.dot(axis))),
+  );
 }

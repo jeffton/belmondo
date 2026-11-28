@@ -53,6 +53,7 @@ import { buildStartGantry } from "./start-gantry.ts";
 import { gridApproachBlend } from "./start-sequence.ts";
 import { buildFinishDistrict } from "./finish-district.ts";
 import { WeaponEffects } from "./weapon-effects.ts";
+import { MissileIndicator } from "./missile-indicator.ts";
 import { ImpactSparks } from "./impact-sparks.ts";
 import { shakeHitShip, shakeHitCockpit } from "./weapon-hit.ts";
 import { circuitTextures } from "./materials.ts";
@@ -104,6 +105,7 @@ export class World {
   declare startGantry: ReturnType<typeof buildStartGantry>;
   declare finishDistrict: ReturnType<typeof buildFinishDistrict>;
   declare weaponEffects: WeaponEffects;
+  declare missileIndicator: MissileIndicator;
   declare impactSparks: ImpactSparks;
   declare effectMat: THREE.MeshBasicMaterial;
   declare sparks: THREE.InstancedMesh;
@@ -323,6 +325,7 @@ export class World {
     this.scenery = buildSceneryActivity(this.scene, track, environment);
     yield;
     this.weaponEffects = new WeaponEffects(this.scene);
+    this.missileIndicator = new MissileIndicator(this.scene);
     this.impactSparks = new ImpactSparks(this.scene);
     this.effectMat = basic(0xff9730);
     this.sparks = new THREE.InstancedMesh(
@@ -401,7 +404,13 @@ export class World {
         .addScaledVector(f.up, Math.random() * 12);
     }
   }
-  draw(race: Race, dt: number, demo = false, steeringKind = "analog") {
+  draw(
+    race: Race,
+    dt: number,
+    demo = false,
+    steeringKind = "analog",
+    paused = false,
+  ) {
     this.time += dt;
     const far = this.track.config.name === "FAULTLINE" ? 4400 : 1700;
     if (this.camera.far !== far) {
@@ -432,6 +441,12 @@ export class World {
       }
       if (approach === 0) shakeHitCockpit(this.camera, player.weaponHit);
     }
+    const target = demo || paused ? null : race.missileTarget;
+    this.missileIndicator.update(
+      target ? this.ships[target.id].position : undefined,
+      this.camera,
+      this.renderer.domElement.clientHeight,
+    );
     this.weaponEffects.update(race, dt, this.time);
     this.impactSparks.update(dt);
     this.updateSparks(dt);
