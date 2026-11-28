@@ -314,6 +314,7 @@ export class World {
       track,
       textures,
       environment,
+      this.lighting.projectorWash,
     );
     yield;
     buildTrackAdvertising(this.scene, track, environment);

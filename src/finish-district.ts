@@ -123,10 +123,13 @@ function spectatorTexture() {
   return texture;
 }
 
+type ProjectorWash = (point: THREE.Vector3, color: THREE.Color) => void;
+
 export function buildFinishMarkings(
   root: THREE.Object3D,
   track: Track,
   textures: CircuitTextures,
+  projectorWash?: ProjectorWash | null,
 ) {
   const [start, end] = track.config.sections.finishStraight;
   const rows = Math.ceil(((end - start) * track.length) / 6);
@@ -134,6 +137,8 @@ export function buildFinishMarkings(
   const positions: number[] = [],
     colors: number[] = [],
     uv: number[] = [];
+  const base = new THREE.Color();
+  const tint = new THREE.Color();
   for (let row = 0; row < rows; row++) {
     const a = track.frame(
       (start + ((end - start) * row) / rows) * track.length,
@@ -162,9 +167,12 @@ export function buildFinishMarkings(
           .addScaledVector(b.right, left * b.width)
           .addScaledVector(b.up, 0.035),
       ];
-      const tint = new THREE.Color((row + column) % 2 ? 0x4c5964 : 0xd4d2c3);
+      base.setHex((row + column) % 2 ? 0x4c5964 : 0xd4d2c3);
       for (const vertex of [0, 2, 1, 0, 3, 2]) {
-        positions.push(...points[vertex].toArray());
+        const point = points[vertex];
+        tint.copy(base);
+        projectorWash?.(point, tint);
+        positions.push(...point.toArray());
         colors.push(tint.r, tint.g, tint.b);
         uv.push(vertex === 0 || vertex === 3 ? 0 : 1, vertex < 2 ? 0 : 1);
       }
@@ -243,6 +251,7 @@ export function buildFinishDistrict(
   track: Track,
   textures: CircuitTextures,
   environment: EnvironmentSurface,
+  projectorWash?: ProjectorWash | null,
 ) {
   const recipe = newCourseRecipe(track);
   const root = new THREE.Group();
@@ -412,7 +421,7 @@ export function buildFinishDistrict(
     group.add(mesh);
     spectators += positions.length * 4;
   }
-  buildFinishMarkings(root, track, textures);
+  buildFinishMarkings(root, track, textures, projectorWash);
   const layout = getFinishDistrictLayout(track);
   for (const spec of layout) {
     const group = place(spec.frame, spec.kind);

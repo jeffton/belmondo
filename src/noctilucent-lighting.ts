@@ -264,6 +264,7 @@ export function buildNoctilucentLighting(scene: THREE.Object3D, track: Track) {
           : 0x748391,
     );
     const housing = new THREE.Color(0x3c4651);
+    const glass = tint.clone().multiplyScalar(0.28);
     function piece(
       geometry: THREE.BufferGeometry,
       position: THREE.Vector3,
@@ -364,59 +365,40 @@ export function buildNoctilucentLighting(scene: THREE.Object3D, track: Track) {
           new THREE.CircleGeometry(1.28, 10).scale(1, 0.68, 1),
           along(0.95),
           q,
-          tint,
+          glass,
           lenses,
         );
       } else {
         piece(new THREE.BoxGeometry(w, h, 1.92), head.socket, q, housing);
-        for (const x of [-1, 1]) {
-          const lens = along(0.975).add(
-            new THREE.Vector3(x * w * 0.21, 0, 0).applyQuaternion(q),
-          );
-          piece(
-            new THREE.PlaneGeometry(w * 0.38, h * 0.67),
-            lens,
-            q,
-            tint,
-            lenses,
-          );
-        }
+        piece(
+          new THREE.PlaneGeometry(w * 0.8, h * 0.55),
+          along(0.975),
+          q,
+          glass,
+          lenses,
+        );
         const hood = along(0.5).add(
           new THREE.Vector3(0, h * 0.49, 0).applyQuaternion(q),
         );
         piece(new THREE.BoxGeometry(w * 1.04, 0.22, 2.65), hood, q, housing);
       }
-      // Use the same surveyed deck patch for the pool and shaft; no independent
-      // vertical cones, floating quads or light projected into the jump gap.
-      const ring = (radius: number) =>
-        Array.from({ length: sectors }, (_, sector) => {
-          const angle = (sector * Math.PI * 2) / sectors;
-          return head.deck(radius * Math.cos(angle), radius * Math.sin(angle));
-        });
-      const center = vertex(head.deck(0, 0), 0.29);
-      let previous = Array<number>(sectors).fill(center);
-      for (const radius of [0.25, 0.5, 0.75, 1]) {
-        const next = ring(radius).map((p) =>
-          vertex(p, (1 - radius * radius) ** 2 * 0.29),
+      if (!head.haze) continue;
+      const rim = Array.from({ length: sectors }, (_, sector) => {
+        const angle = (sector * Math.PI * 2) / sectors;
+        return head.deck(0.85 * Math.cos(angle), 0.85 * Math.sin(angle));
+      });
+      const start = vertex(head.apex, 0);
+      let previous = Array<number>(sectors).fill(start);
+      for (const [position, opacity] of [
+        [0.2, 0.42],
+        [0.62, 0.32],
+        [1, 0],
+      ]) {
+        const next = rim.map((p) =>
+          vertex(head.apex.clone().lerp(p, position), opacity * head.haze),
         );
         band(previous, next);
         previous = next;
-      }
-      if (head.haze) {
-        const rim = ring(0.85);
-        const start = vertex(head.apex, 0);
-        previous = Array<number>(sectors).fill(start);
-        for (const [position, opacity] of [
-          [0.2, 0.42],
-          [0.62, 0.32],
-          [1, 0],
-        ]) {
-          const next = rim.map((p) =>
-            vertex(head.apex.clone().lerp(p, position), opacity * head.haze),
-          );
-          band(previous, next);
-          previous = next;
-        }
       }
     }
     const batch = (
@@ -427,23 +409,22 @@ export function buildNoctilucentLighting(scene: THREE.Object3D, track: Track) {
       for (const part of geometries) part.dispose();
       return new THREE.Mesh(geometry, material);
     };
-    const atmosphere = new THREE.BufferGeometry();
-    atmosphere.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(positions, 3),
-    );
-    atmosphere.setAttribute(
-      "color",
-      new THREE.Float32BufferAttribute(colors, 4),
-    );
-    atmosphere.setIndex(indices);
     const fixture = new THREE.Group();
     fixture.name = district;
-    fixture.add(
-      batch(solids, hardware),
-      batch(lenses, emit),
-      new THREE.Mesh(atmosphere, light),
-    );
+    fixture.add(batch(solids, hardware), batch(lenses, emit));
+    if (indices.length) {
+      const atmosphere = new THREE.BufferGeometry();
+      atmosphere.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(positions, 3),
+      );
+      atmosphere.setAttribute(
+        "color",
+        new THREE.Float32BufferAttribute(colors, 4),
+      );
+      atmosphere.setIndex(indices);
+      fixture.add(new THREE.Mesh(atmosphere, light));
+    }
     root.add(fixture);
   }
 
@@ -451,12 +432,13 @@ export function buildNoctilucentLighting(scene: THREE.Object3D, track: Track) {
     mount.heads.map((head) => ({
       ...head,
       tint: mount.tint,
+      intensity: mount.kind === "bulkhead" ? 0.26 : 0.6,
       rangeSquared: Math.max(head.width, head.length) ** 2,
     })),
   );
   const delta = new THREE.Vector3();
   const lit = new THREE.Color();
-  return (point: THREE.Vector3, color: THREE.Color, sectional: number) => {
+  return (point: THREE.Vector3, color: THREE.Color) => {
     let strength = 0;
     for (const pool of pools) {
       delta.subVectors(point, pool.aimPoint);
@@ -465,15 +447,13 @@ export function buildNoctilucentLighting(scene: THREE.Object3D, track: Track) {
         (delta.dot(pool.target.right) / pool.width) ** 2 +
         (delta.dot(pool.target.tangent) / pool.length) ** 2 +
         (delta.dot(pool.target.up) / 8) ** 2;
-      const gain = Math.max(0, 1 - radius) ** 2;
+      const gain =
+        pool.intensity * (1 - THREE.MathUtils.smoothstep(radius, 0, 1));
       if (gain > strength) {
         strength = gain;
         lit.copy(pool.tint);
       }
     }
-    return color
-      .multiplyScalar(sectional * 0.7)
-      .lerp(lit, strength * 0.19)
-      .getHex();
+    return color.add(lit.multiplyScalar(strength));
   };
 }

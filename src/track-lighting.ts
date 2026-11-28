@@ -105,15 +105,15 @@ export function buildTrackLighting(scene: THREE.Object3D, track: Track) {
   }
   scene.add(celestial);
 
-  const shadeNight = buildNoctilucentLighting(scene, track);
+  const projectorWash = buildNoctilucentLighting(scene, track);
   const shadeColor = new THREE.Color();
   return {
+    projectorWash,
     shade(point: THREE.Vector3, color: THREE.ColorRepresentation) {
-      const sectional = sectionalValues(point);
-      shadeColor.set(color);
-      return shadeNight
-        ? shadeNight(point, shadeColor, sectional)
-        : shadeColor.multiplyScalar(sectional).getHex();
+      const sectional = sectionalValues(point) * (projectorWash ? 0.7 : 1);
+      shadeColor.set(color).multiplyScalar(sectional);
+      projectorWash?.(point, shadeColor);
+      return shadeColor.getHex();
     },
     update(camera: THREE.Camera) {
       celestial.position.copy(camera.position).addScaledVector(direction, 950);

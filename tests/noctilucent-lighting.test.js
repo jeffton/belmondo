@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Color, Group, Light } from "three";
+import { Color, Group, Light, Texture } from "three";
+import { buildFinishMarkings } from "../src/finish-district.ts";
 import {
   buildNoctilucentLighting,
   noctilucentLightingPlan,
@@ -54,21 +55,25 @@ test("local light uses batched meshes and does not illuminate vertically separat
   const shade = buildNoctilucentLighting(scene, track);
   const mounts = noctilucentLightingPlan(track);
   const unlit = new Color(0x233448);
-  const dark = unlit.clone().multiplyScalar(0.7).getHex();
+  const dark = unlit.getHex();
   scene.traverse((node) => assert.equal(node instanceof Light, false));
   for (const mount of mounts) {
     const group = scene.getObjectByName(mount.district);
-    assert.equal(group.children.length, 3);
+    assert.equal(
+      group.children.length,
+      mount.heads.some((head) => head.haze) ? 3 : 2,
+    );
     for (const mesh of group.children)
       assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
     for (const head of mount.heads) {
-      assert.notEqual(shade(head.aimPoint, unlit.clone(), 1), dark);
+      const lit = shade(head.aimPoint, unlit.clone());
+      const edge = shade(head.deck(0, 0.6), unlit.clone());
+      assert.ok(lit.r > edge.r && edge.r > unlit.r, mount.district);
       assert.equal(
         shade(
           head.aimPoint.clone().addScaledVector(head.target.up, 30),
           unlit.clone(),
-          1,
-        ),
+        ).getHex(),
         dark,
       );
     }
@@ -79,4 +84,22 @@ test("local light uses batched meshes and does not illuminate vertically separat
     null,
   );
   assert.equal(unrelated.children.length, 0);
+});
+
+test("apron projectors light the checker paint without replacing its pattern", () => {
+  const scene = new Group();
+  const wash = buildNoctilucentLighting(scene, track);
+  const textures = { road: new Texture() };
+  const plain = buildFinishMarkings(scene, track, textures);
+  const lit = buildFinishMarkings(scene, track, textures, wash);
+  const plainColors = plain.geometry.attributes.color.array;
+  const litColors = lit.geometry.attributes.color.array;
+
+  assert.deepEqual(
+    lit.geometry.attributes.position.array,
+    plain.geometry.attributes.position.array,
+  );
+  assert.ok(litColors.some((color, i) => color > plainColors[i] + 0.1));
+  assert.ok(litColors.some((color, i) => color === plainColors[i]));
+  assert.ok(litColors.every((color, i) => color >= plainColors[i]));
 });
