@@ -37,9 +37,10 @@ test("returning an all-DNF field to the menu restores demo hulls without resurre
     startGantry: { update() {} },
     finishDistrict: { update() {} },
     weaponEffects: { update() {} },
+    missileIndicator: { update() {} },
     impactSparks: { update() {} },
     lighting: { update() {} },
-    renderer: { render() {} },
+    renderer: { domElement: { clientHeight: 900 }, render() {} },
     sparkData: [],
     sparks: {
       instanceMatrix: {},
