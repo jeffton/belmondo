@@ -77,7 +77,7 @@ try {
         ? { top: 0, right: 0, bottom: 0, left: 0 }
         : height > width
           ? { top: 59, right: 0, bottom: 34, left: 0 }
-          : { top: 0, right: 47, bottom: 21, left: 47 };
+          : { top: 0, right: 27, bottom: 21, left: 59 };
     if (useWebKit) {
       // Playwright's Linux WebKit has no iPhone screen cutout. Substitute
       // measured iPhone env() values into the built stylesheet, not the DOM.
@@ -258,9 +258,10 @@ try {
     await activate("#music-dialog .close");
     if (width === viewports[0][0] && height === viewports[0][1]) {
       const icons = await page.evaluate(async () => {
-        const manifest = await (
-          await fetch(document.querySelector('link[rel="manifest"]').href)
-        ).json();
+        const response = await fetch(
+          document.querySelector('link[rel="manifest"]').href,
+        );
+        const manifest = await response.json();
         const resources = [
           ...manifest.icons.map(({ src, sizes }) => [src, sizes]),
           ...[
@@ -281,13 +282,27 @@ try {
           id: manifest.id,
           start: manifest.start_url,
           scope: manifest.scope,
+          display: manifest.display,
+          mime: response.headers.get("content-type"),
+          purposes: manifest.icons.map(({ sizes, purpose }) => [
+            sizes,
+            purpose,
+          ]),
           dimensions,
         };
       });
       expect([icons.id, icons.start, icons.scope]).toEqual(["/", "/", "/"]);
+      expect(icons.display).toBe("standalone");
+      expect(icons.mime).toMatch(/^application\/manifest\+json(?:;|$)/);
+      expect(icons.purposes).toEqual([
+        ["192x192", "any"],
+        ["512x512", "any"],
+        ["512x512", "maskable"],
+      ]);
       expect(icons.dimensions.map(([size]) => size).sort()).toEqual([
         "180x180",
         "192x192",
+        "512x512",
         "512x512",
         "64x64",
         "any",
@@ -545,7 +560,37 @@ try {
     expect(await page.evaluate(() => window.nullVector.telemetry.classId)).toBe(
       "c3",
     );
-    await page.keyboard.press("Escape");
+    expect(await page.locator("#game").boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      width,
+      height: visibleHeight,
+    });
+    if (width < 900) {
+      for (const selector of [
+        "#position",
+        "#lap",
+        "#timer",
+        "#view",
+        "#pause",
+        "#steer-pad",
+        "#air-pad",
+      ]) {
+        const box = await page.locator(selector).boundingBox();
+        expect(box, selector).not.toBeNull();
+        expect(box.x, selector).toBeGreaterThanOrEqual(insets.left);
+        expect(box.y, selector).toBeGreaterThanOrEqual(insets.top);
+        expect(box.x + box.width, selector).toBeLessThanOrEqual(
+          width - insets.right,
+        );
+        expect(box.y + box.height, selector).toBeLessThanOrEqual(
+          visibleHeight - insets.bottom,
+        );
+      }
+      await page.locator("#pause").tap();
+    } else {
+      await page.keyboard.press("Escape");
+    }
     await expect(page.locator("#pause-panel")).toBeVisible();
     if (width > height) {
       const pause = await page.locator("#pause-panel").evaluate((dialog) => {
