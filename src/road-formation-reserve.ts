@@ -36,6 +36,7 @@ interface ReserveFace {
   saddle: Plane[];
   legacy: boolean;
   apronOnly: boolean;
+  lastClip: number;
   u: number;
   branch: number;
 }
@@ -48,14 +49,14 @@ const FASCIA_UNDER = -0.045;
 const LEGACY_UNDER = -0.12;
 const HEADROOM = 26;
 
-function bounds(points: readonly THREE.Vector3[]): Bounds {
+function bounds([a, b, c]: FormationTriangle): Bounds {
   return [
-    Math.min(...points.map((p) => p.x)),
-    Math.max(...points.map((p) => p.x)),
-    Math.min(...points.map((p) => p.z)),
-    Math.max(...points.map((p) => p.z)),
-    Math.min(...points.map((p) => p.y)),
-    Math.max(...points.map((p) => p.y)),
+    Math.min(a.x, b.x, c.x),
+    Math.max(a.x, b.x, c.x),
+    Math.min(a.z, b.z, c.z),
+    Math.max(a.z, b.z, c.z),
+    Math.min(a.y, b.y, c.y),
+    Math.max(a.y, b.y, c.y),
   ];
 }
 
@@ -123,13 +124,20 @@ function subtract(
   // face verbatim if the final intersection was empty or only touched an edge.
   // Most nearby polygons lie wholly outside one plane. Avoid allocating
   // fragments in that common case.
-  if (planes.some((plane) => polygon.every((point) => plane(point) < 0)))
-    return [polygon];
+  for (const plane of planes) {
+    let outside = true;
+    for (const point of polygon)
+      if (!(plane(point) < 0)) {
+        outside = false;
+        break;
+      }
+    if (outside) return null;
+  }
   let remainder = polygon;
   const surviving: THREE.Vector3[][] = [];
   for (const plane of planes) {
     const { inside, outside } = splitAt(remainder, plane);
-    if (!hasArea(inside)) return [polygon];
+    if (!hasArea(inside)) return null;
     if (hasArea(outside)) surviving.push(outside);
     remainder = inside;
   }
@@ -247,6 +255,7 @@ export function roadFormationReserve(track: Track, stations: number[]) {
       saddle: legacy ? clearancePlanes(points, LEGACY_UNDER, ceiling) : planes,
       legacy,
       apronOnly,
+      lastClip: 0,
       u,
       branch,
     };
@@ -260,13 +269,18 @@ export function roadFormationReserve(track: Track, stations: number[]) {
       }
   }
 
+  let clipRun = 0;
   function clip(points: FormationTriangle, structure = false, median = false) {
     const [x0, x1, z0, z1, y0, y1] = bounds(points);
-    const checked = new Set<ReserveFace>();
+    const run = ++clipRun;
     let polygons: (readonly THREE.Vector3[])[] = [points];
     for (let x = bin(x0); x <= bin(x1); x++)
-      for (let z = bin(z0); z <= bin(z1); z++)
-        for (const face of buckets.get(`${x}:${z}`) ?? []) {
+      for (let z = bin(z0); z <= bin(z1); z++) {
+        const entries = buckets.get(`${x}:${z}`);
+        if (!entries) continue;
+        for (const face of entries) {
+          if (face.lastClip === run) continue;
+          face.lastClip = run;
           const [a, b, c, d, low, high] = face.bounds;
           if (
             (face.apronOnly && !structure) ||
@@ -286,17 +300,23 @@ export function roadFormationReserve(track: Track, stations: number[]) {
             high + (structure ? bridgeHeadroom : face.ceiling) < y0
           )
             continue;
-          if (checked.has(face)) continue;
-          checked.add(face);
-          polygons = polygons.flatMap((polygon) =>
-            subtract(
-              polygon,
-              structure ? face.soffit : median ? face.saddle : face.planes,
-              median && face.legacy,
-            ),
-          );
+          const planes = structure
+            ? face.soffit
+            : median
+              ? face.saddle
+              : face.planes;
+          let updated: typeof polygons | undefined;
+          for (let i = 0; i < polygons.length; i++) {
+            const polygon = polygons[i];
+            const fragments = subtract(polygon, planes, median && face.legacy);
+            if (fragments)
+              (updated ??= polygons.slice(0, i)).push(...fragments);
+            else updated?.push(polygon);
+          }
+          if (updated) polygons = updated;
           if (!polygons.length) return polygons;
         }
+      }
     return polygons;
   }
 
