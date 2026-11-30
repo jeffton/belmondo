@@ -7,6 +7,7 @@ import {
   createCoastQuayProfile,
 } from "./coast-solar-landform.ts";
 import { buildSolarCollectorHillside } from "./solar-collector-hillside.ts";
+import { buildSolarThermalReceiver } from "./solar-thermal-receiver.ts";
 import { buildCoastInstituteSlipway } from "./coast-institute-slipway.ts";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
@@ -220,7 +221,7 @@ export function buildCoastSolarPlaces(
       // Filled retaining volume, not a plate floating above a slope.
       box(0, (bottom - floor) / 2, 0, width, floor - bottom, depth, "base");
     }
-    return { box, floor, bottom, near: -side, width, depth };
+    return { box, center, yaw, floor, bottom, near: -side, width, depth };
   }
 
   if (coast) {
@@ -363,8 +364,7 @@ export function buildCoastSolarPlaces(
       for (const z of [-29, 0, 29, 58]) {
         box(44, 25, z, 6, 37, 3, "wall");
       }
-      box(-37, 61, 24, 50, 16, 51, "roof");
-      box(-37, 70, 24, 54, 3, 55, "wall");
+      buildSolarThermalReceiver(root, environment, landing);
     }
     const receivingYard = site("ARRAY FEEDERS", 0.715, -1, 30, 104, 115);
     if (receivingYard) {
