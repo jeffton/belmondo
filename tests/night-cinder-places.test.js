@@ -10,6 +10,95 @@ import {
 import { buildCinderWorks } from "../src/cinder-works.ts";
 import { createTerrain } from "../src/terrain.ts";
 
+function verifyWorkingHoist(root, animate, frames) {
+  const portal = root.getObjectByName("night-dock-hoist");
+  const [trolley, cables, cassette] = [
+    "dock-hoist-trolley",
+    "dock-hoist-reeving",
+    "dock-hoist-cassette",
+  ].map((name) => portal.getObjectByName(name));
+  root.updateMatrixWorld(true);
+  const toPortal = portal.matrixWorld.clone().invert();
+  const unit = new THREE.Box3(
+    new THREE.Vector3(-0.5, -0.5, -0.5),
+    new THREE.Vector3(0.5, 0.5, 0.5),
+  );
+  const staticBodies = root.userData.bodies;
+  const bodyBounds = (body) =>
+    unit.clone().applyMatrix4(toPortal.clone().multiply(body.matrix));
+  const rails = staticBodies.filter((body) => body.name === "trolley-guide");
+  const saddles = staticBodies
+    .filter((body) => body.name === "cassette-landing-saddle")
+    .map(bodyBounds);
+  const obstacles = staticBodies
+    .filter((body) => body.name !== "cassette-landing-saddle")
+    .map((body) => [body.name, bodyBounds(body)]);
+  const rail = bodyBounds(rails[0]);
+  const bounds = (mesh) => {
+    mesh.geometry.computeBoundingBox();
+    mesh.updateMatrix();
+    return mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrix);
+  };
+  const swept = new THREE.Box3();
+  const stops = new Set();
+  const local = new THREE.Vector3();
+  let previous;
+  for (let step = 0; step <= 29 * 16; step++) {
+    const time = step / 16;
+    animate(time);
+    const cargo = bounds(cassette);
+    const carrier = bounds(trolley);
+    const reeving = bounds(cables);
+    assert.equal(trolley.position.z, cassette.position.z);
+    assert(carrier.min.z >= rail.min.z && carrier.max.z <= rail.max.z);
+    assert(Math.abs(reeving.min.y - cargo.max.y) < 0.0001);
+    assert(reeving.max.y >= carrier.min.y);
+    assert(cargo.min.y >= saddles[0].max.y - 0.0001);
+    if (Math.abs(cargo.min.y - saddles[0].max.y) < 0.0001) {
+      assert(saddles.every((saddle) => cargo.intersectsBox(saddle)));
+      stops.add(time);
+    }
+    for (const [name, obstacle] of obstacles)
+      assert(
+        !cargo.intersectsBox(obstacle),
+        `cassette intersects ${name} at ${time}`,
+      );
+    if (previous) {
+      assert(
+        cassette.position.distanceTo(previous) < 9,
+        "hoist never jumps between poses",
+      );
+      if (Math.abs(cassette.position.y - previous.y) > 0.0001)
+        assert(
+          Math.abs(cassette.position.z - previous.z) < 0.0001,
+          "vertical transfer stays parked over the dock",
+        );
+    } else previous = new THREE.Vector3();
+    previous.copy(cassette.position);
+    swept.union(carrier).union(reeving).union(cargo);
+  }
+  assert(stops.size > 16, "cassette settles on the transfer dock");
+  assert(swept.max.z - swept.min.z > 140, "trolley crosses a monumental span");
+  assert(
+    swept.max.y - swept.min.y > 500,
+    "cassette travels from crown to quay",
+  );
+  animate(0);
+  assert(
+    cassette.position.distanceTo(previous) < 0.0001,
+    "loop closes continuously",
+  );
+  for (const frame of frames) {
+    local.copy(frame.p).applyMatrix4(toPortal);
+    const x = Math.max(0, swept.min.x - local.x, local.x - swept.max.x);
+    const z = Math.max(0, swept.min.z - local.z, local.z - swept.max.z);
+    assert(
+      Math.hypot(x, z) > frame.width + 12,
+      "full animated envelope clears the race corridor",
+    );
+  }
+}
+
 for (const [name, build] of [
   ["NOCTILUCENT", buildNightHarbor],
   ["CINDERLINE", buildCinderWorks],
@@ -22,10 +111,8 @@ for (const [name, build] of [
       paint: new THREE.Texture(),
     };
     const scene = new THREE.Scene();
-    const root = build(scene, track, textures, {
-      heightAt: terrain.heightAt,
-      terrain,
-    });
+    const environment = { heightAt: terrain.heightAt, terrain };
+    const root = build(scene, track, textures, environment);
     try {
       const frames = [];
       for (let s = 0; s < track.length; s += 4)
@@ -52,6 +139,7 @@ for (const [name, build] of [
         }
       }
       if (name === "NOCTILUCENT") {
+        verifyWorkingHoist(root, environment.animateLandmark, frames);
         const berth = root.userData.foundations[0];
         assert.equal(
           berth.deck,
@@ -140,7 +228,7 @@ for (const [name, build] of [
         }
       }
       root.traverse((object) => {
-        if (!object.isMesh) return;
+        if (!object.isMesh || object.parent.name === "night-dock-hoist") return;
         assert(object.isInstancedMesh && !object.material.transparent);
         const sizes = object.geometry.getAttribute("architectureDimensions");
         assert.equal(

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { industrialSite, industrialMeshes } from "./industrial-site.ts";
+import { addNightDockHoist } from "./night-dock-hoist.ts";
 
 export const NIGHT_HARBOR_SEA = -16;
 export const NIGHT_HARBOR_QUAY = NIGHT_HARBOR_SEA + 6;
@@ -522,38 +523,52 @@ export function buildNightHarbor(
       31,
       57,
     );
-    crane.box(
-      "lift-cable",
-      "frame",
-      quay,
-      -19,
-      crown - 100,
-      z - 153,
-      5,
-      110,
-      5,
-    );
-    crane.box(
-      "cargo-spreader",
-      "pier",
-      quay,
-      -19,
-      crown - 111,
-      z - 153,
-      48,
-      11,
-      23,
-    );
+    if (z === 290) {
+      environment.animateLandmark = addNightDockHoist(
+        hoists,
+        crane,
+        quay,
+        z,
+        crown,
+        haze,
+      );
+    } else {
+      crane.box(
+        "lift-cable",
+        "frame",
+        quay,
+        -19,
+        crown - 100,
+        z - 153,
+        5,
+        110,
+        5,
+      );
+      crane.box(
+        "cargo-spreader",
+        "pier",
+        quay,
+        -19,
+        crown - 111,
+        z - 153,
+        48,
+        11,
+        23,
+      );
+    }
     crane.box("operator-cab", "pier", quay, 44, crown - 64, z - 11, 49, 42, 68);
     crane.box("cab-glazing", "glass", quay, 44, crown - 52, z - 11, 50, 18, 69);
   }
   crane.box("quay-coping", "pier", quay, 86, quay.deck, 0, 8, 4, 1490);
   crane.finish();
-  for (const mesh of hoists.children as THREE.InstancedMesh<
-    THREE.BufferGeometry,
-    THREE.MeshLambertMaterial
-  >[]) {
-    if (mesh.name.startsWith("glass:")) mesh.material.emissive.setHex(0x684321);
+  for (const child of hoists.children) {
+    if (child.name.startsWith("glass:")) {
+      const glazing = child as THREE.Mesh<
+        THREE.BufferGeometry,
+        THREE.MeshLambertMaterial
+      >;
+      glazing.material.emissive.setHex(0x684321);
+    }
   }
   root.userData.bodies.push(...hoists.userData.bodies);
   return root;
