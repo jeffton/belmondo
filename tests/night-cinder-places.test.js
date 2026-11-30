@@ -26,14 +26,32 @@ function verifyWorkingHoist(root, animate, frames) {
   const staticBodies = root.userData.bodies;
   const bodyBounds = (body) =>
     unit.clone().applyMatrix4(toPortal.clone().multiply(body.matrix));
-  const rails = staticBodies.filter((body) => body.name === "trolley-guide");
+  const rails = staticBodies
+    .filter((body) => body.name === "trolley-guide")
+    .map(bodyBounds);
+  const chords = staticBodies
+    .filter((body) => body.name === "hoist-lower-chord")
+    .map(bodyBounds);
+  for (const rail of rails)
+    assert(
+      chords.some(
+        (chord) =>
+          chord.min.x <= rail.min.x &&
+          chord.max.x >= rail.max.x &&
+          chord.min.z <= rail.min.z &&
+          chord.max.z >= rail.max.z &&
+          chord.min.y < rail.max.y &&
+          chord.max.y > rail.max.y,
+      ),
+      "the entire trolley guide is bedded into a supporting chord",
+    );
   const saddles = staticBodies
     .filter((body) => body.name === "cassette-landing-saddle")
     .map(bodyBounds);
   const obstacles = staticBodies
     .filter((body) => body.name !== "cassette-landing-saddle")
     .map((body) => [body.name, bodyBounds(body)]);
-  const rail = bodyBounds(rails[0]);
+  const [rail] = rails;
   const bounds = (mesh) => {
     mesh.geometry.computeBoundingBox();
     mesh.updateMatrix();

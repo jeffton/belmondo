@@ -29,21 +29,49 @@ type Part = [
   color: number,
 ];
 
+function freightHull() {
+  const profile = new THREE.Shape();
+  profile.moveTo(-32, 9);
+  for (const [x, y] of [
+    [32, 9],
+    [36, 19],
+    [36, 48],
+    [24, 60],
+    [-24, 60],
+    [-36, 48],
+    [-36, 19],
+  ])
+    profile.lineTo(x, y);
+  profile.closePath();
+  return new THREE.ExtrudeGeometry(profile, {
+    depth: 48,
+    bevelEnabled: false,
+  }).translate(0, 0, -24);
+}
+
 function assembly(
   name: string,
   parts: Part[],
   material: THREE.MeshLambertMaterial,
   haze: THREE.Color,
+  hull?: THREE.BufferGeometry,
 ) {
   const pieces = parts.map(([x, y, z, w, h, d, tint]) => {
-    const geometry = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    const box = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    const geometry = hull ? box.toNonIndexed() : box;
+    if (geometry !== box) box.dispose();
+    return paint(geometry, tint);
+  });
+  if (hull) pieces.push(paint(hull, 0xf3a152));
+
+  function paint(geometry: THREE.BufferGeometry, tint: number) {
     const color = new THREE.Color(tint).lerp(haze, 0.23);
     const count = geometry.getAttribute("position").count;
     const colors = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) color.toArray(colors, i * 3);
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return geometry;
-  });
+  }
   const mesh = new THREE.Mesh(mergeGeometries(pieces), material);
   mesh.name = name;
   for (const piece of pieces) piece.dispose();
@@ -66,11 +94,45 @@ export function addNightDockHoist(
     trolleyX,
     quay.deck + 0.8,
     z + dockStop,
-    53,
+    72,
     9.2,
-    57,
+    62,
   );
   for (const dx of [-10, 10]) {
+    crane.box(
+      "hoist-lower-chord",
+      "workingSteel",
+      quay,
+      trolleyX + dx,
+      crown + 2,
+      z - 74,
+      9,
+      11,
+      223,
+    );
+    crane.box(
+      "hoist-upper-chord",
+      "workingSteel",
+      quay,
+      trolleyX + dx,
+      crown + 35,
+      z - 74,
+      9,
+      9,
+      223,
+    );
+    for (const section of [-172, -140, -108, -76, -44, -12, 20, 30])
+      crane.box(
+        "hoist-girder-web",
+        "workingSteel",
+        quay,
+        trolleyX + dx,
+        crown + 12,
+        z + section,
+        9,
+        24,
+        8,
+      );
     crane.box(
       "trolley-guide",
       "pier",
@@ -86,10 +148,10 @@ export function addNightDockHoist(
       "cassette-landing-saddle",
       "pier",
       quay,
-      trolleyX + dx,
+      trolleyX + dx * 2.3,
       saddle - 5,
       z + dockStop,
-      6,
+      9,
       5,
       46,
     );
@@ -105,8 +167,10 @@ export function addNightDockHoist(
     fog: false,
   });
   const frame = 0x31495a;
-  const steel = 0x96aaa7;
-  const enamel = 0xd88947;
+  const steel = 0xaebdb5;
+  const yellow = 0xf8cf8d;
+  const cargoMaterial = material.clone();
+  cargoMaterial.emissive.setHex(0x45291b);
   const trolley = assembly(
     "dock-hoist-trolley",
     [
@@ -128,18 +192,18 @@ export function addNightDockHoist(
   const cargo = assembly(
     "dock-hoist-cassette",
     [
-      [0, 34, 0, 52, 60, 44, enamel],
-      [0, 4, 0, 55, 8, 46, frame],
-      [0, 62, 0, 55, 8, 46, frame],
-      [0, 68, 0, 27, 4, 29, steel],
-      ...[-22, -11, 0, 11, 22].map(
-        (x) => [x, 33, 0, 3.3, 50, 46, steel] as Part,
-      ),
-      [0, 40, 23.1, 19, 8, 1.2, frame],
-      [0, 40, -23.1, 19, 8, 1.2, frame],
+      [0, 8.5, 0, 70, 7, 51, frame],
+      [-23, 2.5, 0, 12, 5, 47, frame],
+      [23, 2.5, 0, 12, 5, 47, frame],
+      [0, 61, 0, 47, 6, 49, frame],
+      [0, 67, 0, 31, 6, 36, steel],
+      ...[-28, -15, 15, 28].map((x) => [x, 30, 0, 3.7, 36, 51, yellow] as Part),
+      [0, 39, 24.5, 19, 10, 1.6, frame],
+      [0, 39, -24.5, 19, 10, 1.6, frame],
     ],
-    material,
+    cargoMaterial,
     haze,
+    freightHull(),
   );
   portal.add(trolley, cables, cargo);
   hoists.add(portal);

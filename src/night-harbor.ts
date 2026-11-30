@@ -472,6 +472,7 @@ export function buildNightHarbor(
     Object.entries({
       pier: 0x476875,
       frame: 0x152538,
+      workingSteel: 0x4d6f7d,
       cap: 0x925b55,
       glass: 0xdba76a,
     }).map(([name, color]) => [
@@ -486,32 +487,13 @@ export function buildNightHarbor(
     [290, 580],
   ]) {
     const crown = quay.deck + height;
+    const working = z === 290;
+    const frame = working ? "workingSteel" : "frame";
     for (const x of [-58, 58]) {
-      crane.box("hoist-leg", "frame", quay, x, quay.deck, z, 23, height, 44);
+      crane.box("hoist-leg", frame, quay, x, quay.deck, z, 23, height, 44);
       crane.box("hoist-foot", "pier", quay, x, quay.deck, z, 41, 46, 68);
     }
-    crane.box(
-      "portal-head",
-      "frame",
-      quay,
-      -9,
-      crown - 18,
-      z + 15,
-      154,
-      41,
-      82,
-    );
-    crane.box(
-      "loader-boom",
-      "frame",
-      quay,
-      -19,
-      crown + 7,
-      z - 71,
-      36,
-      24,
-      213,
-    );
+    crane.box("portal-head", frame, quay, -9, crown - 18, z + 15, 154, 41, 82);
     crane.box(
       "counterweight",
       "cap",
@@ -523,7 +505,7 @@ export function buildNightHarbor(
       31,
       57,
     );
-    if (z === 290) {
+    if (working) {
       environment.animateLandmark = addNightDockHoist(
         hoists,
         crane,
@@ -533,6 +515,17 @@ export function buildNightHarbor(
         haze,
       );
     } else {
+      crane.box(
+        "loader-boom",
+        "frame",
+        quay,
+        -19,
+        crown + 7,
+        z - 71,
+        36,
+        24,
+        213,
+      );
       crane.box(
         "lift-cable",
         "frame",
