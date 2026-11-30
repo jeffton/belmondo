@@ -106,4 +106,47 @@ test("active Monsoon reservoir water uses its own atlas role and 32-unit world U
     "active local water-box batches use physical instance UV",
   );
   assert.deepEqual(textures.water.repeat.toArray(), [1, 1]);
+  verifySpillway(scene, track, environment, lock, textures.water);
 });
+
+function verifySpillway(scene, track, environment, lock, poolMap) {
+  const sheet = scene.getObjectByName("sluice-discharge");
+  const raceway = scene.getObjectByName("monsoon-pump-chamber-water");
+  scene.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(),
+    down = new THREE.Vector3(0, -1, 0);
+  for (const station of [-16, 0, 16]) {
+    const f = track.frame(0.414 * track.length + station);
+    const bank = new THREE.Vector3(f.tangent.z, 0, -f.tangent.x).normalize();
+    const p = f.p
+      .clone()
+      .addScaledVector(bank, f.width + 116)
+      .setY(60);
+    ray.set(p, down);
+    const curtain = ray.intersectObject(sheet)[0],
+      sill = ray.intersectObject(lock)[0];
+    assert(
+      curtain && sill && curtain.distance < sill.distance,
+      "the supply sheet flows over the lowered sill, not through a closed parapet",
+    );
+  }
+  const vertices = sheet.geometry.attributes.position;
+  sheet.geometry.computeBoundingBox();
+  const foot = sheet.geometry.boundingBox.min.y;
+  for (let i = 0; i < vertices.count; i++) {
+    const p = new THREE.Vector3().fromBufferAttribute(vertices, i);
+    if (p.y !== foot) continue;
+    ray.set(p.setY(foot + 1), down);
+    const water = ray.intersectObject(raceway)[0];
+    assert(
+      water && water.distance < 1,
+      "the full discharge tail meets the low water race",
+    );
+  }
+  environment.animateLandmark(0.5);
+  assert.notEqual(
+    sheet.material.map.offset.y,
+    poolMap.offset.y,
+    "current moves independently of the reservoir",
+  );
+}

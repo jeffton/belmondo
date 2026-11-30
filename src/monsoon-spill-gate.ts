@@ -119,7 +119,7 @@ export function buildSpillGate(
     [17, pool + 2.2, 1.1],
     [21, pool + 1.5, 1.22],
     [29, pool + 1, 1.08],
-    [34, pool + 0.5, 0.85],
+    [34, pool - 0.18, 0.85],
   ];
   const position: number[] = [],
     uv: number[] = [],
