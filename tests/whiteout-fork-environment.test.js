@@ -5,6 +5,8 @@ import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { buildWhiteoutFork } from "../src/whiteout-fork.ts";
 import { buildNewCourseDistricts } from "../src/new-course-environments.ts";
+import { roadEdgeProfile, roadFrame } from "../src/road-cross-section.ts";
+import { roadStructure } from "../src/road-ground-profile.ts";
 
 const track = makeTrack(TRACK_INDEX.WHITEOUT);
 const terrain = createTerrain(track);
@@ -83,6 +85,36 @@ test("Whiteout's bridge is open above and the real blue-ice gallery roofs only t
 
 test("complete road widths and 26 wu airspace clear all new scenery across both crossing decks", () => {
   const ray = new THREE.Raycaster();
+  const groundRay = new THREE.Raycaster();
+  const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const meshes = terrain.geometries.map(
+    (geometry) => new THREE.Mesh(geometry, material),
+  );
+  const gallery = root.getObjectByName("whiteout-icecut-gallery");
+  const [iceCutStart, iceCutEnd] = track.config.sections.iceCut;
+  function undergroundAtUpperBank(f, x, hit) {
+    if (
+      f.branch !== -1 ||
+      f.u < iceCutStart ||
+      f.u > iceCutEnd ||
+      roadStructure(track, f.u, f.branch) !== "ground" ||
+      hit.object !== gallery ||
+      hit.distance >= 2
+    )
+      return false;
+    const side = Math.sign(x);
+    const bank = roadEdgeProfile(
+      roadFrame(track, f.u * track.length, f.branch),
+      side,
+    );
+    if (side * (x - bank.x) <= 0) return false;
+
+    groundRay.set(ray.ray.origin, f.up);
+    groundRay.far = 2 + bank.rise + 1;
+    return groundRay
+      .intersectObjects(meshes)
+      .some(({ distance }) => distance >= 2 && distance > hit.distance);
+  }
   // Whole circuit catches nearby remote turns; dense fork sampling includes
   // the full envelope, not merely the centreline or mesh vertices.
   for (const f of roadSamples(3)) {
@@ -107,12 +139,15 @@ test("complete road widths and 26 wu airspace clear all new scenery across both 
       );
       ray.far = 28;
       assert.equal(
-        ray.intersectObject(root, true).length,
+        ray
+          .intersectObject(root, true)
+          .filter((hit) => !undergroundAtUpperBank(f, x, hit)).length,
         0,
         `clear full road u=${f.u} branch=${f.branch} x=${x}`,
       );
     }
   }
+  material.dispose();
 });
 
 test("gallery side walls are embedded in real terrain without pillars through the crossing", () => {
