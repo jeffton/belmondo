@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { Track } from "./track.ts";
 import {
   roadPoint,
+  roadShoulderToe,
   roadSurfaceEdge,
   type RoadSurfaceFrame,
 } from "./road-cross-section.ts";
@@ -34,12 +35,14 @@ const clip = (frame: RoadSurfaceFrame, side: number) =>
   side < 0 ? frame.clipMin : frame.clipMax;
 
 export function bridgeEndProfile(frame: RoadSurfaceFrame) {
-  const shoulder = (side: number) => [
-    roadSurfaceEdge(frame, side),
-    railPoint(frame, clip(frame, side), side, RAIL_PROFILE.height),
-    roadPoint(frame, clip(frame, side), 0),
-  ];
-  return [...shoulder(-1), ...shoulder(1).reverse()];
+  const toe = (side: number) =>
+    roadPoint(frame, roadShoulderToe(frame, side), 0);
+  return [
+    roadSurfaceEdge(frame, -1),
+    toe(-1),
+    toe(1),
+    roadSurfaceEdge(frame, 1),
+  ] as const;
 }
 
 function underside(frame: RoadSurfaceFrame, p: THREE.Vector3) {

@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { roadArchitectureSpan } from "../src/road-architecture.ts";
+import {
+  bridgeEndProfile,
+  roadArchitectureSpan,
+} from "../src/road-architecture.ts";
 import {
   roadDeckStrips,
   roadFrame,
+  roadPoint,
+  roadShoulderToe,
   roadStations,
   roadSurfaceEdge,
 } from "../src/road-cross-section.ts";
@@ -28,7 +33,7 @@ function span(track, start, end, branch) {
   };
 }
 
-function verifyOldFace(track, a, b, start, end, branch) {
+function verifyVisualContact(track, a, b, start, end, branch, enclosed) {
   const sections = [...roadDeckStrips(track, a, b)];
   const rail = (f, side, height) =>
     railPoint(f, side < 0 ? f.clipMin : f.clipMax, side, height);
@@ -39,37 +44,71 @@ function verifyOldFace(track, a, b, start, end, branch) {
     branch,
   );
   for (const side of [-1, 1]) {
-    const faces = sections.filter((strip) => strip.normalPlane === side);
-    if (railHeight(oldA, side) + railHeight(oldB, side) === 0) {
-      assert(
-        faces.length === 0,
-        "shared fork seams must not acquire a new physical divider",
+    const faces = sections.filter((strip) => strip.bankSide === side);
+    const oldHeights = [oldA, oldB].map((frame) => railHeight(frame, side));
+    if (oldHeights.every((height) => height === 0)) {
+      assert.equal(
+        faces.length,
+        0,
+        "shared fork seams must not acquire a divider",
       );
       continue;
     }
-    const levels = [0, 0.38, RAIL_PROFILE.height - 0.25, RAIL_PROFILE.height];
-    for (let k = 1; k < levels.length; k++) {
-      const al = rail(oldA, side, levels[k - 1]),
-        ah = rail(oldA, side, levels[k]);
-      const bl = rail(oldB, side, levels[k - 1]),
-        bh = rail(oldB, side, levels[k]);
-      if (al.distanceToSquared(ah) < 1e-18 && bl.distanceToSquared(bh) < 1e-18)
-        continue;
-      const face = faces.find(({ p }) =>
-        [al, ah, bl, bh].every((v) => p.some((q) => q.distanceTo(v) < 1e-7)),
-      );
-      assert(
-        face,
-        `old contact-band corners at ${start}/${branch}/${side}/${levels[k]}`,
-      );
-      for (let i = 0; i < 6; i += 3) {
-        const tri = face.indices.slice(i, i + 3).map((index) => face.p[index]);
+    assert.equal(faces.length, 1, "each flank is a single visible plane");
+    const face = faces[0];
+    for (const [row, frame] of [oldA, oldB].entries()) {
+      const [p, q] = face.p.filter((_, i) => face.ends[i] === row);
+      const segment = new THREE.Line3(p, q);
+      const height = oldHeights[row];
+      const levels =
+        enclosed && height
+          ? [0, height * 0.42, height]
+          : [(1.65 * height) / RAIL_PROFILE.height];
+      for (const level of levels) {
+        const expected = rail(frame, side, level);
+        const actual = segment.closestPointToPoint(
+          expected,
+          true,
+          new THREE.Vector3(),
+        );
         assert(
-          [al, bh].every((v) => tri.some((q) => q.distanceTo(v) < 1e-7)),
-          "both triangles use the legacy contact diagonal through a twisting span",
+          actual.distanceTo(expected) < 5e-5,
+          `visible cross-section misses the original contact at ${start}/${branch}/${side}/${level}`,
         );
       }
     }
+  }
+}
+
+function verifyEndProfile(track, end) {
+  const profile = bridgeEndProfile(end);
+  const strips = [...roadDeckStrips(track, end, end)];
+  const corners = (side) => {
+    const row = strips.find((strip) => strip.bankSide === side)?.p.slice(0, 2);
+    const edge = roadSurfaceEdge(end, side);
+    return row ?? [edge, edge];
+  };
+  const expected = [...corners(-1), ...corners(1)];
+  assert.equal(profile.length, 4, "the end cap has no hidden rail-head kink");
+  for (const [k, point] of profile.entries())
+    assert(point.distanceTo(expected[k]) < 1e-8);
+  const [left, right] = profile.slice(1, 3);
+  for (const [point, side] of [
+    [left, -1],
+    [right, 1],
+  ]) {
+    const clip = side < 0 ? end.clipMin : end.clipMax;
+    const lane = roadPoint(end, clip, 0);
+    assert(
+      Math.abs(point.clone().sub(lane).dot(end.up)) < 1e-8,
+      "the center of the end cap reaches the lane datum, including its actual shared seam",
+    );
+    if (!end.connected)
+      assert(
+        Math.abs(
+          point.clone().sub(end.p).dot(end.right) - roadShoulderToe(end, side),
+        ) < 1e-7,
+      );
   }
 }
 
@@ -89,7 +128,16 @@ for (const [index, config] of TRACKS.entries()) {
       for (const branch of split ? [-1, 1] : [0]) {
         const structure = roadStructure(track, u, branch);
         const { a, b, faces } = span(track, start, end, branch);
-        if (structure !== "gap") verifyOldFace(track, a, b, start, end, branch);
+        if (structure !== "gap")
+          verifyVisualContact(
+            track,
+            a,
+            b,
+            start,
+            end,
+            branch,
+            structure === "enclosed",
+          );
         if (structure === "enclosed") continue;
         if (structure !== "bridge") {
           assert.equal(
@@ -127,6 +175,18 @@ for (const [index, config] of TRACKS.entries()) {
             face.p[1].distanceTo(roadSurfaceEdge(b, side)) < 1e-8,
             `exterior ${side} joins the exit crown at ${u}/${branch}`,
           );
+          for (const [top, foot, frame] of [
+            [face.p[0], face.p[3], a],
+            [face.p[1], face.p[2], b],
+          ]) {
+            const depth = top.clone().sub(foot);
+            assert(
+              depth.dot(frame.up) > 0 &&
+                Math.abs(foot.clone().sub(frame.p).dot(frame.up) + 2) < 1e-8 &&
+                depth.clone().cross(frame.up).length() < 1e-7,
+              "fascia stays straight below the actual outer crown",
+            );
+          }
         }
         for (const [point, frame] of bottom.p.map((p, k) => [
           p,
@@ -134,7 +194,11 @@ for (const [index, config] of TRACKS.entries()) {
         ])) {
           assert(Math.abs(point.clone().sub(frame.p).dot(frame.up) + 2) < 1e-8);
         }
-        if (sidesAndCaps.length > sides.length) ends++;
+        if (sidesAndCaps.length > sides.length) {
+          verifyEndProfile(track, a);
+          verifyEndProfile(track, b);
+          ends++;
+        }
       }
     }
     if (config.jump !== null) assert(gap > 0);
@@ -144,6 +208,16 @@ for (const [index, config] of TRACKS.entries()) {
       assert(bridge > 0 && ends > 0);
   });
 }
+
+test("the Vesper cap contour shares the exact visual toes at authored split and merge seams", () => {
+  const track = makeTrack(TRACK_INDEX.VESPER);
+  for (const u of track.config.split)
+    for (const branch of [-1, 1]) {
+      const frame = roadFrame(track, u * track.length, branch);
+      assert(frame.connected && frame.forkBoundary);
+      verifyEndProfile(track, frame);
+    }
+});
 
 test("Palm canal and inlet flyover have two actual side surfaces and no transverse wall across the lane", () => {
   const track = makeTrack(TRACK_INDEX.COAST);
@@ -181,25 +255,39 @@ test("Palm canal and inlet flyover have two actual side surfaces and no transver
         0.5,
       );
       const right = main.a.right.clone().multiplyScalar(side);
-      mid.addScaledVector(main.a.up, -1.25).addScaledVector(right, 3);
-      ray.set(mid, right.clone().negate());
+      mid.addScaledVector(right, 3);
+      ray.set(
+        mid.clone().addScaledVector(main.a.up, -1.25),
+        right.clone().negate(),
+      );
       assert(
         ray.intersectObjects(body).length > 0,
         `exposed bridge side ${side} must be real material`,
       );
+      ray.set(
+        mid.clone().addScaledVector(main.a.up, 0.25),
+        right.clone().negate(),
+      );
+      assert.equal(
+        ray.intersectObjects(body).length,
+        0,
+        "nothing protrudes above the plane at the outer crown",
+      );
     }
-    ray.set(
-      entry.a.p
-        .clone()
-        .addScaledVector(entry.a.tangent, -2)
-        .addScaledVector(entry.a.up, 1),
-      entry.a.tangent,
-    );
-    assert.equal(
-      ray.intersectObjects(abutment).length,
-      0,
-      "entry cap cannot cut across the open driving envelope",
-    );
+    for (const height of [1, 3.5, 6]) {
+      ray.set(
+        entry.a.p
+          .clone()
+          .addScaledVector(entry.a.tangent, -2)
+          .addScaledVector(entry.a.up, height),
+        entry.a.tangent,
+      );
+      assert.equal(
+        ray.intersectObjects(abutment).length,
+        0,
+        "entry cap cannot cut across grounded or airborne driving clearance",
+      );
+    }
     ray.set(
       entry.a.p
         .clone()
