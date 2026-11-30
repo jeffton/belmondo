@@ -5,6 +5,7 @@ import { createTerrain } from "../src/terrain.ts";
 import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import {
   advanceNightDescent,
+  descentGateWitness,
   descentStep,
   startNightDescent,
 } from "./helpers/night-descent.js";
@@ -17,18 +18,16 @@ function fly(gate) {
   const race = new Race(track, 1, "trial", 0, terrain);
   const r = race.player;
   startNightDescent(race, gate);
+  const crossesOutside = descentGateWitness(track);
   let airborne = 0;
   let passedOutside = false;
   for (let step = 0; step < 600; step++) {
+    const previous = r.position.clone();
     advanceNightDescent(race);
     assert(!r.recoveredThisStep, "the descent never teleports the craft");
     if (!r.grounded) {
       airborne++;
-      if (
-        r.contactS > gateS(26) &&
-        Math.abs(r.x) > track.frame(r.contactS).width
-      )
-        passedOutside = true;
+      passedOutside ||= crossesOutside(previous, r.position);
       assert.equal(r.gate, gate, "no missing sectors are awarded in flight");
     } else if (airborne > 0) {
       assert(passedOutside, "the flight really passed outside an ordered gate");

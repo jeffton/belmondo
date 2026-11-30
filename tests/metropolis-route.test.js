@@ -168,43 +168,47 @@ test("VESPER: both full-width fork edges always advance along their carriageway"
 });
 
 test("VESPER: a poor rooftop A exit carries a physical cost into B", (t) => {
-  const results = [];
-  for (const poorExit of [false, true]) {
+  const bEntry = 0.14 * track.length;
+  const bExit = 0.2 * track.length;
+  function run(poorExit) {
     const race = new Race(track, 1, "trial", 0, terrain);
     race.countdown = 0;
-    let firstImpact = null;
-    for (
-      let step = 0;
-      step < 45 * 120 && race.player.contactS < track.length * 0.2;
-      step++
-    ) {
-      const r = race.player;
-      const line = poorExit && r.contactS < track.length * 0.14 ? -8 : 8;
+    const r = race.player;
+    let entryTime = null;
+    let firstBank = null;
+    for (let step = 0; step < 45 * 120 && r.contactS < bExit; step++) {
+      const inB = r.contactS >= bEntry;
+      const line = poorExit && !inB ? -8 : 8;
       race.update(
         1 / 120,
         drive(track, r, 1, 0, { line, lateralAcceleration: 64 }),
       );
       assert.equal(r.recoveredThisStep, false);
-      if (r.wallTouched) firstImpact ??= r.contactS / track.length;
+      assert.equal(r.wallTouched, false, "the rooftop shoulders are rideable");
+      if (r.contactS < bEntry) continue;
+      entryTime ??= race.time;
+      if (
+        inB &&
+        r.grounded &&
+        race.surface.beneath(r.position, Infinity)?.bankSide
+      ) {
+        firstBank ??= r.contactS / track.length;
+      }
     }
-    assert(race.player.contactS >= track.length * 0.2);
-    results.push({
-      poorExit,
-      firstImpact,
-      seconds: race.time,
-      shield: race.player.shield,
-    });
+    assert(r.contactS >= bExit);
+    assert.equal(r.shield, 100, "riding the shoulder does not inflict damage");
+    return { firstBank, seconds: race.time, bSeconds: race.time - entryTime };
   }
-  assert.equal(results[0].firstImpact, null, "correct setup is clean");
+  const clean = run(false);
+  const poor = run(true);
+  assert.equal(clean.firstBank, null, "correct setup stays off the bank");
   assert(
-    results[1].firstImpact > 0.14 && results[1].firstImpact < 0.165,
-    "bad A exit hits B after the same correct B controls are restored",
+    poor.firstBank > 0.14 && poor.firstBank < 0.165,
+    "bad A exit carries the craft onto B's bank after good B controls resume",
   );
-  assert(
-    results[1].seconds > results[0].seconds,
-    "an exit mistake loses real elapsed time",
-  );
-  t.diagnostic(JSON.stringify(results));
+  assert(poor.seconds > clean.seconds, "the mistake costs elapsed time");
+  assert(poor.bSeconds > clean.bSeconds, "the lost time carries into B itself");
+  t.diagnostic(JSON.stringify({ clean, poor }));
 });
 
 test("VESPER: full-width racing-line search compares normal controls with and without differential airbrake yaw", (t) => {
@@ -213,7 +217,7 @@ test("VESPER: full-width racing-line search compares normal controls with and wi
   // use the entire steering range and paired airbraking. Every trial starts on
   // the real grid, and follows the linked rooftop corners, not a reseeded arc.
   const results = [];
-  for (const lateralAcceleration of [48, 56, 64, 80]) {
+  for (const lateralAcceleration of [48, 56, 64, 80, 96, 112]) {
     for (const airEnabled of [true, false]) {
       const lines = [];
       for (const line of [-16, -8, 0, 8, 16]) {
@@ -245,7 +249,8 @@ test("VESPER: full-width racing-line search compares normal controls with and wi
           )
             beyondSteerFrames++;
           race.update(1 / 120, controls);
-          recovered ||= r.recoveredThisStep;
+          recovered = r.recoveredThisStep;
+          if (recovered) break;
           if (r.wallTouched) {
             touches++;
             firstImpactSpeed ??= r.speed;
@@ -342,7 +347,8 @@ test("VESPER: measured-speed replay isolates air yaw from air drag", (t) => {
     let squaredError = 0;
     let squaredRelativeError = 0;
     let samples = 0;
-    let firstRail = null;
+    let failure = null;
+    let bankFrames = 0;
     let saturatedFrames = 0;
     for (
       let step = 0;
@@ -356,33 +362,32 @@ test("VESPER: measured-speed replay isolates air yaw from air drag", (t) => {
         speedTarget,
       });
       if (Math.abs(controls.steer) > 0.999) saturatedFrames++;
-      if (r.contactS > track.length * 0.14 && firstRail === null) {
+      if (r.contactS > track.length * 0.14) {
         const error = r.speed - speedTarget(r.contactS);
         maxSpeedError = Math.max(maxSpeedError, Math.abs(error));
         squaredError += error ** 2;
         squaredRelativeError += (error / speedTarget(r.contactS)) ** 2;
         samples++;
       }
+      const u = r.contactS / track.length;
       race.update(1 / 120, controls);
       if (r.wallTouched || r.recoveredThisStep) {
-        firstRail = {
-          u: r.contactS / track.length,
-          speed: r.speed,
-          target: speedTarget(r.contactS),
-          recovered: r.recoveredThisStep,
-          shield: r.shield,
-        };
+        failure = { u, rail: r.wallTouched, recovered: r.recoveredThisStep };
         break;
+      }
+      if (r.grounded && race.surface.beneath(r.position, Infinity)?.bankSide) {
+        bankFrames++;
       }
     }
     const completed = race.player.contactS >= track.length * 0.22;
     assert(
-      completed || firstRail,
+      completed || failure,
       "replay must finish or report a physical failure, not stall silently",
     );
     results.push({
       line,
-      firstRail,
+      failure,
+      bankFrames,
       completed,
       samples,
       maxSpeedError,
@@ -398,9 +403,15 @@ test("VESPER: measured-speed replay isolates air yaw from air drag", (t) => {
     optimizedLine.samples > 100,
     "optimized line reached the technical phrase",
   );
+  assert(optimizedLine.bankFrames > 0, "the yaw-limited craft rides the bank");
   assert(
-    optimizedLine.firstRail,
-    "matching the clean air pace causes a real rail impact without air",
+    optimizedLine.failure?.recovered,
+    "the bank no longer catches the yaw-limited craft at matching pace",
+  );
+  assert.equal(
+    optimizedLine.failure.rail,
+    false,
+    "no phantom rail on the open roof",
   );
   assert(
     optimizedLine.rmsRelativeSpeedError < 0.02,

@@ -38,7 +38,12 @@ try {
       import("/tests/helpers/night-descent.js"),
       import(threePath),
     ]);
-    const { advanceNightDescent, descentStep, startNightDescent } = fixture;
+    const {
+      advanceNightDescent,
+      descentGateWitness,
+      descentStep,
+      startNightDescent,
+    } = fixture;
     const world = new World(document.querySelector("canvas"));
     try {
       world.quality = "retro";
@@ -67,11 +72,16 @@ try {
         });
       };
       draw("approach");
+      const crossesOutside = descentGateWitness(track);
+      let airborne = false;
       for (let step = 0; step < 600; step++) {
+        const previous = r.position.clone();
         advanceNightDescent(race);
         if (r.recoveredThisStep) throw new Error("False rescue on descent");
-        if (step === 160 && !r.grounded) draw("outside");
-        if (r.grounded) {
+        if (!r.grounded) {
+          airborne = true;
+          if (crossesOutside(previous, r.position)) draw("outside");
+        } else if (airborne) {
           draw("landing");
           break;
         }
@@ -86,9 +96,17 @@ try {
         race.events.length = 0;
       }
       const checkpoint = r.checkpoint.s;
+      let showedShortJump = false;
       for (let step = 0; step < 720; step++) {
         race.update(descentStep, { throttle: false, airLeft: 1, airRight: 1 });
-        if (step === 300 && !r.grounded) draw("short jump");
+        if (
+          !showedShortJump &&
+          r.flight &&
+          track.gap(r.contactS / track.length - 1)
+        ) {
+          draw("short jump");
+          showedShortJump = true;
+        }
         if (r.recoveredThisStep) {
           draw("rescue");
           break;
