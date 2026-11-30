@@ -76,6 +76,13 @@ export function validateMotion(previous, current, track, frameInterval) {
     );
   }
 
+  // The stopwatch freezes at the result, but the frame's remaining fixed
+  // updates can still advance the finish coast. Bound the activity by the
+  // real frame's maximum fixed steps, not by the frozen stopwatch.
+  const movementDt =
+    previous.state === "race" && current.state === "results"
+      ? Math.ceil((frameDt - epsilon) / simulationStep) * simulationStep
+      : dt;
   const before = previous.progress * track.length;
   const canonicalDelta = (current.progress - previous.progress) * track.length;
   // The coordinate seam is not the lap timing line. Unwrap adjacent physical
@@ -96,12 +103,12 @@ export function validateMotion(previous, current, track, frameInterval) {
   );
   // Race's road-contact window permits a local correction of up to three metres.
   assert(
-    delta <= Math.max(Math.hypot(...movement), speed * dt) / metric + 3,
-    `Station advance ${delta}m exceeds physical movement over ${dt}s`,
+    delta <= Math.max(Math.hypot(...movement), speed * movementDt) / metric + 3,
+    `Station advance ${delta}m exceeds physical movement over ${movementDt}s`,
   );
   assert(
-    -delta <= (speed * dt) / metric + 3,
-    `Backwards checkpoint jump ${-delta}m over ${dt}s`,
+    -delta <= (speed * movementDt) / metric + 3,
+    `Backwards checkpoint jump ${-delta}m over ${movementDt}s`,
   );
   const alongPlane = ([x, , z]) => Math.hypot(x, z);
   const planarSpeed = Math.max(
@@ -109,15 +116,15 @@ export function validateMotion(previous, current, track, frameInterval) {
     alongPlane(current.velocity),
   );
   assert(
-    alongPlane(movement) <= planarSpeed * dt + 3,
-    `World-plane snap ${alongPlane(movement)}m over ${dt}s`,
+    alongPlane(movement) <= planarSpeed * movementDt + 3,
+    `World-plane snap ${alongPlane(movement)}m over ${movementDt}s`,
   );
   const verticalSpeed = Math.max(
     Math.abs(previous.velocity[1]),
     Math.abs(current.velocity[1]),
   );
   assert(
-    Math.abs(movement[1]) <= verticalSpeed * dt + 3,
-    `Vertical snap ${movement[1]}m across road/landing over ${dt}s (endpoint speed ${verticalSpeed}m/s)`,
+    Math.abs(movement[1]) <= verticalSpeed * movementDt + 3,
+    `Vertical snap ${movement[1]}m across road/landing over ${movementDt}s (endpoint speed ${verticalSpeed}m/s)`,
   );
 }

@@ -31,6 +31,31 @@ test("dense observations follow both the authored coordinate seam and the actual
   );
 });
 
+test("terminal frame checks the bounded finish coast without extending the race clock", () => {
+  const from = sample(track.finishS - 0.1, 0, 3);
+  const terminal = {
+    ...sample(track.finishS + 5.14, 1 / 120, 4),
+    frameTimestamp: interval * 1000,
+    state: "results",
+  };
+  validateMotion(from, terminal, track, interval);
+  const [x, y, z] = terminal.worldPosition;
+  const sideways = track
+    .frame(track.finishS)
+    .right.multiplyScalar(80)
+    .toArray();
+  const offRail = terminal.worldPosition.map((v, i) => v + sideways[i]);
+  for (const [changes, error] of [
+    [{ time: interval + 1 / 60 }, /skipped a driven frame/],
+    [{ worldPosition: [x, y + 39, z] }, /Vertical snap/],
+    [{ worldPosition: offRail }, /World-plane snap/],
+  ])
+    assert.throws(
+      () => validateMotion(from, { ...terminal, ...changes }, track, interval),
+      error,
+    );
+});
+
 test("motion rejects missing frames, wrong-level snaps and distant checkpoint or rail relocations", () => {
   const from = sample(100, 0);
   const next = sample(102, interval);
