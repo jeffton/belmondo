@@ -31,12 +31,18 @@ function spillTexture() {
       const u = (2 * Math.PI * x) / width,
         v = (2 * Math.PI * y) / height;
       const fold = Math.cos(3 * u + 0.65 * Math.sin(v + u));
-      const crest = THREE.MathUtils.smoothstep(
-        Math.sin(2 * v + 1.7 * Math.sin(2 * u) + Math.cos(3 * u - v)) +
-          0.45 * fold,
-        0.68,
-        1.16,
+      const strand =
+        0.5 +
+        0.5 *
+          Math.cos(
+            7 * u + 0.8 * Math.sin(v + 2 * u) + 0.4 * Math.sin(2 * v - u),
+          );
+      const surge = THREE.MathUtils.smoothstep(
+        Math.cos(v + 2 * Math.sin(2 * u)),
+        -0.55,
+        0.7,
       );
+      const crest = strand * strand * (0.18 + 0.82 * surge);
       pixels.set(
         [
           119 + fold * 14 + 86 * crest,
