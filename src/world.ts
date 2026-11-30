@@ -460,7 +460,13 @@ export class World {
       .addScaledVector(this.cameraForward, -30 * approach)
       .addScaledVector(UP, 12 * approach);
     const ahead = focus.clone().addScaledVector(this.cameraForward, 28);
-    clearChaseCamera(desired, track, player, this.environment.terrain, 3.8);
+    clearChaseCamera(
+      desired,
+      track,
+      player,
+      this.environment.terrain.simulation,
+      3.8,
+    );
     if (!this.cameraReady) {
       this.camera.position.copy(desired);
       this.cameraReady = true;
@@ -474,7 +480,7 @@ export class World {
       this.camera.position,
       track,
       player,
-      this.environment.terrain,
+      this.environment.terrain.simulation,
       1.2,
     );
     this.cameraFocus = focus;
@@ -511,7 +517,7 @@ export class World {
       ship.rotation.set(
         pitch,
         r.yaw,
-        -rf.bank + r.bankRoll + ship.userData.steeringBank,
+        -rf.bank + ship.userData.steeringBank,
         "YXZ",
       );
       const shield = ship.userData.shield;

@@ -46,7 +46,7 @@ function cast(meshes, frame, x, y = 6, end = 10) {
 }
 
 for (const [index, config] of TRACKS.entries()) {
-  test(`${config.name}: rendered banks are a continuous racing surface without a deck or wall under ground spans`, () => {
+  test(`${config.name}: the contact face joins the finished shoulder, with a structural fascia only on real spans`, () => {
     const track = makeTrack(index),
       stations = roadStations(track),
       scene = new Scene();
@@ -78,7 +78,7 @@ for (const [index, config] of TRACKS.entries()) {
     const { frame } = ground,
       lip = roadEdgeProfile(frame, 1).x;
     const x = (t) => frame.clipMax + (lip - frame.clipMax) * t;
-    const hits = [0, 0.28, 0.55, 0.81, 0.94].map(
+    const hits = [0, 0.09, 0.28, 0.55, 0.81, 0.94].map(
       (t) => cast(roads, frame, x(t))[0],
     );
     assert.ok(
@@ -90,8 +90,8 @@ for (const [index, config] of TRACKS.entries()) {
     );
     assert.ok(heights.slice(1).every((height, i) => height > heights[i]));
     assert.ok(
-      heights.at(-1) - heights[0] > 1.5,
-      "real rideable relief, not edge pigment",
+      heights.at(-1) - heights[0] > 3.2 && heights.at(-1) - heights[0] < 3.75,
+      "the lower civil shoulder has real relief beyond the rail",
     );
     assert.ok(
       hits.every(
@@ -108,10 +108,15 @@ for (const [index, config] of TRACKS.entries()) {
     );
     assert.ok(geometry.attributes.normal.array.every(Number.isFinite));
     const floor = cast(roads, frame, frame.clipMax - 1)[0];
-    const bank = hits[2];
+    const toe = hits[1],
+      bank = hits[3];
     assert.ok(
-      floor.normal.dot(bank.normal) < 0.94,
-      "crease is not smoothed into the floor",
+      floor.normal.dot(toe.normal) < 0.59,
+      "the legacy sloping contact face is visible at the lane edge",
+    );
+    assert.ok(
+      toe.normal.dot(bank.normal) < 0.82,
+      "the narrow contact face and broader shoulder have distinct normals",
     );
     assert.ok(
       bank.normal.dot(hits[4].normal) > 0.99,
@@ -142,12 +147,13 @@ for (const [index, config] of TRACKS.entries()) {
       const beneath = cast(structures, bridge.frame, 0, -0.5, 3);
       assert.ok(beneath.length, "authored bridge retains its underside");
       assert.ok(
-        cast(
-          structures,
-          bridge.frame,
-          roadEdgeProfile(bridge.frame, 1).x + 0.55,
-        ).length,
-        "authored bridge has a structural guard beyond the pavement",
+        new Raycaster(
+          roadPoint(bridge.frame, roadEdgeProfile(bridge.frame, 1).x + 2, 0.5),
+          bridge.frame.right.clone().negate(),
+          0,
+          4,
+        ).intersectObjects(structures).length,
+        "the outside edge of the bridge has a real supporting fascia below its crown",
       );
     }
   });

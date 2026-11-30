@@ -1,10 +1,10 @@
 # Course geography
 
-The racing floor and its sloping banks share a mesh profile. The lane stays level across the flat section; the suspension follows the bank when the craft steers beyond it. The bank’s outer crown is the boundary with the surrounding land, not an impact barrier. Fork medians open only once there is room between the two roads.
+The road ends at its visible sloping contact face. Outside it, a broad shoulder rises to the terrain. A craft that steers into the contact face scrapes it; the decorative shoulder is not a ramp. Diagonal markings highlight selected bends, while long straights keep a quiet finish. Fork medians open only where the two roads separate.
 
 Palm Breaker’s coastal headlands, Solar Array’s sandstone pass, Faultline’s quarry bench, Cinderline’s basalt, Whiteout’s ice and Monsoon’s dry lock use graded native ground. Noctilucent combines reclaimed harbor land and working crossings. Vesper runs through paved roof plazas on occupied podiums above a separate street level.
 
-`road-cross-section.ts` supplies the road triangles for rendering and suspension. `road-ground-profile.ts` identifies genuine bridges, tunnels and gaps. Natural ground and Vesper’s paving use the same crown vertices as the road. `terrain.ts` supplies the land surface and swept ground contact; surface contact alone never grants a sector gate or a pickup. Only engineered spans have exposed structure, protective faces and piers. A jump has an open launch and receiving area.
+`road-cross-section.ts` builds the visible shoulder around the racing bounds. `road-ground-profile.ts` identifies bridges, tunnel plinths and gaps. Natural ground and Vesper’s paving meet the outer crown; exposed spans have their own supporting fascia and piers. The simulation uses the racing deck, original rail profile and its own terrain heightfield for suspension, weapon impacts, camera clearance and recovery. A jump keeps its open launch and receiving area.
 
 The OpenAI-image reference in [art/terrain-geography-reference.png](art/terrain-geography-reference.png) guides landform and foundation design; it is not a gameplay screenshot. Generated with `gpt-image-2.5-flare` on 11 November 2026.
 

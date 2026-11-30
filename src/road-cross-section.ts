@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {
-  monsoonWaterEdge,
+  tunnelShoulderRoom,
   monsoonWaterEdgeStations,
   roadStructure,
   roadStructureStations,
@@ -12,9 +12,11 @@ import {
   type TrackFrame,
 } from "./track.ts";
 
+import { railHeight } from "./rail-geometry.ts";
+import { RAIL_PROFILE } from "./rail-profile.ts";
+
 export const BANK_RUN = 7;
-const BANK_RISE = 4.3;
-const EDGE_BLEND = 28;
+const BANK_RISE = 3.5;
 
 export function hasRoadBarrier(track: Track, u: number, branch: number) {
   const structure = roadStructure(track, u, branch);
@@ -75,53 +77,44 @@ export function roadFrame(
 }
 
 function computeEdge(track: Track, frame: RoadSurfaceFrame, side: number) {
-  const inner = frame.branch !== 0 && side === frame.innerSide;
-  const branch = frame.branch!;
-  if (
-    hasRoadBarrier(track, frame.u, branch) ||
-    track.gap(frame.u) ||
-    monsoonWaterEdge(track, frame.u, side)
-  )
-    return { x: side < 0 ? frame.clipMin : frame.clipMax, rise: 0 };
-  const distanceToTransition =
-    Math.min(
-      ...track.config.split.map((u) => Math.abs(frame.u - u)),
-      ...roadStructureStations(track, branch).map((u) => Math.abs(frame.u - u)),
-      ...monsoonWaterEdgeStations(track, side).map((u) =>
-        Math.abs(frame.u - u),
-      ),
-      ...(track.config.jump === null
-        ? []
-        : [
-            Math.abs(frame.u - track.config.jump),
-            Math.abs(frame.u - track.config.jump - track.config.gapLength!),
-          ]),
-    ) * track.length;
-  const t = clamp(distanceToTransition / EDGE_BLEND, 0, 1);
-  let run = BANK_RUN * t * t * (3 - 2 * t);
-  if (inner && frame.connected) run = 0;
-  else if (
-    inner &&
-    frame.u > track.config.split[0] &&
-    frame.u < track.config.split[1]
-  ) {
+  const clip = side < 0 ? frame.clipMin : frame.clipMax;
+  const height = railHeight(frame, side);
+  if (height === 0) return { x: clip, rise: 0 };
+  const toeRun = (height * RAIL_PROFILE.topOutset) / RAIL_PROFILE.height;
+  const full = BANK_RUN - RAIL_PROFILE.topOutset;
+  let shoulder = full * tunnelShoulderRoom(track, frame.u, frame.branch ?? 0);
+  if (shoulder && frame.branch && side === frame.innerSide) {
     const s = frame.u * track.length;
-    const other = track.frame(s, -frame.branch!);
-    const axis = track.frame(s, 0).right;
-    const gap =
-      other.p
-        .clone()
-        .addScaledVector(other.right, -side * other.width)
-        .sub(frame.p)
-        .addScaledVector(frame.right, -side * frame.width)
-        .dot(axis) * side;
-    const height = Math.abs(other.p.y - frame.p.y);
-    const independent = THREE.MathUtils.smoothstep(height, 3, 10);
-    run = Math.min(run, Math.max(0, gap) * 0.42 + BANK_RUN * independent);
+    const other = Object.assign(
+      track.frame(s, -frame.branch),
+      track.bounds(s, -frame.branch),
+    );
+    const otherClip = side > 0 ? other.clipMin : other.clipMax;
+    const otherHeight = railHeight(other, -side);
+    const otherTop = other.p
+      .clone()
+      .addScaledVector(
+        other.right,
+        otherClip -
+          (side * otherHeight * RAIL_PROFILE.topOutset) / RAIL_PROFILE.height,
+      )
+      .addScaledVector(other.up, otherHeight);
+    const top = frame.p
+      .clone()
+      .addScaledVector(frame.right, clip + side * toeRun)
+      .addScaledVector(frame.up, height);
+    const across = otherTop.sub(top);
+    const space = Math.max(0, side * across.dot(track.frame(s, 0).right));
+    const independent = THREE.MathUtils.smoothstep(
+      Math.abs(frame.p.y - other.p.y),
+      3,
+      10,
+    );
+    shoulder = Math.min(shoulder, space * 0.42 + full * independent);
   }
   return {
-    x: (side < 0 ? frame.clipMin : frame.clipMax) + side * run,
-    rise: (BANK_RISE * run) / BANK_RUN,
+    x: clip + side * (toeRun + shoulder),
+    rise: height + ((BANK_RISE - RAIL_PROFILE.height) * shoulder) / full,
   };
 }
 
@@ -129,27 +122,21 @@ export function roadEdgeProfile(frame: RoadSurfaceFrame, side: number) {
   return side < 0 ? frame.edgeLeft : frame.edgeRight;
 }
 
-export function roadSurfaceEdge(frame: RoadSurfaceFrame, side: number) {
-  const { x, rise } = roadEdgeProfile(frame, side);
-  return roadPoint(frame, x, rise);
+function edgePoint(
+  frame: RoadSurfaceFrame,
+  side: number,
+  x: number,
+  rise: number,
+) {
+  const clip = side < 0 ? frame.clipMin : frame.clipMax;
+  return roadPoint(frame, clip, 0)
+    .addScaledVector(frame.right, x - clip)
+    .addScaledVector(frame.up, rise);
 }
 
-export function roadDriveEdges(
-  track: Track,
-  s: number,
-  frame: RoadSurfaceFrame,
-) {
-  let left = frame.edgeLeft.x;
-  let right = frame.edgeRight.x;
-  if (frame.connected && frame.branch) {
-    const other = roadFrame(track, s, -frame.branch);
-    const far = roadSurfaceEdge(other, frame.innerSide)
-      .sub(frame.p)
-      .dot(frame.right);
-    if (frame.innerSide < 0) left = far;
-    else right = far;
-  }
-  return { left, right };
+export function roadSurfaceEdge(frame: RoadSurfaceFrame, side: number) {
+  const { x, rise } = roadEdgeProfile(frame, side);
+  return edgePoint(frame, side, x, rise);
 }
 
 export function* roadDeckStrips(
@@ -177,30 +164,50 @@ export function* roadDeckStrips(
         true,
       ),
       bankSide: 0,
+      normalPlane: 0,
     };
   }
   for (const side of [-1, 1]) {
-    const edgeA = roadEdgeProfile(a, side),
-      edgeB = roadEdgeProfile(b, side);
-    if (edgeA.rise === 0 && edgeB.rise === 0) continue;
-    const xA = side < 0 ? a.clipMin : a.clipMax;
-    const xB = side < 0 ? b.clipMin : b.clipMax;
-    const leftA = side < 0 ? edgeA.x : xA;
-    const rightA = side < 0 ? xA : edgeA.x;
-    const leftB = side < 0 ? edgeB.x : xB;
-    const rightB = side < 0 ? xB : edgeB.x;
-    const strip = roadStrip(
-      track,
-      a,
-      b,
-      [leftA, rightA, rightB, leftB],
-      0,
-      [0, 1],
-      false,
-    );
-    strip.p[side < 0 ? 0 : 1].addScaledVector(a.up, edgeA.rise);
-    strip.p[side < 0 ? 3 : 2].addScaledVector(b.up, edgeB.rise);
-    yield { ...strip, bankSide: side };
+    const stages = (frame: RoadSurfaceFrame) => {
+      const x = side < 0 ? frame.clipMin : frame.clipMax;
+      const rise = railHeight(frame, side);
+      return [
+        { x, rise: 0 },
+        {
+          x: x + (side * rise * RAIL_PROFILE.topOutset) / RAIL_PROFILE.height,
+          rise,
+        },
+        roadEdgeProfile(frame, side),
+      ];
+    };
+    const rows = [stages(a), stages(b)];
+    for (const tier of [0, 1]) {
+      if (rows.every((r) => r[tier].x === r[tier + 1].x)) continue;
+      const left = side < 0 ? tier + 1 : tier,
+        right = side < 0 ? tier : tier + 1;
+      const coords = [
+        rows[0][left],
+        rows[0][right],
+        rows[1][right],
+        rows[1][left],
+      ];
+      const ends = [0, 0, 1, 1];
+      const p = coords.map(({ x, rise }, i) =>
+        edgePoint(ends[i] ? b : a, side, x, rise),
+      );
+      const uv = coords.map(({ x }, i) => [
+        x / 32,
+        ((ends[i] ? (b.u < a.u ? b.u + 1 : b.u) : a.u) * track.length) / 32,
+      ]);
+      yield {
+        p,
+        uv,
+        ends,
+        indices: [0, 2, 1, 0, 3, 2],
+        bankSide: side,
+        normalPlane: side * (tier + 1),
+      };
+    }
   }
 }
 

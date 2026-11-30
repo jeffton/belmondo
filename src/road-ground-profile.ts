@@ -72,6 +72,20 @@ export function monsoonWaterEdgeStations(track: Track, side: number) {
   return monsoonWaterSpans(track, side).flatMap(([start, end]) => [start, end]);
 }
 
+/** The load-bearing tunnel plinth takes the place of the shoulder beyond the contact face. */
+export function tunnelShoulderRoom(track: Track, u: number, branch: number) {
+  let distance = Infinity;
+  for (const [start, end, route] of roadGroundProfile(track).enclosed) {
+    if (route !== undefined && route !== branch) continue;
+    distance = Math.min(
+      distance,
+      Math.max(start - u, 0, u - end) * track.length,
+    );
+  }
+  const t = Math.min(1, distance / 28);
+  return t * t * (3 - 2 * t);
+}
+
 export function roadCanals(track: Track) {
   return roadGroundProfile(track).canal;
 }
