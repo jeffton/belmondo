@@ -137,7 +137,7 @@ function quadGeometry(
 
 function materialFor(kind: RoadKind, track: Track, textures: CircuitTextures) {
   if (kind === "road")
-    return createRoadFinish(track.config.name, textures.road);
+    return createRoadFinish(track.config.name, textures.road, track.length);
   if (kind === "light")
     return new THREE.MeshBasicMaterial({
       vertexColors: true,

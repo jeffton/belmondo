@@ -11,92 +11,108 @@ export const ROAD_FINISH = {
   CINDERLINE: null,
 } as const;
 
-interface BankInlay {
+interface BankLivery {
   asphalt?: number;
+  field: number;
   pigment: number;
-  companion: number;
   pitch: number;
 }
 
-export const BANK_INLAYS: Record<string, BankInlay> = {
+export const BANK_INLAYS: Record<string, BankLivery> = {
   "PALM BREAKER": {
     asphalt: 0xbfc3c4,
-    pigment: 0xf4db9c,
-    companion: 0x216572,
-    pitch: 26,
+    field: 0x315f66,
+    pigment: 0xc1dcd5,
+    pitch: 23,
   },
   "VESPER CIRCUIT": {
     asphalt: 0x51647a,
-    pigment: 0xd5afde,
-    companion: 0x776694,
-    pitch: 30,
+    field: 0x38344f,
+    pigment: 0xc8accd,
+    pitch: 25,
   },
-  MONSOON: { pigment: 0xd3dfa7, companion: 0x2f6864, pitch: 29 },
-  NOCTILUCENT: { pigment: 0xebac63, companion: 0x704534, pitch: 33 },
-  "SOLAR ARRAY": { pigment: 0xe8ab62, companion: 0x9c6247, pitch: 38 },
-  FAULTLINE: { pigment: 0x86c9b3, companion: 0x38675e, pitch: 30 },
-  WHITEOUT: { pigment: 0x546f88, companion: 0xb1d4e1, pitch: 27 },
-  CINDERLINE: { pigment: 0xe68d63, companion: 0x715057, pitch: 32 },
+  MONSOON: { field: 0x285c59, pigment: 0xb3d9cb, pitch: 22 },
+  NOCTILUCENT: { field: 0x37485a, pigment: 0xc7ad92, pitch: 27 },
+  "SOLAR ARRAY": { field: 0x735348, pigment: 0xe0ac7e, pitch: 29 },
+  FAULTLINE: { field: 0x3a5854, pigment: 0xadbe9e, pitch: 24 },
+  WHITEOUT: { field: 0x9ebbc9, pigment: 0x405f7f, pitch: 21 },
+  CINDERLINE: { field: 0x62413e, pigment: 0xc99986, pitch: 26 },
 };
 
-function bankInlays(
+const diagonalLivery = `
+    float field = bankBand(upslope, 0.105, 0.939, across) * bank;
+    vec3 coated = mix(diffuseColor.rgb, bankLiveryField, field * 0.79);
+    float trackPhase = (vBankLivery.z - upslope * 12.0) / bankLiveryPitch + step(vBankLivery.y, 0.0) * 0.44;
+    float pixel = clamp(fwidth(trackPhase), 0.002, 1.0);
+    float phase = fract(trackPhase);
+    float ink = (repeatCoverage(phase + pixel * 0.5) - repeatCoverage(phase - pixel * 0.5)) / pixel;
+    diffuseColor.rgb = mix(coated, bankLiveryPigment, ink * field * 0.95);
+`;
+
+function bankLivery(
   material: THREE.Material,
-  { pigment, companion, pitch }: BankInlay,
+  style: BankLivery,
+  length: number,
 ) {
-  material.customProgramCacheKey = () => "road-bank-inlays";
+  material.customProgramCacheKey = () => "road-bank-diagonal";
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.deckBankPigment = { value: new THREE.Color(pigment) };
-    shader.uniforms.deckBankCompanion = { value: new THREE.Color(companion) };
-    shader.uniforms.deckBankPitch = { value: pitch };
+    shader.uniforms.bankLiveryField = { value: new THREE.Color(style.field) };
+    shader.uniforms.bankLiveryPigment = {
+      value: new THREE.Color(style.pigment),
+    };
+    shader.uniforms.bankLiveryPitch = {
+      value: length / Math.round(length / style.pitch),
+    };
     shader.vertexShader = `
       attribute vec2 deckBank;
-      varying vec3 vDeckBank;
+      varying vec3 vBankLivery;
       ${shader.vertexShader}`.replace(
       "#include <uv_vertex>",
       `
       #include <uv_vertex>
-      vDeckBank = vec3(deckBank, uv.y * 32.0);
+      vBankLivery = vec3(deckBank, uv.y * 32.0);
     `,
     );
     shader.fragmentShader = `
-      varying vec3 vDeckBank;
-      uniform vec3 deckBankPigment;
-      uniform vec3 deckBankCompanion;
-      uniform float deckBankPitch;
-      float inlayCoverage(float x, float from, float to, float footprint) {
+      varying vec3 vBankLivery;
+      uniform vec3 bankLiveryField;
+      uniform vec3 bankLiveryPigment;
+      uniform float bankLiveryPitch;
+      float bankBand(float x, float from, float to, float footprint) {
         return clamp((x - from) / footprint + 0.5, 0.0, 1.0)
              - clamp((x - to) / footprint + 0.5, 0.0, 1.0);
+      }
+      float repeatCoverage(float p) {
+        return floor(p) * 0.405 + min(fract(p), 0.405);
       }
       ${shader.fragmentShader}`.replace(
       "#include <color_fragment>",
       `
       #include <color_fragment>
       {
-        float upslope = vDeckBank.x;
-        float lead = vDeckBank.z - upslope * 6.5 + step(vDeckBank.y, 0.0) * deckBankPitch * 0.4;
-        float phase = mod(lead + deckBankPitch * 0.5, deckBankPitch) - deckBankPitch * 0.5;
-        float pixel = min(max(fwidth(lead), 0.02), deckBankPitch);
+        float upslope = vBankLivery.x;
+        float bank = smoothstep(0.12, 0.49, abs(vBankLivery.y));
         float across = max(fwidth(upslope), 0.001);
-        float strength = smoothstep(0.18, 0.56, abs(vDeckBank.y));
-        float span = inlayCoverage(upslope, 0.08, 0.94, across) * strength;
-        float primary = inlayCoverage(phase, -1.7, mix(1.9, 0.9, upslope), pixel) * span;
-        float secondary = inlayCoverage(phase, 3.1, 4.7, pixel)
-                        * inlayCoverage(upslope, 0.24, 0.94, across) * strength;
-        diffuseColor.rgb = mix(diffuseColor.rgb, deckBankPigment, primary * 0.86);
-        diffuseColor.rgb = mix(diffuseColor.rgb, deckBankCompanion, secondary * 0.83);
+        float toe = 1.0 - smoothstep(0.0, 0.105, upslope);
+        diffuseColor.rgb *= 1.0 - toe * bank * 0.12;
+        ${diagonalLivery}
       }
     `,
     );
   };
 }
 
-export function createRoadFinish(course: string, map: THREE.Texture) {
+export function createRoadFinish(
+  course: string,
+  map: THREE.Texture,
+  length: number,
+) {
   const finish = ROAD_FINISH[course as keyof typeof ROAD_FINISH];
   const options = { vertexColors: true, map, side: THREE.DoubleSide };
   const material =
     finish === null
       ? new THREE.MeshLambertMaterial(options)
       : new THREE.MeshPhongMaterial({ ...options, ...finish });
-  bankInlays(material, BANK_INLAYS[course]);
+  bankLivery(material, BANK_INLAYS[course], length);
   return material;
 }

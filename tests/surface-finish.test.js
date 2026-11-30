@@ -132,7 +132,8 @@ test("wet finish and diffuse mineral decks compose with real red jump asphalt", 
     "VESPER CIRCUIT",
   ]);
   for (const [index, config] of TRACKS.entries()) {
-    const material = createRoadFinish(config.name, map);
+    const track = makeTrack(index);
+    const material = createRoadFinish(config.name, map, track.length);
     assert.equal(
       material.type,
       wet.has(config.name) ? "MeshPhongMaterial" : "MeshLambertMaterial",
@@ -140,17 +141,20 @@ test("wet finish and diffuse mineral decks compose with real red jump asphalt", 
     assert.equal(material.map, map);
     assert.equal(material.vertexColors, true);
     assert.equal(material.transparent, false);
-    const track = makeTrack(index);
     const paint = applyJumpMarkings(material, track);
+    const shader = THREE.ShaderLib[wet.has(config.name) ? "phong" : "lambert"];
+    const compiled = {
+      vertexShader: shader.vertexShader,
+      fragmentShader: shader.fragmentShader,
+      uniforms: {},
+    };
+    material.onBeforeCompile(compiled, {});
+    const repeats = track.length / compiled.uniforms.bankLiveryPitch.value;
+    assert.ok(
+      Math.abs(repeats - Math.round(repeats)) < 1e-9,
+      `${config.name}: diagonal paint closes at the lap seam`,
+    );
     if (paint) {
-      const shader =
-        THREE.ShaderLib[wet.has(config.name) ? "phong" : "lambert"];
-      const compiled = {
-        vertexShader: shader.vertexShader,
-        fragmentShader: shader.fragmentShader,
-        uniforms: {},
-      };
-      material.onBeforeCompile(compiled, {});
       assert.equal(compiled.uniforms.jumpPaintOpacity.value, 0.6);
       assert(
         compiled.fragmentShader.includes(
@@ -168,9 +172,13 @@ test("wet finish and diffuse mineral decks compose with real red jump asphalt", 
   }
 });
 
-test("Palm bank inlays compose with independent fork and jump asphalt", () => {
+test("Palm diagonal stripes compose with independent fork and jump asphalt", () => {
   const track = makeTrack(TRACK_INDEX.COAST);
-  const material = createRoadFinish(track.config.name, new THREE.Texture());
+  const material = createRoadFinish(
+    track.config.name,
+    new THREE.Texture(),
+    track.length,
+  );
   applyJumpMarkings(material, track);
   applyForkCues(material, forkCueLayout(track, roadStations(track)));
   const shader = THREE.ShaderLib.phong;
@@ -180,13 +188,13 @@ test("Palm bank inlays compose with independent fork and jump asphalt", () => {
     uniforms: {},
   };
   material.onBeforeCompile(compiled, {});
-  assert.ok(compiled.uniforms.deckBankPitch.value > 0);
+  assert.ok(compiled.uniforms.bankLiveryPigment.value instanceof THREE.Color);
   assert.match(
     material.customProgramCacheKey(),
-    /road-bank-inlays.*jump-red-asphalt.*split-red-wedge/,
+    /road-bank-diagonal.*jump-red-asphalt.*split-red-wedge/,
   );
   assert.match(
     compiled.fragmentShader,
-    /mix\(diffuseColor\.rgb, jumpColor[\s\S]*mix\(diffuseColor\.rgb, forkCuePaint[\s\S]*mix\(diffuseColor\.rgb, deckBankPigment/,
+    /mix\(diffuseColor\.rgb, jumpColor[\s\S]*mix\(diffuseColor\.rgb, forkCuePaint[\s\S]*mix\(coated, bankLiveryPigment/,
   );
 });
