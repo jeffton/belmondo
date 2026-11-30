@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { makeTrack, TRACKS, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
+import { vesperPodium } from "../src/vesper-podium.ts";
 import { roadFrame, roadSurfaceEdge } from "../src/road-cross-section.ts";
 import {
   buildMetropolis,
@@ -186,6 +187,54 @@ test("VESPER architecture grounds on actual rendered terrain and clears banked h
   dispose(scene);
   terrain.geometries.forEach((g) => g.dispose());
   signMap.dispose();
+});
+
+test("Vesper skywalk entries clear a racing hull while the actual podium sides stop a sweep", () => {
+  const track = makeTrack(TRACK_INDEX.VESPER);
+  const terrain = createTerrain(track);
+  const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const walls = vesperPodium(track).walls.map(
+    (g) => new THREE.Mesh(g, material),
+  );
+  const ray = new THREE.Raycaster();
+  function wallHit(a, b) {
+    const d = b.clone().sub(a);
+    ray.far = d.length();
+    ray.set(a, d.normalize());
+    return ray.intersectObjects(walls)[0];
+  }
+  for (const u of [0.296, 0.306, 0.334, 0.344]) {
+    for (const lateral of [-0.8, 0, 0.8]) {
+      let previous;
+      for (let offset = -14; offset <= 14; offset += 2) {
+        const frame = roadFrame(track, u * track.length + offset, 1);
+        const point = frame.p
+          .clone()
+          .addScaledVector(frame.right, lateral * frame.width);
+        point.y += 1;
+        if (previous) {
+          assert(
+            !wallHit(previous, point),
+            `bridge end protrudes into the road at ${u}/${lateral}`,
+          );
+          assert.equal(terrain.sweepSurface(previous, point, 0), null);
+        }
+        previous = point;
+      }
+    }
+  }
+  const roof = roadFrame(track, 0.52 * track.length);
+  const side = roof.right.clone().setY(0).normalize();
+  const a = roof.p.clone().addScaledVector(side, roof.width + 105);
+  a.y -= 14;
+  const b = a.clone().addScaledVector(side, -90);
+  const visible = wallHit(a, b);
+  const collision = terrain.sweepSurface(a, b, 0);
+  assert(
+    visible && collision && visible.point.distanceTo(collision.point) < 0.002,
+    "external podium facade and physical impact coincide",
+  );
+  material.dispose();
 });
 
 test("VESPER deliberate pickup choices fit their real decks and trade branch rewards", () => {

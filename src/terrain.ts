@@ -720,8 +720,13 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
   let vergeIndex: ReturnType<typeof indexRoadbed>;
   let pavingIndex: ReturnType<typeof indexRoadbed>;
   const vergeSurface = () => (vergeIndex ??= indexRoadbed(roadbed));
-  const pavingSurface = () =>
-    (pavingIndex ??= indexRoadbed(vesperPodium(track).tops));
+  function pavingSurface() {
+    if (!pavingIndex) {
+      const { tops, walls } = vesperPodium(track);
+      pavingIndex = indexRoadbed([...tops, ...walls]);
+    }
+    return pavingIndex;
+  }
   const urban = recipe?.biome === "metropolis";
   const heightAt = (x: number, z: number) =>
     roadbed.length

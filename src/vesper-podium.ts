@@ -144,8 +144,18 @@ function buildPodium(track: Track) {
           roadStructure(track, (station + nextU) / 2, branch) !== "bridge"
         )
           continue;
-        const [l, r] = ends[end];
-        quad(wall, [l, ground(l), ground(r), r], masonry, true);
+        const frame = rows[end][j];
+        const cut = [
+          ends[end][0],
+          roadSurfaceEdge(frame, -1),
+          roadSurfaceEdge(frame, 1),
+          ends[end][1],
+        ];
+        for (let k = 1; k < cut.length; k++) {
+          const l = cut[k - 1],
+            r = cut[k];
+          quad(wall, [l, ground(l), ground(r), r], masonry, true);
+        }
       }
     }
   }
