@@ -130,6 +130,8 @@ test("wet finish and diffuse mineral decks share the worn shoulder material", ()
     "NOCTILUCENT",
     "VESPER CIRCUIT",
   ]);
+  const shoulders = new Set(),
+    forkTints = new Set();
   for (const [index, config] of TRACKS.entries()) {
     const track = makeTrack(index);
     const material = createRoadFinish(track, map, null);
@@ -147,6 +149,14 @@ test("wet finish and diffuse mineral decks share the worn shoulder material", ()
       uniforms: {},
     };
     material.onBeforeCompile(compiled, {});
+    const { bankLiveryField, bankLiveryPigment, cueAggregate } =
+      compiled.uniforms;
+    shoulders.add(
+      bankLiveryField.value.getHexString() +
+        "/" +
+        bankLiveryPigment.value.getHexString(),
+    );
+    forkTints.add(cueAggregate.value.getHexString());
     const repeats = track.length / compiled.uniforms.bankLiveryPitch.value;
     assert.ok(
       Math.abs(repeats - Math.round(repeats)) < 1e-9,
@@ -158,6 +168,15 @@ test("wet finish and diffuse mineral decks share the worn shoulder material", ()
       "the abrasion tile also closes at the lap seam",
     );
   }
+  assert.equal(
+    shoulders.size,
+    1,
+    "shoulder paint is shared across all course environments",
+  );
+  assert(
+    forkTints.size > 1,
+    "route cues keep their own circuit-specific mineral colours",
+  );
 });
 
 test("Palm diagonal stripes compose with independent fork and jump asphalt", () => {

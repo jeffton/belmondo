@@ -15,32 +15,24 @@ export const ROAD_FINISH = {
   CINDERLINE: null,
 } as const;
 
-interface BankLivery {
+interface RoadPaintStyle {
   asphalt?: number;
-  field: number;
-  pigment: number;
+  cueTint: number;
   pitch: number;
 }
 
-export const BANK_INLAYS: Record<string, BankLivery> = {
-  "PALM BREAKER": {
-    asphalt: 0xbfc3c4,
-    field: 0x315f66,
-    pigment: 0xc1dcd5,
-    pitch: 23,
-  },
-  "VESPER CIRCUIT": {
-    asphalt: 0x51647a,
-    field: 0x38344f,
-    pigment: 0xc8accd,
-    pitch: 25,
-  },
-  MONSOON: { field: 0x285c59, pigment: 0xb3d9cb, pitch: 22 },
-  NOCTILUCENT: { field: 0x37485a, pigment: 0xc7ad92, pitch: 27 },
-  "SOLAR ARRAY": { field: 0x735348, pigment: 0xe0ac7e, pitch: 29 },
-  FAULTLINE: { field: 0x3a5854, pigment: 0xadbe9e, pitch: 24 },
-  WHITEOUT: { field: 0x9ebbc9, pigment: 0x405f7f, pitch: 21 },
-  CINDERLINE: { field: 0x62413e, pigment: 0xc99986, pitch: 26 },
+const bankGraphite = 0x404449;
+const bankChalk = 0xdddedb;
+
+export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
+  "PALM BREAKER": { asphalt: 0xbfc3c4, cueTint: 0xc1dcd5, pitch: 23 },
+  "VESPER CIRCUIT": { asphalt: 0x51647a, cueTint: 0xc8accd, pitch: 25 },
+  MONSOON: { cueTint: 0xb3d9cb, pitch: 22 },
+  NOCTILUCENT: { cueTint: 0xc7ad92, pitch: 27 },
+  "SOLAR ARRAY": { cueTint: 0xe0ac7e, pitch: 29 },
+  FAULTLINE: { cueTint: 0xadbe9e, pitch: 24 },
+  WHITEOUT: { cueTint: 0x405f7f, pitch: 21 },
+  CINDERLINE: { cueTint: 0xc99986, pitch: 26 },
 };
 
 const diagonalLivery = `
@@ -54,7 +46,7 @@ const diagonalLivery = `
     diffuseColor.rgb = mix(coated, bankLiveryPigment, ink * field * pigment);
 `;
 
-export function bankLiveryPitch(style: BankLivery, trackLength: number) {
+function bankLiveryPitch(style: RoadPaintStyle, trackLength: number) {
   return trackLength / Math.round(trackLength / style.pitch);
 }
 
@@ -77,7 +69,7 @@ const jumpMask = `
 
 function applySurfacePaint(
   material: THREE.Material,
-  style: BankLivery,
+  style: RoadPaintStyle,
   track: Track,
   fork: Fork,
 ) {
@@ -86,22 +78,22 @@ function applySurfacePaint(
   material.customProgramCacheKey = () =>
     `worn-road-paint:${Boolean(approach)}:${Boolean(fork)}`;
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.bankLiveryField = { value: new THREE.Color(style.field) };
+    shader.uniforms.bankLiveryField = { value: new THREE.Color(bankGraphite) };
     shader.uniforms.bankLiveryPigment = {
-      value: new THREE.Color(style.pigment),
+      value: new THREE.Color(bankChalk),
     };
     shader.uniforms.bankLiveryPitch = { value: bankLiveryPitch(style, length) };
     shader.uniforms.bankWearMap = { value: bankPaintWear };
     shader.uniforms.cueAggregate = {
       value: new THREE.Color(0xd0c9b3).lerp(
-        new THREE.Color(style.pigment),
+        new THREE.Color(style.cueTint),
         0.26,
       ),
     };
     if (approach) {
       shader.uniforms.jumpAggregate = {
         value: new THREE.Color(0xf2e7ca).lerp(
-          new THREE.Color(style.pigment),
+          new THREE.Color(style.cueTint),
           0.12,
         ),
       };
