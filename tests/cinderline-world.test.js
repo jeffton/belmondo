@@ -36,7 +36,7 @@ test("CINDERLINE: actual ground triangles form the ballistic caldera ravine", ()
         "gap is a chasm, not missing asphalt above graded land",
       );
       assert(Math.abs(hit.point.y - terrain.heightAt(p.x, p.z)) < 0.001);
-      const collision = terrain.sweepSurface(top, bottom, 0);
+      const collision = terrain.sweepVisualSurface(top, bottom, 0);
       assert(collision && Math.abs(collision.point.y - hit.point.y) < 0.001);
     }
   }

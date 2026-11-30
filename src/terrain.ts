@@ -241,7 +241,7 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
   const formationFootprint: ReturnType<typeof indexRoadbed>["footprint"] = (
     ...args
   ) => (roadbed.length ? vergeSurface().footprint(...args) : []);
-  function sweepSurface(
+  function sweepVisualSurface(
     from: THREE.Vector3,
     to: THREE.Vector3,
     clearance = 1.1,
@@ -296,7 +296,7 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
     baseHeightAt: baseHeight,
     formationFootprint,
     cameraHeightAt,
-    sweepSurface,
+    sweepVisualSurface,
     // Scenery queries include the visible roadbed and podium; flight uses only this grid.
     simulation,
     prepared: result,

@@ -217,7 +217,7 @@ test("Vesper skywalk entries clear a racing hull while the actual podium sides s
             !wallHit(previous, point),
             `bridge end protrudes into the road at ${u}/${lateral}`,
           );
-          assert.equal(terrain.sweepSurface(previous, point, 0), null);
+          assert.equal(terrain.sweepVisualSurface(previous, point, 0), null);
         }
         previous = point;
       }
@@ -229,10 +229,10 @@ test("Vesper skywalk entries clear a racing hull while the actual podium sides s
   a.y -= 14;
   const b = a.clone().addScaledVector(side, -90);
   const visible = wallHit(a, b);
-  const collision = terrain.sweepSurface(a, b, 0);
+  const collision = terrain.sweepVisualSurface(a, b, 0);
   assert(
     visible && collision && visible.point.distanceTo(collision.point) < 0.002,
-    "external podium facade and physical impact coincide",
+    "external podium facade and visual sweep intersect at the same point",
   );
   material.dispose();
 });

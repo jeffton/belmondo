@@ -4,12 +4,12 @@ import * as THREE from "three";
 import { makeTrack, TRACKS } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
 
-test("transferable terrain hydrates identical buffers and collision queries on every course", () => {
+test("transferable terrain hydrates identical buffers and scenery queries on every course", () => {
   for (let i = 0; i < TRACKS.length; i++) {
     const track = makeTrack(i);
     const fresh = createTerrain(track);
     const copy = structuredClone(fresh.prepared);
-    const buffers = [copy.heights.buffer];
+    const buffers = [copy.heights.buffer, copy.simulationHeights.buffer];
     for (const geometry of copy.geometries)
       for (const attribute of [
         geometry.index,
@@ -18,6 +18,7 @@ test("transferable terrain hydrates identical buffers and collision queries on e
         buffers.push(attribute.array.buffer);
     const data = structuredClone(copy, { transfer: [...new Set(buffers)] });
     assert.equal(copy.heights.byteLength, 0);
+    assert.equal(copy.simulationHeights.byteLength, 0);
     const hydrated = createTerrain(track, data);
     assert.deepEqual(hydrated.prepared, fresh.prepared);
     assert.equal(hydrated.extent, fresh.extent);
@@ -42,8 +43,8 @@ test("transferable terrain hydrates identical buffers and collision queries on e
         const from = new THREE.Vector3(x, 500, z);
         const to = new THREE.Vector3(x + 17, -100, z + 29);
         assert.deepEqual(
-          hydrated.sweepSurface(from, to),
-          fresh.sweepSurface(from, to),
+          hydrated.sweepVisualSurface(from, to),
+          fresh.sweepVisualSurface(from, to),
         );
       }
     for (let station = 0; station < 100; station++)

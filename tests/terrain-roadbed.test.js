@@ -93,7 +93,7 @@ for (const [index, u, side] of profiles) {
     const meshes = terrain.geometries.map((g) => new THREE.Mesh(g, material));
     const ray = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0));
     const visible = ray.intersectObjects(meshes)[0];
-    const sweep = terrain.sweepSurface(from, to);
+    const sweep = terrain.sweepVisualSurface(from, to);
     assert(visible && sweep);
     assert(Math.abs(visible.point.y - y) < 1e-4);
     assert(Math.abs(sweep.point.y - y) < 1e-4);
@@ -145,14 +145,14 @@ for (const [index, bridge, spanMiddle, branch, side, opening] of [
     const meshes = terrain.geometries.map((g) => new THREE.Mesh(g, material));
     const ray = new THREE.Raycaster(from, forward, 0, 4);
     const cap = ray.intersectObjects(meshes)[0];
-    const sweep = terrain.sweepSurface(from, to, 0);
+    const sweep = terrain.sweepVisualSurface(from, to, 0);
     assert(
       cap && sweep,
       "the abutment must stop horizontal sweeps at its visible face",
     );
     assert(
       sweep.point.distanceTo(cap.point) < 0.001,
-      "the rendered abutment and its collision face diverge",
+      "the visual sweep misses the rendered abutment",
     );
     material.dispose();
   });
@@ -185,7 +185,7 @@ for (const [index, u, bothGround] of [
   });
 }
 
-test("Vesper plazas affect swept contact and the route-level camera, never the street foundation datum", () => {
+test("Vesper plazas affect visual sweeps and raised scenery height, not street foundations", () => {
   const track = makeTrack(TRACK_INDEX.VESPER);
   const terrain = createTerrain(track);
   const { crown, at } = crownProbe(track, 0.174, 0, 1);
@@ -196,13 +196,13 @@ test("Vesper plazas affect swept contact and the route-level camera, never the s
   assert(
     Math.abs(terrain.cameraHeightAt(p.x, p.z, crown.y + 8) - crown.y) < 0.2,
   );
-  const hit = terrain.sweepSurface(
+  const hit = terrain.sweepVisualSurface(
     p.clone().setY(crown.y + 12),
     p.clone().setY(crown.y - 12),
   );
   assert(hit && Math.abs(hit.point.y - crown.y) < 0.2);
   assert.equal(
-    terrain.sweepSurface(
+    terrain.sweepVisualSurface(
       p.clone().setY(crown.y - 3),
       p.clone().setY(crown.y - 9),
     ),

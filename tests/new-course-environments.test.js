@@ -78,7 +78,7 @@ for (const name of ["WHITEOUT", "MONSOON", "CINDERLINE"]) {
       const hit = ray.intersectObjects(meshes)[0];
       assert(hit, "land has a rendered triangle here");
       assert(Math.abs(hit.point.y - terrain.heightAt(p.x, p.z)) < 0.001);
-      const collision = terrain.sweepSurface(
+      const collision = terrain.sweepVisualSurface(
         new THREE.Vector3(p.x, 600, p.z),
         new THREE.Vector3(p.x, -100, p.z),
       );

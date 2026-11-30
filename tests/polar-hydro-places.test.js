@@ -272,12 +272,12 @@ test("MONSOON visible low water race, retained depth and gate carriage are actua
     ray.set(from, new THREE.Vector3(0, -1, 0));
     ray.far = 160;
     const rendered = ray.intersectObjects(groundMeshes)[0];
-    const collision = terrain.sweepSurface(from, to);
+    const collision = terrain.sweepVisualSurface(from, to);
     assert(rendered && collision);
     assert(Math.abs(rendered.point.y - terrain.heightAt(p.x, p.z)) < 0.001);
     assert(
       Math.abs(rendered.point.y - collision.point.y) < 0.001,
-      "excavated visual ground and physical terrain are the same surface",
+      "the swept visual ground agrees with the rendered excavation",
     );
   }
   groundMaterial.dispose();
