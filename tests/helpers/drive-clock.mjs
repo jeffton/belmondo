@@ -1,3 +1,16 @@
+export function observeDriveFrame() {
+  const frames = window.qaDriveClock.advance(2);
+  const resultRecords =
+    frames.at(-1).state === "results"
+      ? localStorage.getItem("nv-records")
+      : null;
+  return {
+    frames,
+    usedHeap: performance.memory?.usedJSHeapSize,
+    resultRecords,
+  };
+}
+
 export function installDriveClock() {
   const request = window.requestAnimationFrame.bind(window);
   const cancel = window.cancelAnimationFrame.bind(window);

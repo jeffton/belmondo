@@ -6,7 +6,10 @@ import { SPEED_CLASSES } from "../src/speed-classes.ts";
 import { LAPS_BY_CLASS } from "../src/race.ts";
 import { localRecordKey } from "../src/records.ts";
 import { goToSetupStage } from "./helpers/setup-menu.mjs";
-import { installDriveClock } from "./helpers/drive-clock.mjs";
+import {
+  installDriveClock,
+  observeDriveFrame,
+} from "./helpers/drive-clock.mjs";
 import { verifyResultSheet } from "./helpers/drive-results.mjs";
 import { motionSample, validateMotion } from "./helpers/drive-motion.mjs";
 import {
@@ -682,19 +685,7 @@ async function drive() {
     while (true) {
       const { frames, usedHeap, resultRecords } = await budget.run(
         "render step",
-        () =>
-          page.evaluate(() => {
-            const frames = window.qaDriveClock.advance(2);
-            const resultRecords =
-              frames.at(-1).state === "results"
-                ? localStorage.getItem("nv-records")
-                : null;
-            return {
-              frames,
-              usedHeap: performance.memory?.usedJSHeapSize,
-              resultRecords,
-            };
-          }),
+        () => page.evaluate(observeDriveFrame),
       );
       jsHeapBytes = usedHeap;
       t = frames.at(-1);
