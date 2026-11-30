@@ -21,28 +21,32 @@ try {
     }),
   );
   await page.goto(`${server.resolvedUrls.local[0]}__fork_cues__.html`);
-  await page.evaluate(async () => {
+  await page.evaluate(async (baseline) => {
     const source = await (await fetch("/src/world.ts")).text();
     const threePath = source.match(
       /from\s+["']([^"']*\/three\.js[^"']*)["']/,
     )[1];
+    const [{ World }, { Race, CRAFT }, { makeTrack }, { playerPilot }, THREE] =
+      await Promise.all([
+        import("/src/world.ts"),
+        import("/src/race.ts"),
+        import("/src/track.ts"),
+        import("/tests/helpers/player-pilot.js"),
+        import(threePath),
+      ]);
     const [
-      { World },
-      { Race, CRAFT },
-      { makeTrack },
-      { roadFrame, roadPoint },
-      { playerPilot },
-      THREE,
-    ] = await Promise.all([
-      import("/src/world.ts"),
-      import("/src/race.ts"),
-      import("/src/track.ts"),
-      import("/src/road-surface.ts"),
-      import("/tests/helpers/player-pilot.js"),
-      import(threePath),
-    ]);
+      { roadEdgeProfile, roadFrame, roadPoint, roadStations, roadShoulderToe },
+      { forkCueLayout },
+    ] = baseline
+      ? [{}, {}]
+      : await Promise.all([
+          import("/src/road-cross-section.ts"),
+          import("/src/fork-cues.ts"),
+        ]);
     const world = new World(document.querySelector("canvas"));
-    let track, race, fork, paintOpacity;
+    let track, race, fork, cue, paintOpacity, roads;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
     function pixels() {
       const gl = world.renderer.getContext();
       const bytes = new Uint8Array(
@@ -81,13 +85,19 @@ try {
           THREE.DefaultLoadingManager.onLoad = resolve;
           THREE.DefaultLoadingManager.onError = reject;
         });
-        fork = track.config.split[0] * track.length;
-        while (track.bounds(fork, -1).connected) fork += 0.5;
+        if (baseline) {
+          fork = track.config.split[0] * track.length;
+          while (track.bounds(fork, -1).connected) fork += 0.5;
+        } else {
+          cue = forkCueLayout(track, roadStations(track));
+          fork = cue.tip;
+        }
         world.build(track);
         paintOpacity = undefined;
-        const road = world.scene.children.find((child) =>
+        roads = world.scene.children.filter((child) =>
           child.geometry?.hasAttribute("forkCueDistance"),
         );
+        const [road] = roads;
         if (road) {
           const compile = road.material.onBeforeCompile.bind(road.material);
           const key = road.material.customProgramCacheKey();
@@ -102,7 +112,7 @@ try {
           1,
           "trial",
           1,
-          world.environment.terrain.simulation,
+          baseline ? null : world.environment.terrain.simulation,
         );
         world.setupRacers(race, CRAFT);
         await loaded;
@@ -146,27 +156,88 @@ try {
           Math.abs(channel - disabled[index]) > 2;
         if (!branch) return enabled.some(changed);
 
-        // Both routes can be in frame. Project only the selected route's
-        // near-side asphalt, not the paint on the other side of the rail.
         const { drawingBufferWidth: width, drawingBufferHeight: height } =
           world.renderer.getContext();
-        for (let metres = 20; metres <= 54; metres += 2) {
-          const frame = roadFrame(track, fork + metres, branch);
-          const side = frame.innerSide;
-          const edge = side < 0 ? frame.clipMin : frame.clipMax;
-          for (const inset of [0.7, 1.1, 1.6, 2.1]) {
-            const pixel = roadPoint(frame, edge - side * inset, 0).project(
-              world.camera,
-            );
-            const x = Math.floor((pixel.x + 1) * width * 0.5);
-            const y = Math.floor((pixel.y + 1) * height * 0.5);
-            if (x < 0 || x >= width || y < 0 || y >= height) continue;
-            const i = (y * width + x) * 4;
-            if (enabled.subarray(i, i + 3).some((v, c) => changed(v, i + c)))
-              return true;
+        const coverage = { deck: 0, painted: 0, bank: 0, spill: 0 };
+        const opaque = [];
+        world.scene.traverseVisible((object) => {
+          if (
+            object.isMesh &&
+            object.material.visible &&
+            !object.material.transparent
+          )
+            opaque.push(object);
+        });
+        raycaster.layers.mask = world.camera.layers.mask;
+        function inspect(point, bank) {
+          const pixel = point.clone().project(world.camera);
+          const x = Math.floor((pixel.x + 1) * width * 0.5);
+          const y = Math.floor((pixel.y + 1) * height * 0.5);
+          if (
+            x < 0 ||
+            x >= width ||
+            y < 0 ||
+            y >= height ||
+            pixel.z > 1 ||
+            pixel.z < -1
+          )
+            return;
+          pointer.set(
+            ((x + 0.5) * 2) / width - 1,
+            ((y + 0.5) * 2) / height - 1,
+          );
+          raycaster.setFromCamera(pointer, world.camera);
+          const [hit] = raycaster.intersectObjects(roads, false);
+          if (!hit || hit.point.distanceTo(point) > 2) return;
+          const { face, object, uv, barycoord } = hit;
+          const vertices = [face.a, face.b, face.c];
+          const bankAttr = object.geometry.getAttribute("deckBank");
+          if (vertices.some((i) => Boolean(bankAttr.getY(i)) !== bank)) return;
+          const s = uv.y * 32;
+          if (s <= cue.tip || s >= cue.runout) return;
+          const attr = object.geometry.getAttribute("forkCueDistance");
+          const distance =
+            barycoord.x * attr.getX(face.a) +
+            barycoord.y * attr.getX(face.b) +
+            barycoord.z * attr.getX(face.c);
+          const widthAtStation =
+            (cue.halfWidth * (cue.runout - s)) / (cue.runout - cue.tip);
+          if (Math.abs(distance) >= widthAtStation) return;
+          raycaster.far = hit.distance - 0.02;
+          const blocked = raycaster.intersectObjects(opaque, false).length > 0;
+          raycaster.far = Infinity;
+          if (blocked) return;
+          const i = (y * width + x) * 4;
+          const differs = enabled
+            .subarray(i, i + 3)
+            .some((v, c) => changed(v, i + c));
+          if (bank) {
+            coverage.bank++;
+            if (differs) coverage.spill++;
+          } else {
+            coverage.deck++;
+            if (differs) coverage.painted++;
           }
         }
-        return false;
+        for (let metres = 20; metres <= 54; metres += 2) {
+          const frame = roadFrame(track, fork + metres, branch);
+          const inner = frame.innerSide;
+          const toe = roadShoulderToe(frame, inner);
+          for (const inset of [0.7, 1.1, 1.6, 2.1])
+            inspect(roadPoint(frame, toe - inner * inset, 0), false);
+          const edge = roadEdgeProfile(frame, inner);
+          if (edge.rise)
+            for (const upslope of [0.13, 0.25, 0.4])
+              inspect(
+                roadPoint(
+                  frame,
+                  THREE.MathUtils.lerp(toe, edge.x, upslope),
+                  edge.rise * upslope,
+                ),
+                true,
+              );
+        }
+        return coverage;
       },
       drive(quality, branch) {
         world.quality = quality;
@@ -211,8 +282,11 @@ try {
         };
       },
     };
-  });
-  for (let index = 0; index < 8; index++) {
+  }, Boolean(process.env.FORK_BASELINE));
+  const indexes = process.env.FORK_COURSES
+    ? process.env.FORK_COURSES.split(",").map(Number)
+    : [0, 1, 2, 3, 4, 5, 6, 7];
+  for (const index of indexes) {
     const course = await page.evaluate(
       (index) => window.fixture.course(index),
       index,
@@ -222,6 +296,7 @@ try {
       process.env.FORK_BASELINE ? ([0, 4].includes(index) ? 7 : 6) : 0,
       course.name,
     );
+    const bankSamples = { [-1]: 0, [1]: 0 };
     for (const quality of ["retro", "high"]) {
       await page.setViewportSize(
         quality === "retro"
@@ -252,18 +327,34 @@ try {
         if (
           !process.env.FORK_BASELINE &&
           (view === "decision" || (index === 0 && view === "point") || branch)
-        )
-          assert.equal(
-            await page.evaluate(
-              (branch) => window.fixture.visiblePaint(branch),
-              view.startsWith("past-") ? 0 : branch,
-            ),
-            !view.startsWith("past-"),
-            `${course.name}: ${quality} paint at ${view}`,
+        ) {
+          const past = view.startsWith("past-");
+          const observed = await page.evaluate(
+            (branch) => window.fixture.visiblePaint(branch),
+            past ? 0 : branch,
           );
+          const label = `${course.name}: ${quality} paint at ${view}`;
+          if (!past && branch) {
+            assert(
+              observed.painted > 0,
+              `${label} ${JSON.stringify(observed)}`,
+            );
+            assert.equal(
+              observed.spill,
+              0,
+              `${label} ${JSON.stringify(observed)}`,
+            );
+            bankSamples[branch] += observed.bank;
+          } else assert.equal(observed, !past, label);
+        }
       }
     }
     if (!process.env.FORK_BASELINE) {
+      for (const branch of [-1, 1])
+        assert(
+          bankSamples[branch] > 0,
+          `${course.name}: no visible bank within the cue footprint for branch ${branch}`,
+        );
       for (const quality of ["retro", "high"]) {
         await page.setViewportSize(
           quality === "retro"
@@ -288,7 +379,7 @@ try {
         }
       }
     }
-    console.log(course.name);
+    console.log(course.name, { bankSamples });
   }
   assert.deepEqual(errors, []);
 } finally {
