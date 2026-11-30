@@ -30,18 +30,19 @@ for (const [index, branch] of [
             side,
             RAIL_PROFILE.height,
           );
-        const expected = [
-          roadSurfaceEdge(a, side),
-          roadSurfaceEdge(b, side),
-          point(b),
-          point(a),
-        ];
-        assert.ok(
-          panels.some(({ p }) =>
-            expected.every((v, i) => v.distanceTo(p[i]) < 1e-8),
-          ),
-          `plinth must meet the exact physical road and guard at s=${s}`,
+        const cap = panels.find(
+          ({ p }) =>
+            p[0].distanceTo(point(a)) < 1e-8 &&
+            p[1].distanceTo(point(b)) < 1e-8,
         );
+        assert.ok(
+          cap,
+          `tunnel lining must start at the old guard crest at s=${s}`,
+        );
+        assert(Math.abs(cap.p[2].clone().sub(b.p).dot(b.up) - 4) < 1e-8);
+        assert(Math.abs(cap.p[3].clone().sub(a.p).dot(a.up) - 4) < 1e-8);
+        assert(roadSurfaceEdge(a, side).distanceTo(point(a)) < 1e-8);
+        assert(roadSurfaceEdge(b, side).distanceTo(point(b)) < 1e-8);
       }
       for (const q of panels) {
         assert.ok(["concrete", "edge", "light", "tunnel"].includes(q.kind));

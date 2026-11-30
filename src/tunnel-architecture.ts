@@ -1,10 +1,10 @@
 import type * as THREE from "three";
-import { roadFrame, roadSurfaceEdge } from "./road-cross-section.ts";
+import type { RoadSurfaceFrame } from "./road-cross-section.ts";
 import { railPoint } from "./rail-geometry.ts";
 import { RAIL_PROFILE } from "./rail-profile.ts";
 import type { Track } from "./track.ts";
 
-type TunnelFrame = ReturnType<typeof roadFrame>;
+type TunnelFrame = RoadSurfaceFrame;
 interface TunnelQuad {
   p: THREE.Vector3[];
   color: THREE.ColorRepresentation;
@@ -128,33 +128,16 @@ export function tunnelSegment(a: TunnelFrame, b: TunnelFrame, track: Track) {
     const wall = layout + side * (recess + 0.001);
     const crest = (f: TunnelFrame) =>
       railPoint(f, side < 0 ? f.clipMin : f.clipMax, side, RAIL_PROFILE.height);
-    const bottomA = roadSurfaceEdge(a, side),
-      bottomB = roadSurfaceEdge(b, side);
-    const capA = crest(a),
-      capB = crest(b);
-    quads.push(
-      {
-        p: [bottomA, bottomB, capB, capA],
-        color: palette.base,
-        kind: "edge",
-        uv: [
-          [s / 24, 0],
-          [(b.u * track.length) / 24, 0],
-          [(b.u * track.length) / 24, 0.3],
-          [s / 24, 0.3],
-        ],
-      },
-      {
-        p: [
-          capA,
-          capB,
-          point(b, xAt(b, layout), 4),
-          point(a, xAt(a, layout), 4),
-        ],
-        color: palette.base,
-        kind: "edge",
-      },
-    );
+    quads.push({
+      p: [
+        crest(a),
+        crest(b),
+        point(b, xAt(b, layout), 4),
+        point(a, xAt(a, layout), 4),
+      ],
+      color: palette.base,
+      kind: "edge",
+    });
     panel(layout, 4, wall, 4.35, palette.pier, "edge");
     if (rib) {
       panel(wall, 4.35, wall, 6.3, palette.pier);
