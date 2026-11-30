@@ -90,13 +90,27 @@ test("the Solar receiver is roof-supported, clears the whole flight corridor and
     );
   }
 
+  const mouthStart = head.localToWorld(new THREE.Vector3(0, 6.5, 50));
+  const mouthEnd = head.localToWorld(new THREE.Vector3(0, 6.5, -50));
+  const mouthRay = new THREE.Raycaster(
+    mouthStart,
+    mouthEnd.sub(mouthStart).normalize(),
+    0,
+    100,
+  );
+  assert.equal(
+    mouthRay.intersectObject(head).length,
+    0,
+    "the mouth is not open behind the absorber tube",
+  );
+
   const base = fork.matrixWorld.clone();
   const hinge = head.getWorldPosition(new THREE.Vector3());
   const pitches = [];
   for (const [station, time] of [
-    [0.648, 0],
-    [0.663, 1.5],
-    [0.674, 3],
+    [0.648, 0.9],
+    [0.663, 1.95],
+    [0.674, 2.7],
   ]) {
     environment.animateLandmark(time);
     district.updateMatrixWorld(true);
@@ -113,13 +127,16 @@ test("the Solar receiver is roof-supported, clears the whole flight corridor and
       .clone()
       .addScaledVector(forward, -11.2)
       .addScaledVector(up, 6.7);
-    const core = head.localToWorld(new THREE.Vector3(0, 10, 9.5));
+    const core = head.localToWorld(new THREE.Vector3(0, 0, 20));
     const line = core.clone().sub(chase);
     const ray = new THREE.Raycaster(chase, line.clone().normalize());
     const hit = ray.intersectObjects([root, ...buildings], true)[0];
+    assert.equal(hit?.object, head, "the supports hide the absorber tube");
+    const facePoint = head.worldToLocal(hit.point.clone());
+    const radius = Math.hypot(facePoint.y, facePoint.z - 20);
     assert(
-      hit?.object === head && hit.point.distanceTo(core) < 0.001,
-      "the supports or shroud hide the core on approach",
+      radius >= 5.3 && radius <= 5.5 && Math.abs(facePoint.x) < 29,
+      "the mouth hides the absorber tube on approach",
     );
     for (let d = 5; d < line.length(); d += 5) {
       const point = chase.clone().addScaledVector(ray.ray.direction, d);

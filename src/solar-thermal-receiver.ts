@@ -3,56 +3,103 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { EnvironmentSurface } from "./environment.ts";
 
 type Point = [number, number, number];
-type XY = [number, number];
+type Section = [halfSpan: number, height: number, depth: number];
 
-const shellProfile: XY[] = [
-  [-27, -8],
-  [26, -8],
-  [37, 1],
-  [37, 19],
-  [24, 33],
-  [-24, 29],
-  [-37, 17],
-  [-37, 0],
-];
+function colored(geometry: THREE.BufferGeometry, color: number) {
+  const mesh = geometry.index ? geometry.toNonIndexed() : geometry;
+  if (mesh !== geometry) geometry.dispose();
+  mesh.deleteAttribute("uv");
+  const tint = new THREE.Color(color);
+  const colors = new Float32Array(mesh.attributes.position.count * 3);
+  for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i);
+  mesh.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return mesh;
+}
 
-function receiverShell() {
+function combine(pieces: THREE.BufferGeometry[]) {
+  const geometry = mergeGeometries(pieces)!;
+  pieces.forEach((piece) => piece.dispose());
+  return geometry;
+}
+
+function strut(
+  a: Point,
+  b: Point,
+  width: number,
+  depth: number,
+  color: number,
+) {
+  const start = new THREE.Vector3(...a);
+  const end = new THREE.Vector3(...b);
+  const upright = new THREE.Vector3(0, 1, 0);
+  const delta = end.clone().sub(start);
+  const attitude = new THREE.Matrix4().makeRotationFromQuaternion(
+    new THREE.Quaternion().setFromUnitVectors(
+      upright,
+      delta.clone().normalize(),
+    ),
+  );
+  const geometry = new THREE.BoxGeometry(width, delta.length(), depth)
+    .applyMatrix4(attitude)
+    .translate(...start.lerp(end, 0.5).toArray());
+  return colored(geometry, color);
+}
+
+function cylinder(length: number, radius: number, color: number, x = 0, z = 0) {
+  return colored(
+    new THREE.CylinderGeometry(radius, radius, length, 12)
+      .rotateZ(Math.PI / 2)
+      .translate(x, 0, z),
+    color,
+  );
+}
+
+function scoop(inner: Section[], outer: Section[], upper: boolean) {
   const positions: number[] = [];
   const colors: number[] = [];
   const tint = new THREE.Color();
-  const ring = (scale: number, depth: number): Point[] =>
-    shellProfile.map(([x, y]) => [scale * x, 10 + scale * (y - 10), depth]);
-  function triangle(a: Point, b: Point, c: Point, color: number) {
-    positions.push(...a, ...b, ...c);
+  const edge = ([span, y, z]: Section, side: number): Point => [
+    span * side,
+    y,
+    z,
+  ];
+  function quad(
+    a: Point,
+    b: Point,
+    c: Point,
+    d: Point,
+    color: number,
+    flip = false,
+  ) {
+    const triangles = flip === upper ? [a, c, b, a, d, c] : [a, b, c, a, c, d];
     tint.setHex(color);
-    for (let i = 0; i < 3; i++) colors.push(...tint.toArray());
-  }
-  function face(points: Point[], color: number, back = false) {
-    for (let i = 1; i < points.length - 1; i++) {
-      const a = points[i],
-        b = points[i + 1];
-      triangle(points[0], back ? b : a, back ? a : b, color);
+    for (const p of triangles) {
+      positions.push(...p);
+      colors.push(...tint.toArray());
     }
   }
-  function jacket(from: Point[], to: Point[], palette: number[]) {
-    for (let i = 0; i < from.length; i++) {
-      const j = (i + 1) % from.length;
-      const color = palette[i % palette.length];
-      triangle(from[i], from[j], to[j], color);
-      triangle(from[i], to[j], to[i], color);
-    }
+  function skin(a: Section, b: Section, color: number, flip = false) {
+    quad(edge(a, -1), edge(a, 1), edge(b, 1), edge(b, -1), color, flip);
   }
-  const rear = ring(0.7, -13);
-  const shoulder = ring(1, -3);
-  const lip = ring(0.89, 12);
-  const liner = ring(0.75, 12);
-  const core = ring(0.62, 9.5);
-  jacket(rear, shoulder, [0x1d2930, 0x3d4747, 0x31393c, 0x4e5652]);
-  jacket(shoulder, lip, [0x252a2a, 0x414541, 0x2d3334, 0x575c55]);
-  jacket(lip, liner, [0x242627]);
-  jacket(liner, core, [0x826048, 0xd4a575]);
-  face(rear, 0x202a30, true);
-  face(core, 0xffe4b0);
+  for (let i = 1; i < inner.length; i++) {
+    const a = inner[i - 1],
+      b = inner[i],
+      c = outer[i - 1],
+      d = outer[i];
+    skin(a, b, i === 1 ? 0x946344 : 0x6d574c);
+    skin(c, d, i === 3 ? 0x465454 : 0x26353d, true);
+    for (const side of [-1, 1])
+      quad(
+        edge(a, side),
+        edge(b, side),
+        edge(d, side),
+        edge(c, side),
+        0x303b40,
+        side === 1,
+      );
+  }
+  skin(inner[0], outer[0], 0x202c34, true);
+  skin(inner.at(-1)!, outer.at(-1)!, 0x895c40);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     "position",
@@ -63,66 +110,63 @@ function receiverShell() {
   return geometry;
 }
 
+function receiverHead() {
+  return combine([
+    scoop(
+      [
+        [24, 9, -23],
+        [34, 15, -4],
+        [37, 25, 13],
+        [25, 28, 28],
+      ],
+      [
+        [24, 15, -25],
+        [34, 23, -6],
+        [37, 34, 13],
+        [25, 34, 28],
+      ],
+      true,
+    ),
+    scoop(
+      [
+        [26, -8, -27],
+        [34, -15, -7],
+        [36, -20, 13],
+        [30, -18, 33],
+      ],
+      [
+        [26, -16, -29],
+        [34, -25, -8],
+        [36, -30, 13],
+        [30, -24, 35],
+      ],
+      false,
+    ),
+    cylinder(58, 5.5, 0xffdfa8, 0, 20),
+    ...[-1, 1].flatMap((side) => {
+      const x = side * 30;
+      return [
+        strut([x, -20, -8], [x, 22, 0], 9, 15, 0x343e42),
+        strut([x, -3, -4], [x, 0, 20], 7, 8, 0x6c5346),
+        cylinder(7, 7.5, 0x9e7051, x, 20),
+      ];
+    }),
+  ]);
+}
+
 function receiverFork() {
-  const pieces: THREE.BufferGeometry[] = [];
-  const tint = new THREE.Color();
-  function add(geometry: THREE.BufferGeometry, color: number) {
-    const mesh = geometry.toNonIndexed();
-    geometry.dispose();
-    const colors = new Float32Array(mesh.attributes.position.count * 3);
-    tint.setHex(color);
-    for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i);
-    mesh.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    pieces.push(mesh);
-  }
-  function leg(
-    a: Point,
-    b: Point,
-    width: number,
-    depth: number,
-    color: number,
-  ) {
-    const start = new THREE.Vector3(...a);
-    const end = new THREE.Vector3(...b);
-    const upright = new THREE.Vector3(0, 1, 0);
-    const delta = end.clone().sub(start);
-    const attitude = new THREE.Matrix4().makeRotationFromQuaternion(
-      new THREE.Quaternion().setFromUnitVectors(
-        upright,
-        delta.clone().normalize(),
-      ),
-    );
-    const geometry = new THREE.BoxGeometry(width, delta.length(), depth)
-      .applyMatrix4(attitude)
-      .translate(...start.lerp(end, 0.5).toArray());
-    add(geometry, color);
-  }
-  leg([-47, -55, -14], [-45, -20, -10], 17, 22, 0x938776);
-  leg([-45, -28, -12], [-44, 3, 0], 13, 16, 0xc1ae8e);
-  leg([43, -55, -24], [44, 13, -6], 12, 13, 0xcfb899);
-  leg([44, 13, -6], [44, 1, 0], 12, 13, 0xcfb899);
-  leg([49, -55, 15], [44, -14, -5], 7, 7, 0x776f63);
-  add(
-    new THREE.CylinderGeometry(3.5, 3.5, 82, 12).rotateZ(Math.PI / 2),
-    0x6a5447,
-  );
-  for (const x of [-43, 43]) {
-    add(
-      new THREE.CylinderGeometry(7, 7, 13, 12)
-        .rotateZ(Math.PI / 2)
-        .translate(x, 0, 0),
-      0x4d4b45,
-    );
-    add(
-      new THREE.CylinderGeometry(4.5, 4.5, 15, 12)
-        .rotateZ(Math.PI / 2)
-        .translate(x, 0, 0),
-      0xab633e,
-    );
-  }
-  const geometry = mergeGeometries(pieces)!;
-  pieces.forEach((piece) => piece.dispose());
-  return geometry;
+  return combine([
+    strut([-47, -55, -14], [-45, -20, -10], 17, 22, 0x938776),
+    strut([-45, -28, -12], [-44, 3, 0], 13, 16, 0xc1ae8e),
+    strut([43, -55, -24], [44, 13, -6], 12, 13, 0xcfb899),
+    strut([44, 13, -6], [44, 1, 0], 12, 13, 0xcfb899),
+    strut([49, -55, 15], [44, -14, -5], 7, 7, 0x776f63),
+    ...[-1, 1].flatMap((side) => [
+      cylinder(16, 4, 0x6a5447, side * 37),
+      cylinder(13, 7, 0x4d4b45, side * 43),
+      cylinder(15, 4.5, 0xab633e, side * 43),
+    ]),
+  ]);
 }
 
 export function buildSolarThermalReceiver(
@@ -145,11 +189,11 @@ export function buildSolarThermalReceiver(
   parent.add(root);
   const fork = new THREE.Mesh(receiverFork(), material);
   fork.name = "solar-receiver-fork";
-  const head = new THREE.Mesh(receiverShell(), material);
+  const head = new THREE.Mesh(receiverHead(), material);
   head.name = "solar-receiver-head";
   root.add(fork, head);
   environment.animateLandmark = (t) => {
-    head.rotation.x = -0.29 + 0.54 * Math.sin(t * 0.76 - 0.9);
+    head.rotation.x = -0.13 + 0.59 * Math.sin(t * 0.9 - 1.55);
   };
   environment.animateLandmark(0);
 }
