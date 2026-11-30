@@ -4,12 +4,6 @@ import * as THREE from "three";
 import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import { Race, SPEED_CLASSES } from "../src/race.ts";
 import { projectRoad } from "../src/road-projection.ts";
-import {
-  roadEdgeProfile,
-  roadFrame,
-  roadSurfaceEdge,
-} from "../src/road-cross-section.ts";
-import { createTerrain } from "../src/terrain.ts";
 import { hullExtent } from "../src/contacts.ts";
 import { railBounds } from "../src/rail-profile.ts";
 import {
@@ -323,7 +317,7 @@ test("joined production forks and merges have no hidden branch-edge wall", () =>
         p.gate = Math.floor((s / track.length) * 32) + 1;
         assert(track.bounds(s, branch).connected);
         // Stop once the hull has crossed the old branch edge: continuing the
-        // transverse drive would eventually climb the far outer shoulder.
+        // transverse drive eventually hits the opposite, legitimate outer rail.
         const crossedBranchEdge = () =>
           p.position.clone().sub(f.p).dot(f.right) * inward > f.width + 2;
         for (let step = 0; step < 20 && !crossedBranchEdge(); step++) {
@@ -347,42 +341,57 @@ test("joined production forks and merges have no hidden branch-edge wall", () =>
   }
 });
 
-test("a direct flight through the grounded splitter median cannot claim the other route or progress", () => {
-  const track = makeTrack(TRACK_INDEX.COAST);
-  const terrain = createTerrain(track);
-  const [start] = track.config.split;
-  let separation = start * track.length + 1;
-  while (track.bounds(separation + 0.2, -1).connected) separation += 0.2;
-  for (const branch of [-1, 1]) {
-    const race = new Race(track, 0, "trial", 0, terrain);
-    race.countdown = 0;
-    const p = race.player;
-    const s = separation - 3;
-    const f = track.frame(s);
-    p.position.copy(track.frame(s, -1).p).lerp(track.frame(s, 1).p, 0.5);
-    p.position.y += 2.2;
-    p.velocity.copy(f.tangent).multiplyScalar(160);
-    p.yaw = Math.atan2(f.tangent.x, f.tangent.z);
-    p.pitch = -Math.asin(f.tangent.y);
-    p.contactS = p.s = s;
-    p.branch = branch;
-    p.gate = Math.floor(((s - track.finishS) / track.length) * 32) + 1;
-    const initialGate = p.gate;
-    let wentAirborne = false;
-    let recovered = false;
-    for (let step = 0; step < 80 && !recovered; step++) {
-      race.update(1 / 120, { ...neutral, throttle: false });
-      wentAirborne ||= !p.grounded;
-      recovered = p.recoveredThisStep;
-      assert.equal(p.wallTouched, false, "no invisible splitter rail");
+test("a forward drive into the separating splitter tip hits a real barrier", () => {
+  for (const index of Object.values(TRACK_INDEX)) {
+    const track = makeTrack(index),
+      [start, end] = track.config.split;
+    if (start < 0) continue;
+    let separation = start * track.length;
+    while (
+      track.bounds(separation + 0.2, -1).connected ||
+      separation < start * track.length + 1
+    )
+      separation += 0.2;
+    for (const branch of [-1, 1]) {
+      const race = setup(track),
+        p = race.player;
+      const s = separation - 3;
+      const left = track.frame(s, -1),
+        right = track.frame(s, 1);
+      const f = track.frame(s);
+      p.position.copy(left.p).lerp(right.p, 0.5);
+      p.position.y += 2.2;
+      p.velocity.copy(f.tangent).multiplyScalar(160);
+      p.yaw = Math.atan2(f.tangent.x, f.tangent.z);
+      p.pitch = -Math.asin(f.tangent.y);
+      p.pitchRate = 0;
+      p.contactS = p.s = s;
+      p.branch = branch;
+      p.gate = Math.floor((s / track.length) * 32) + 1;
+      let contact = false;
+      // Inspect the impact itself, not an arbitrary endpoint after continuing
+      // straight through a diverging fork without steering.
+      for (let step = 0; step < 80 && !contact; step++) {
+        race.update(1 / 120, { ...neutral, throttle: false });
+        contact = p.wallTouched;
+      }
+      assert(contact, `splitter nose must collide: ${index}/${branch}`);
+      assert(p.shield < 100);
+      assert(
+        p.grounded,
+        `${track.config.name}/${branch}: tip contact deflects onto a deck rather than passing through the divider`,
+      );
+      const road = projectRoad(track, p.position, p.contactS, p.branch);
+      const bounds = railBounds(p, road, p.position);
+      assert(
+        road.x >= bounds.min - 0.05 && road.x <= bounds.max + 0.05,
+        `${track.config.name}/${branch}: the hull clears the splitter at impact`,
+      );
     }
-    assert(wentAirborne || recovered, "straight path leaves both valid decks");
-    assert.equal(p.gate, initialGate);
-    assert.equal(race.laps.length, 0);
   }
 });
 
-test("route selection crosses a shared fork neck but stays attached to a separated local lane", () => {
+test("route selection follows the connected fork, but separated routes retain their walls", () => {
   for (const index of Object.values(TRACK_INDEX)) {
     const track = makeTrack(index),
       [start, end] = track.config.split;
@@ -392,38 +401,35 @@ test("route selection crosses a shared fork neck but stays attached to a separat
         const f = track.frame(s, -branch);
         const position = f.p.clone();
         position.y += 2.2;
-        assert.equal(projectRoad(track, position, s, branch).branch, -branch);
+        const road = projectRoad(track, position, s, branch);
+        assert.equal(
+          road.branch,
+          -branch,
+          "the branch is not locked across an open deck",
+        );
       }
     }
-    const s = (start + (end - start) * 0.49) * track.length;
+    const s = (start + (end - start) * 0.5) * track.length;
     for (const branch of [-1, 1]) {
-      const f = roadFrame(track, s, branch);
-      assert(!f.connected);
+      const f = track.frame(s, branch),
+        bounds = track.bounds(s, branch);
+      assert(!bounds.connected);
       const other = track.frame(s, -branch).p.clone();
       other.y += 2.2;
       assert.equal(projectRoad(track, other, s, branch).branch, branch);
       for (const side of [-1, 1]) {
-        const race = setup(track);
-        const p = race.player;
-        p.pitch = -Math.asin(f.tangent.y);
+        const race = setup(track),
+          p = race.player;
         p.yaw = Math.atan2(f.right.x * side, f.right.z * side);
         p.position.copy(f.p);
         p.position.y += 2.2;
-        const road = projectRoad(track, p.position, s, branch);
-        if (!road.hasBarrier) {
-          const extent = roadEdgeProfile(f, side);
-          const core = side < 0 ? f.clipMin : f.clipMax;
-          if (extent.rise > 0.5) {
-            const crest = roadSurfaceEdge(f, side).addScaledVector(
-              f.right,
-              (core - extent.x) * 0.1,
-            );
-            crest.y += 10;
-            assert.equal(race.surface.beneath(crest, 20)?.branch, branch);
-          }
-          continue;
-        }
-        const profile = railBounds(p, road, p.position);
+        p.pitch = -Math.asin(f.tangent.y);
+        p.pitchRate = 0;
+        const profile = railBounds(
+          p,
+          projectRoad(track, p.position, s, branch),
+          p.position,
+        );
         p.position.addScaledVector(
           f.right,
           (side === 1 ? profile.max : profile.min) - side * 0.1,
@@ -431,11 +437,10 @@ test("route selection crosses a shared fork neck but stays attached to a separat
         p.velocity.copy(f.right).multiplyScalar(side * 50);
         p.s = p.contactS = s;
         p.branch = branch;
+        p.gate = Math.floor((s / track.length) * 32) + 1;
         race.update(1 / 120, { ...neutral, throttle: false });
-        assert(
-          p.wallTouched,
-          `${track.config.name}/${branch}/${side}: structural wall collides`,
-        );
+        assert(p.wallTouched, "real inner and outer barriers still collide");
+        assert(p.shield < 100);
       }
     }
   }

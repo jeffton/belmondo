@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { crossesPickup } from "./pickups.ts";
 import { GATES, HOVER, WEAPONS } from "./race-rules.ts";
 import { ROAD_LOOK_AHEAD, ROAD_LOOK_BEHIND } from "./road-projection.ts";
-import { clamp, mod } from "./track.ts";
+import { clamp, roadBounds } from "./track.ts";
 import type { Race, Racer } from "./race.ts";
 import type { RoadProjection } from "./road-projection.ts";
 
@@ -94,10 +94,22 @@ export function advanceRaceProgress(
     if (before < 0 && after >= 0) {
       const fraction = before / (before - after);
       const crossing = previous.clone().lerp(r.position, fraction);
+      const bounds = roadBounds(track, gateS, r.branch);
+      const lateral = crossing.clone().sub(gateFrame.p).dot(gateFrame.right);
+      const normal = new THREE.Vector3()
+        .crossVectors(gateFrame.tangent, gateFrame.right)
+        .normalize();
+      const gateHeight =
+        crossing.clone().sub(gateFrame.p).dot(normal) - HOVER * normal.y;
       const drop = track.config.sections?.descent;
       const inDrop = drop && gateFrame.u >= drop[0] && gateFrame.u <= drop[1];
       const ceiling = r.flight ? (inDrop ? 140 : 48) : 4;
-      if (legalGateCrossing(race, crossing, gateS, r.branch, ceiling)) {
+      if (
+        lateral >= bounds.wallMin &&
+        lateral <= bounds.wallMax &&
+        gateHeight >= -3 &&
+        gateHeight <= ceiling
+      ) {
         r.gate++;
         if ((r.gate - 1) % GATES === 0 && (r.gate - 1) / GATES >= r.lap) {
           r.lap++;
@@ -124,43 +136,6 @@ export function advanceRaceProgress(
       track.finishS + (r.gate * track.length) / GATES - 0.001,
     );
   }
-}
-
-function legalGateCrossing(
-  race: Race,
-  crossing: THREE.Vector3,
-  gateS: number,
-  branch: number,
-  ceiling: number,
-) {
-  const { track } = race;
-  const gate = track.frame(gateS, branch);
-  if (track.gap(gate.u)) {
-    const offset = crossing.clone().sub(gate.p);
-    const lateral = offset.dot(gate.right);
-    const bounds = track.bounds(gateS, branch);
-    const height = offset.dot(gate.up) - HOVER * gate.up.y;
-    return (
-      lateral >= bounds.wallMin &&
-      lateral <= bounds.wallMax &&
-      height >= -3 &&
-      height <= ceiling
-    );
-  }
-  const surface = race.surface.beneath(crossing, Infinity, (station, route) => {
-    const offset =
-      mod(station - gateS + track.length / 2, track.length) - track.length / 2;
-    if (offset < -ROAD_LOOK_BEHIND || offset >= ROAD_LOOK_AHEAD) return false;
-    return (
-      route === branch ||
-      !route ||
-      !branch ||
-      track.bounds(station, branch).connected
-    );
-  });
-  if (!surface) return false;
-  const height = (crossing.y - surface.point.y - HOVER) * surface.up.y;
-  return height >= -3 && height <= ceiling;
 }
 
 export function collectRacePickups(

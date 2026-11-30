@@ -4,17 +4,12 @@ import { Vector3 } from "three";
 import { makeTrack, TRACK_INDEX, TRACKS } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { chaseCameraSurface, clearChaseCamera } from "../src/chase-camera.ts";
-import {
-  roadDeckStrips,
-  roadFrame,
-  roadStations,
-} from "../src/road-cross-section.ts";
 
 const up = new Vector3(0, 1, 0);
 
 test("Night drop camera clears the upstream deck after focus transport", () => {
   const track = makeTrack(TRACK_INDEX.NOCTILUCENT);
-  const terrain = createTerrain(track);
+  const terrain = createTerrain(track).simulation;
   const branch = -1;
   const contactS = 0.87145 * track.length;
   const f = track.frame(contactS, branch);
@@ -38,7 +33,7 @@ test("Night drop camera clears the upstream deck after focus transport", () => {
 test("all course forks keep chase clearance through moving drop approaches", () => {
   for (let index = 0; index < TRACKS.length; index++) {
     const track = makeTrack(index);
-    const terrain = createTerrain(track);
+    const terrain = createTerrain(track).simulation;
     for (const branch of [-1, 0, 1]) {
       let camera;
       let previousFocus;
@@ -67,43 +62,37 @@ test("all course forks keep chase clearance through moving drop approaches", () 
 
 test("Night lower crossing remains attached to its own deck, not the overpass", () => {
   const track = makeTrack(TRACK_INDEX.NOCTILUCENT);
-  const terrain = createTerrain(track);
+  const terrain = createTerrain(track).simulation;
   const s = track.config.sections.crossings[0].lowerU * track.length;
   const f = track.frame(s);
   const surface = chaseCameraSurface(track, s, 0, f.p, terrain);
   assert.ok(Math.abs(surface - f.p.y) < 0.1);
 });
 
-test("camera clears the exact lane and outer-bank vertices on both real fork routes", () => {
-  const terrain = { cameraHeightAt: () => -Infinity };
+test("projected floors match independently authored banked road points", () => {
+  const terrain = { heightAt: () => -Infinity };
   for (let index = 0; index < TRACKS.length; index++) {
     const track = makeTrack(index);
-    const stations = roadStations(track);
-    for (const preferred of [0.12, 0.25, 0.36, 0.48, 0.6, 0.78, 0.87145]) {
-      const u = stations.find((station) => station >= preferred);
-      if (track.gap(u)) continue;
-      const s = u * track.length;
-      const next = stations[stations.indexOf(u) + 1] * track.length;
-      const split = u > track.config.split[0] && u < track.config.split[1];
-      for (const branch of split ? [-1, 1] : [0]) {
-        const a = roadFrame(track, s, branch);
-        const b = roadFrame(track, next, branch);
-        for (const strip of roadDeckStrips(track, a, b)) {
-          const sample = strip.p[0].clone().lerp(strip.p[1], 0.5);
-          const floor = chaseCameraSurface(track, s, branch, sample, terrain);
+    for (const branch of [-1, 0, 1])
+      for (const u of [0.12, 0.25, 0.36, 0.48, 0.6, 0.78, 0.87145]) {
+        const s = u * track.length;
+        const f = track.frame(s, branch);
+        if (track.gap(f.u)) continue;
+        for (const side of [-0.8, 0, 0.8]) {
+          const point = f.p.clone().addScaledVector(f.right, side * f.width);
+          const floor = chaseCameraSurface(track, s, branch, point, terrain);
           assert.ok(
-            Math.abs(floor - sample.y) < 0.025,
-            `${track.config.name} branch ${branch}, u ${u}, side ${strip.bankSide}: floor ${floor}, road ${sample.y}`,
+            Math.abs(floor - point.y) < 0.02,
+            `${track.config.name} branch ${branch}, u ${u}, side ${side}: floor ${floor}, road ${point.y}`,
           );
         }
       }
-    }
   }
 });
 
 test("flat chase framing and airborne height stay unchanged", () => {
   const track = makeTrack(TRACK_INDEX.NOCTILUCENT);
-  const terrain = createTerrain(track);
+  const terrain = createTerrain(track).simulation;
   const player = { contactS: track.finishS, branch: 0 };
   const f = track.frame(player.contactS);
   for (const height of [6.7, 40]) {

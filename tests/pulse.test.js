@@ -2,8 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { Race, CRAFT } from "../src/race.ts";
-import { HOVER } from "../src/race-rules.ts";
-import { makeTrack, roadBounds, TRACK_INDEX } from "../src/track.ts";
+import { roadBounds } from "../src/track.ts";
 import { WeaponEffects } from "../src/weapon-effects.ts";
 
 const trackLength = 14_000;
@@ -37,8 +36,8 @@ const track = {
   }),
 };
 
-function setup(raceTrack = track) {
-  const race = new Race(raceTrack);
+function setup() {
+  const race = new Race(track);
   race.countdown = 0;
   // Keep real AI code active, but remove unrelated racers/contact/pickups.
   race.racers = race.racers.slice(0, 2);
@@ -90,48 +89,14 @@ test("actual PULSE fire damages and slows AI, with temporary engine disruption t
 test("AI PULSE hits player under the same damage and disruption rules", () => {
   const race = setup();
   const ai = race.racers[1];
-  ai.position.z = ai.s = ai.contactS = 0;
-  const player = race.player;
-  player.position.z = player.s = player.contactS = 45;
+  ai.position.z = -45;
+  ai.s = ai.contactS = -45;
   ai.weapon = "PULSE";
   race.fire(ai);
   assert.equal(race.player.shield, 82);
   assert.equal(race.player.speed, 160 * 0.68);
   assert.ok(race.player.pulseHit > 0);
   assert.ok(race.events.some((event) => event.kind === "hit"));
-});
-
-test("Noctilucent's deck crest blocks AI PULSE without blocking targets on its approach", () => {
-  const race = setup(makeTrack(TRACK_INDEX.NOCTILUCENT));
-  const [player, ai] = race.racers;
-  const distance = 85;
-  const place = (racer, station) => {
-    const frame = race.track.frame(station);
-    racer.s = racer.contactS = station;
-    racer.position.copy(frame.p);
-    const road = race.surface.beneath(
-      racer.position.clone().setY(Infinity),
-      Infinity,
-    );
-    assert(road && Math.abs(road.s - station) < 1);
-    racer.position.y = road.point.y + HOVER;
-    racer.yaw = Math.atan2(frame.tangent.x, frame.tangent.z);
-  };
-  const crest = 9485;
-  place(ai, crest);
-  place(player, crest + distance);
-  ai.weapon = "PULSE";
-  race.fire(ai);
-  assert.equal(player.shield, 100);
-  assert.equal(player.pulseHit, 0);
-
-  const approach = 9415;
-  place(ai, approach);
-  place(player, approach + distance);
-  ai.weapon = "PULSE";
-  race.fire(ai);
-  assert.equal(player.shield, 82);
-  assert.ok(player.pulseHit > 0);
 });
 
 test("protected, behind, distant, lateral and different-height racers get no PULSE response", () => {

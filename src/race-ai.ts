@@ -1,6 +1,5 @@
 import { followingBrake, racingLine } from "./ai-racing-line.ts";
 import { HOVER_REACH } from "./hover-support.ts";
-import { BANK_RUN } from "./road-cross-section.ts";
 import { AI_THROTTLE, CRAFT, angle } from "./race-rules.ts";
 import { clamp, mod } from "./track.ts";
 import type { RaceInput, Racer } from "./race.ts";
@@ -124,20 +123,15 @@ export function aiControls(
   const steer = clamp(yawDemand / (0.9 * spec.handling), -1, 1);
   const air = clamp((yawDemand - steer * 0.9 * spec.handling) / 0.5, -1, 1);
   const spacingBrake = followingBrake(traffic, lane, pace);
-  const bankBrake = clamp((Math.abs(lane) - road.width) / BANK_RUN, 0, 1);
   const slowing = Math.max(
     spacingBrake,
-    bankBrake,
     clamp((r.speed - cornerSpeed) / (30 * pace), 0, 1),
     Math.abs(error) > 0.7 ? 1 : 0,
   );
   const pairedAir = slowing * (1 - Math.abs(air));
   return {
     throttle:
-      !spacingBrake &&
-      !bankBrake &&
-      r.speed < cornerSpeed &&
-      Math.abs(error) < 0.7
+      !spacingBrake && r.speed < cornerSpeed && Math.abs(error) < 0.7
         ? AI_THROTTLE
         : 0,
     steer,

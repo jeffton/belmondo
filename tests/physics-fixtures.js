@@ -12,7 +12,7 @@ export function circuit({ gap = false, split = false } = {}) {
     split: split ? [0.25, 0.45] : [0.9, 0.9],
     jump: gap ? 0.7 : null,
     gapLength: gap ? 0.02 : 0,
-    sections: { upperBridge: [0, 1] },
+    sections: {},
   };
   const track = {
     length,
@@ -80,7 +80,7 @@ export function straight(width = 15) {
       split: [0.9, 0.95],
       jump: null,
       gapLength: 0,
-      sections: { upperBridge: [0, 1] },
+      sections: {},
     },
     physicalLengths: { 0: length, "-1": length, 1: length },
     physicalLength: length,

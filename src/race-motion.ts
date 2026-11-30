@@ -121,11 +121,8 @@ function advanceHover(
   const { track } = race;
   const origin = r.position.clone();
   const initialPitch = r.pitch;
-  const initialRoll = r.bankRoll;
-  let rollTarget = 0;
   let fieldRoad: RoadProjection | null = null;
   let captured = false;
-  let bankSide = 0;
   const sampleHover = (time: number, y: number, vy: number) => {
     const point = new THREE.Vector3(
       origin.x + r.velocity.x * time,
@@ -137,10 +134,8 @@ function advanceHover(
     captured = false;
     if (!surface) return 0;
     const { road, rail } = surfaceRoad(track, point, r.contactS, surface);
-    if (rail.hasBarrier) {
-      const bounds = railBounds(r, rail, point);
-      if (rail.x < bounds.min || rail.x > bounds.max) return 0;
-    }
+    const bounds = railBounds(r, rail, point);
+    if (rail.x < bounds.min || rail.x > bounds.max) return 0;
     const offset =
       mod(surface.s - r.contactS + track.length / 2, track.length) -
       track.length / 2;
@@ -155,7 +150,6 @@ function advanceHover(
         craft: r.craft,
         yaw: initialYaw + angle(r.yaw - initialYaw) * phase,
         pitch: initialPitch + (r.pitch - initialPitch) * phase,
-        bankRoll: initialRoll + (r.bankRoll - initialRoll) * phase,
       },
       surface.up,
     );
@@ -168,14 +162,7 @@ function advanceHover(
     const roadVy =
       -(road.up.x * r.velocity.x + road.up.z * r.velocity.z) / road.up.y;
     fieldRoad = road;
-    bankSide = surface.bankSide;
     captured = height < HOVER_REACH;
-    if (time === 0 && captured && surface.bankSide) {
-      const across = new THREE.Vector3(Math.cos(r.yaw), 0, -Math.sin(r.yaw));
-      const tilt = (normal: THREE.Vector3) =>
-        Math.atan2(-normal.dot(across), normal.y);
-      rollTarget = tilt(road.up) - tilt(rail.up);
-    }
     return hoverReaction(height, vy - roadVy, pace);
   };
   const initialReaction = sampleHover(0, r.position.y, r.velocity.y);
@@ -197,7 +184,6 @@ function advanceHover(
   );
   r.pitch = attitude.pitch;
   r.pitchRate = attitude.pitchRate;
-  r.bankRoll += (rollTarget - r.bankRoll) * (1 - Math.exp((-dt * pace) / 0.15));
   const suspension = integrateHover(
     r.position.y,
     r.velocity.y,
@@ -215,10 +201,14 @@ function advanceHover(
   if (captured && contactedRoad) {
     r.contactS = contactedRoad.s;
     r.branch = contactedRoad.branch;
-    const lateral = contactedRoad.wallAxis.clone().normalize();
-    const reaction = bankSide
-      ? contactedRoad.up.dot(lateral) / contactedRoad.up.y
-      : Math.sin(contactedRoad.bank) * contactedRoad.wallAxis.length();
-    r.velocity.addScaledVector(lateral, reaction * suspension.reactionDelta);
+    // Preserve the existing near-road bank support and horizontal handling.
+    r.velocity.x +=
+      contactedRoad.wallAxis.x *
+      Math.sin(contactedRoad.bank) *
+      suspension.reactionDelta;
+    r.velocity.z +=
+      contactedRoad.wallAxis.z *
+      Math.sin(contactedRoad.bank) *
+      suspension.reactionDelta;
   }
 }

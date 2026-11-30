@@ -144,15 +144,15 @@ test("projectile obstruction follows the real banked deck, rail and tunnel ceili
   assert.ok(missileObstruction(race, at(0, 34), at(0, 45)) < 1, "bore ceiling");
 });
 
-test("solid bridge underside and outer guard shell stop shots from outside", () => {
+test("solid course underside and protruding rail joints stop shots from outside", () => {
   const race = grid();
   const { p, right, up } = race.track.frame(977);
   const at = (x, y) =>
     p.clone().addScaledVector(right, x).addScaledVector(up, y);
   assert.equal(missileObstruction(race, at(0, -3), at(0, -1)), 0.5);
   assert.ok(
-    missileObstruction(race, at(19, 1), at(16, 1)) < 1,
-    "the visible outer face of the bridge guard",
+    missileObstruction(race, at(19, 1), at(17, 1)) < 1,
+    "outboard joint in the 975–980 m span",
   );
 });
 

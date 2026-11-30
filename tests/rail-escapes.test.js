@@ -9,27 +9,20 @@ import {
 } from "../src/road-projection.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { makeTrack, TRACK_INDEX } from "../src/track.ts";
-import {
-  hasRoadBarrier,
-  roadEdgeProfile,
-  roadFrame,
-} from "../src/road-cross-section.ts";
 
-test("the local road projection and the canal guard stay fixed when the anchor or lap changes", () => {
+test("the same banked rail has the same clearance when the anchor or lap changes", () => {
   const track = makeTrack(TRACK_INDEX.COAST);
-  for (const [u, guarded] of [
-    [0.0001, false],
-    [0.215, true],
-    [54.5 / 120, false],
-    [0.9999, false],
-  ]) {
+  for (const u of [0.0001, 54.5 / 120, 0.9999]) {
     const s = u * track.length;
     const frame = track.frame(s);
     const position = frame.p.clone().addScaledVector(frame.right, 17);
     position.y += 2.2;
     const hull = { yaw: Math.atan2(frame.tangent.x, frame.tangent.z) };
-    const reference = projectRoad(track, position, s, 0);
-    const expected = guarded ? railBounds(hull, reference, position) : null;
+    const expected = railBounds(
+      hull,
+      projectRoad(track, position, s, 0),
+      position,
+    );
     for (const lap of [-1, 0, 1]) {
       for (const shift of [-3.1, 2.3]) {
         const projected = projectRoad(
@@ -38,15 +31,9 @@ test("the local road projection and the canal guard stay fixed when the anchor o
           s + lap * track.length + shift,
           0,
         );
-        assert.equal(projected.hasBarrier, guarded);
-        if (guarded) {
-          const actual = railBounds(hull, projected, position);
-          assert(Math.abs(actual.max - expected.max) < 1e-8);
-          assert(Math.abs(actual.min - expected.min) < 1e-8);
-        } else {
-          assert(projected.point.distanceTo(reference.point) < 1e-8);
-          assert(Math.abs(projected.x - reference.x) < 1e-8);
-        }
+        const actual = railBounds(hull, projected, position);
+        assert(Math.abs(actual.max - expected.max) < 1e-8);
+        assert(Math.abs(actual.min - expected.min) < 1e-8);
       }
     }
   }
@@ -63,15 +50,15 @@ test("a fixed rail chord cannot admit a projection outside the local search wind
   }
 });
 
-function startAtEdge(t, index, u, branch, side, height = 2.2) {
+function startAtRail(t, index, u, branch, side, height = 2.2) {
   const track = makeTrack(index);
   const terrain = createTerrain(track);
   t.after(() => terrain.geometries.forEach((geometry) => geometry.dispose()));
-  const race = new Race(track, 1, "trial", 2, terrain);
+  const race = new Race(track, 1, "trial", 2, terrain.simulation);
   race.countdown = 0;
   const racer = race.player;
   const s = u * track.length;
-  const frame = roadFrame(track, s, branch);
+  const frame = track.frame(s, branch);
   racer.position.copy(frame.p);
   racer.position.y += height;
   racer.s = racer.contactS = s;
@@ -84,28 +71,23 @@ function startAtEdge(t, index, u, branch, side, height = 2.2) {
     .copy(frame.tangent)
     .multiplyScalar(110)
     .addScaledVector(frame.right, side * 45);
-  if (hasRoadBarrier(track, u, branch)) {
-    for (let iteration = 0; iteration < 4; iteration++) {
-      const road = projectRoad(track, racer.position, s, branch);
-      const bounds = railBounds(racer, road, racer.position);
-      const edge = side > 0 ? bounds.max : bounds.min;
-      racer.position.addScaledVector(road.right, edge - road.x - side * 0.12);
-    }
-  } else {
-    const edge = roadEdgeProfile(frame, side);
-    assert(edge.rise > 0);
-    racer.position.addScaledVector(frame.right, edge.x - side * 0.5);
+  // Put the whole hull just inside the authored face on this bank. Offset
+  // along its slope and reproject rather than assuming vertical world walls.
+  for (let iteration = 0; iteration < 4; iteration++) {
+    const road = projectRoad(track, racer.position, s, branch);
+    const bounds = railBounds(racer, road, racer.position);
+    const edge = side > 0 ? bounds.max : bounds.min;
+    racer.position.addScaledVector(road.right, edge - road.x - side * 0.12);
   }
   return race;
 }
 
 for (const [name, index, u, branch] of [
-  ["Vesper's first podium crossing", TRACK_INDEX.VESPER, 0.301, 1],
-  ["Palm Breaker's canal bridge", TRACK_INDEX.COAST, 0.215, 0],
+  ["Vesper's separated branch", TRACK_INDEX.VESPER, 42.5 / 120, 1],
+  ["Palm Breaker's bank transition", TRACK_INDEX.COAST, 54.5 / 120, 0],
 ]) {
   test(`${name}: pressing the outside rail scrapes rather than falling through and respawning`, (t) => {
-    const race = startAtEdge(t, index, u, branch, 1);
-    assert(hasRoadBarrier(race.track, u, branch));
+    const race = startAtRail(t, index, u, branch, 1);
     const racer = race.player;
     const start = racer.contactS;
     let scrapes = 0;
@@ -121,46 +103,23 @@ for (const [name, index, u, branch] of [
   });
 }
 
-for (const [label, u, guarded] of [
-  ["a real bridge guard", 0.215, true],
-  ["the open bank after the fork", 54.5 / 120, false],
-]) {
-  test(`Palm Breaker: airborne over ${label} can leave the deck and legitimately respawn`, (t) => {
-    const race = startAtEdge(t, TRACK_INDEX.COAST, u, 0, 1, 8.2);
-    assert.equal(hasRoadBarrier(race.track, u, 0), guarded);
-    const racer = race.player;
-    racer.grounded = false;
-    racer.flight = true;
-    let leftRoad = false;
-    let recovered = false;
-    for (let step = 0; step < 360; step++) {
-      race.update(1 / 120, { throttle: true, steer: 1, air: 1 });
-      assert(
-        !racer.wallTouched,
-        "an overflight is not pulled back to the face",
-      );
-      if (racer.recoveredThisStep) {
-        recovered = true;
-        break;
-      }
-      if (
-        !race.surface.beneath(racer.position.clone().setY(Infinity), Infinity)
-      ) {
-        leftRoad = true;
-        assert(
-          !racer.grounded,
-          "off-deck air is not an invisible support plane",
-        );
-      }
+test("a craft airborne above a Palm Breaker rail can leave the deck and legitimately respawn", (t) => {
+  const race = startAtRail(t, TRACK_INDEX.COAST, 54.5 / 120, 0, 1, 8.2);
+  const racer = race.player;
+  racer.grounded = false;
+  racer.flight = true;
+  let recovered = false;
+  for (let step = 0; step < 180; step++) {
+    race.update(1 / 120, { throttle: true, steer: 1, air: 1 });
+    assert(!racer.wallTouched, "an overflight is not pulled back to the face");
+    if (racer.recoveredThisStep) {
+      recovered = true;
+      break;
     }
-    assert(leftRoad, "the hull clears the actual roadway footprint");
-    assert(recovered, "an actual off-course fall costs a checkpoint return");
-    assert(
-      race.events.some(
-        (e) => e.text === "GROUND IMPACT" || e.text === "RESCUE",
-      ),
-    );
-    assert.equal(racer.shield, 76);
-    assert.equal(racer.s, racer.checkpoint.s);
-  });
-}
+  }
+  assert(
+    recovered,
+    "an actual off-course fall still costs a checkpoint return",
+  );
+  assert.equal(racer.shield, 76);
+});

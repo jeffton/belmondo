@@ -1,18 +1,30 @@
 import * as THREE from "three";
 import {
-  roadArchitectureReach,
-  roadArchitectureSpan,
-} from "./road-architecture.ts";
+  hasRailImpactBlock,
+  railBackDepth,
+  railPoint,
+  RAIL_IMPACT_DEPTH,
+} from "./rail-geometry.ts";
+import { RAIL_PROFILE } from "./rail-profile.ts";
 import {
   roadFrame,
-  roadSurfaceEdge,
+  roadPoint,
+  roadStrip,
   type RoadSurfaceFrame,
-} from "./road-cross-section.ts";
+} from "./simulation-road-cross-section.ts";
 import type { RoadSurface } from "./road-surface.ts";
 import type { RaceTerrain } from "./race.ts";
-import type { Track } from "./track.ts";
+import { clamp, type Track } from "./track.ts";
+import {
+  tunnelReach,
+  tunnelSegment,
+} from "./simulation-tunnel-architecture.ts";
 
 const CELL = 32;
+const railReach = Math.hypot(
+  RAIL_PROFILE.height,
+  RAIL_PROFILE.topOutset + RAIL_IMPACT_DEPTH,
+);
 const QUAD_INDICES = [0, 2, 1, 0, 3, 2];
 type Face = { p: THREE.Vector3[]; indices?: number[] };
 
@@ -20,7 +32,8 @@ type Span = {
   from: number;
   to: number;
   branch: number;
-  u: number;
+  index: number;
+  tunnel: boolean;
   bounds: THREE.Box3;
   faces?: Face[];
 };
@@ -28,7 +41,64 @@ type Span = {
 function wallFaces(track: Track, span: Span) {
   const a = roadFrame(track, span.from, span.branch);
   const b = roadFrame(track, span.to, span.branch);
-  return roadArchitectureSpan(track, a, b, span.u, span.branch);
+  const underside = roadStrip(
+    track,
+    a,
+    b,
+    [
+      clamp(-a.width, a.clipMin, a.clipMax),
+      clamp(a.width, a.clipMin, a.clipMax),
+      clamp(b.width, b.clipMin, b.clipMax),
+      clamp(-b.width, b.clipMin, b.clipMax),
+    ],
+    -2,
+    [0, 1],
+    true,
+  );
+  const faces: Face[] = [underside];
+  for (const side of [-1, 1]) {
+    if (a.connected && b.connected && side === a.innerSide) continue;
+    const edgeA = clamp(a.width * side, a.clipMin, a.clipMax);
+    const edgeB = clamp(b.width * side, b.clipMin, b.clipMax);
+    const dA = railBackDepth(track, a, side);
+    const dB = railBackDepth(track, b, side);
+    const { height } = RAIL_PROFILE;
+    const baseA = railPoint(a, edgeA, side, 0);
+    const baseB = railPoint(b, edgeB, side, 0);
+    const topA = railPoint(a, edgeA, side, height);
+    const topB = railPoint(b, edgeB, side, height);
+    const rearA = railPoint(a, edgeA, side, height, dA);
+    const rearB = railPoint(b, edgeB, side, height, dB);
+    faces.push(
+      { p: [baseA, baseB, topB, topA] },
+      { p: [topA, topB, rearB, rearA] },
+      {
+        p: [
+          railPoint(a, edgeA, side, 0, dA),
+          railPoint(b, edgeB, side, 0, dB),
+          rearB,
+          rearA,
+        ],
+      },
+      { p: [roadPoint(a, edgeA, -2), roadPoint(b, edgeB, -2), baseB, baseA] },
+    );
+    if (!hasRailImpactBlock(span.index, span.branch, side, a.innerSide))
+      continue;
+    const block = (f: RoadSurfaceFrame, edge: number, y: number) =>
+      railPoint(f, edge, side, y, RAIL_IMPACT_DEPTH);
+    const blockA = block(a, edgeA, height);
+    const blockB = block(b, edgeB, height);
+    const lowA = block(a, edgeA, -2);
+    const lowB = block(b, edgeB, -2);
+    faces.push(
+      { p: [lowA, lowB, blockB, blockA] },
+      { p: [rearA, rearB, blockB, blockA] },
+      { p: [railPoint(a, edgeA, side, -2, dA), rearA, blockA, lowA] },
+      { p: [railPoint(b, edgeB, side, -2, dB), rearB, blockB, lowB] },
+    );
+  }
+  if (span.tunnel) faces.push(...tunnelSegment(a, b, track));
+  return faces;
 }
 
 export class MissileObstacles {
@@ -46,17 +116,16 @@ export class MissileObstacles {
     from: number,
     to: number,
     branch: number,
+    index: number,
   ) {
-    const u = (from + to) / (2 * this.track.length);
-    const reach = roadArchitectureReach(this.track, u, branch);
-    if (reach === 0) return;
+    const tunnel = Boolean(this.track.isTunnel?.(from, branch));
     const bounds = new THREE.Box3();
     for (const frame of [a, b]) {
-      bounds.expandByPoint(roadSurfaceEdge(frame, -1));
-      bounds.expandByPoint(roadSurfaceEdge(frame, 1));
+      bounds.expandByPoint(roadPoint(frame, -frame.width, 0));
+      bounds.expandByPoint(roadPoint(frame, frame.width, 0));
     }
-    bounds.expandByScalar(reach);
-    const span: Span = { from, to, branch, u, bounds };
+    bounds.expandByScalar(tunnel ? tunnelReach(this.track) : railReach);
+    const span: Span = { from, to, branch, index, tunnel, bounds };
     for (let x = cell(bounds.min.x); x <= cell(bounds.max.x); x++) {
       let column = this.cells.get(x);
       if (!column) this.cells.set(x, (column = new Map()));

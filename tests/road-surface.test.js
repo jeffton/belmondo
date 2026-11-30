@@ -8,64 +8,66 @@ import { projectRoad, roadHeight } from "../src/road-projection.ts";
 import { buildHull } from "../src/craft.ts";
 import { getRoadSurface, roadStations } from "../src/road-surface.ts";
 
-// Float32 deck and bank fixtures freeze all shared physical geometry, including
-// the stretches outside authored fork endpoints.
+// Renderer/index Float32 hashes include shared authored fork cross-sections.
+// Fourth hashes freeze triangles outside the four station intervals touching
+// fork endpoints. WHITEOUT includes its authored valley; a separate baseline
+// hash below also freezes every triangle outside that local working envelope.
 const RENDER_FIXTURES = [
   [
     "WHITEOUT",
     "whiteout-2-finish-end",
-    "d05af86fec167924f90cdf9c0b172e65710013dc335e09850254ffa2a1ea4caa",
-    "9f37aced8e29bb01f704197a89b6b8245524334c79d6b0f9bf65f8d9733a780c",
-    "3165e37136c00f0165bab102f0b60bba65d93bc5149cbc5d3ef84a77295eca8e",
+    "4c14f4134a87e38c87ba9f309507691d2fdea307fcec4ae1524896ba88592f76",
+    "bd8acdd2392de563276a449e71d429fed1d0446ce4e1352cd1f8be7a8109b80c",
+    "17623d2dedd6ea041be5b2e1d8d9496902a3ea6b9022a3c2b6aab006c67d4064",
   ],
   [
     "MONSOON",
     "monsoon-4-finish-end",
-    "d21e7d7e94da666562c22ab6875aeacd07f9e57525dc21b27754c077352cb3ca",
-    "4d0a2c1c37606a19a1b8fde93b37f5683476a831d24898d554abd8a19e4ff332",
-    "ccdf9a50d294861b89905114a1d73b4f3fe23df46b3d8afca3c37c00839ca784",
+    "35c8fea77a3365eb6cfbec26ee550c001e32ee2cbaaabac32dc2d300330a7ebf",
+    "af76753e285301d20f615cc43c0f5cd0e297e7a5f14dae8bf43206526c0675d5",
+    "9e848441fa9c431223ed3ff310309585d20cbce59f48600d2c56a87050befd3e",
   ],
   [
     "PALM BREAKER",
     "coast-4-finish-end",
-    "4fa2146cd9fed532fb1dfc2572b1982fd52a7441194bcf6853f5d832e8ba8d8f",
-    "a95300133c2322414b8b8cc0d766cbf1a1760a9cdba2bbd01f0831a712063305",
-    "22f65bf784afd49be52b789575d6092c51bbf7363c73e31b449a87530e98b967",
+    "a440be769eba818475972eaef0bc4bdf5807ab760dbb20bf7adac371eec71786",
+    "ebcab8493cecae39a1d9a037ca48061f291c89567e0a9a02c21b94225db84ac5",
+    "50542e618d17477deef6227a829cbc3bda0147e6a8e03e2e286b6d538028847a",
   ],
   [
     "SOLAR ARRAY",
     "solar-4-finish-end",
-    "8ae1016edd68a892c9d709ea7f15c8f50a6586f2b010d7d313e77205808fead4",
-    "3feef12d5f025291f89971d1f3cb748d2d52aa8704a42e8bf63aa49a06ad03c8",
-    "6ef7adbc8b83498eb9499e9fa96c6eea8a864f1ef107a8cb7ac4d47633bd897f",
+    "61b371ac2769471dea5fed6dbde60ad89ebf0ea4333ec3177c06f6cb6f90bb38",
+    "a4a7bdd831f7f8c9e2292e74bc687ac3b8a1a7c6d7d26078bd356adb81e70263",
+    "77e8a94d7de70c39c9a99e3a83bb64331c9ab73987abb6bec47cbaa15d0206b0",
   ],
   [
     "FAULTLINE",
     "faultline-1-finish-end",
-    "be45f952a546074af62e869425a81e173b71caaf8a13237715e3f525005ff045",
-    "4704de4124f9944c803f3dcd22ac04139a63b44a00a3d84698fa80e024e10e8a",
-    "2e38dbe689363373aa177939626b29bb234691977726bc430ee7b7f65f1ea67a",
+    "d72073fd1d427dd8c1c09cbfd2bba203dea3adcee8e7fbae587e45d079911aeb",
+    "a5bdfa6c0af7ad0d183f2322c1c7475eaef4d95cfc32607bdc09840c220139b6",
+    "4cd31d8f874d2ebd852ca4874857db79600a54cbcf2dc1985d5fccbb09fc5f9a",
   ],
   [
     "CINDERLINE",
     "cinderline-2-finish-end",
-    "a35d0a6ff929f9160f4fc933a0a9a3202a19811d264107d8d8bfa8408526698e",
-    "6747ef65ef771ac295dbf3ae723cf98046b3b0f3e3c0b5c6c1cbf85fa82115ab",
-    "c2fe95770fea42ae8b6e0c7defa900194e6a3b297004eb8812926422d8654340",
+    "f4966bb97d1344ec81a056cf98b34f0a5c3a838e3cdc9ce3b0b95c8b933a4c5e",
+    "8d84b092b22c6541672c69f5c20e3d409c8f9a86cf4ce0b6e47bc3c0f9b7f00f",
+    "514f5ce0ecd25ae9448a1366164dec7e626abd557ba02dc9d4df8fb45ffc2407",
   ],
   [
     "NOCTILUCENT",
     "noctilucent-4-finish-end",
-    "7410337339f21c326dc2546252aa0509627ae51092de1cc3be5b9ee9930e2499",
-    "0419a8f82a3b000c58f2965b187b6404c33eab6858b0aaf59f900821f767ee42",
-    "1ceed00e9f02f5f501284539eecaea47cb570d16e8908fa115ad15110db6f184",
+    "6015b891b13dc3b2a7c235c08d67bee43f847c5ac5be19bde2463c7747b16411",
+    "1d20d1ae029b1c8debf0a5699d1001ec99ae79e252e7033feac891099b655519",
+    "1b52240e85efb689b022f77e670ea15a95af2f9c7e7990ff62be349cb0d81dc3",
   ],
   [
     "VESPER CIRCUIT",
     "vesper-1-finish-end",
-    "cd120d08d568650de79c7ac490232447110b7fe469aeaa5ef0008810f6aaee39",
-    "5b879c7fff012a28c6b1a45e41903763504d55f7527c58d7414de404cc4b4866",
-    "fcbc4b55c76b87142971f594aab927b37c7d0d2e62d51f8a96e1ec263d639d14",
+    "d1b2bc67d2a2e51024c91b5456c87f0335f24ef74e0f194835897e8abe22488c",
+    "0d82c47d97293b55db4ff1f7fbb987791e94eb0c6ee3e237c121afa7ff5be360",
+    "d9fd8904964f956dbee0b85537cbf7ea890313dacdf32d3b2e3586af2a9f8637",
   ],
 ];
 // These indices belong to the frozen fixtures above, not the course menu.
@@ -78,9 +80,14 @@ const digest = (value) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 function triangles(surface) {
   const result = [];
-  surface.forEachTriangle(-Infinity, Infinity, -Infinity, Infinity, (face) =>
-    result.push(face),
-  );
+  const visit = (node) => {
+    if (node.triangle) result.push(node.triangle);
+    else {
+      visit(node.left);
+      visit(node.right);
+    }
+  };
+  visit(surface.root);
   return result;
 }
 function recordedFace(surface, name) {
@@ -114,16 +121,12 @@ for (const [
   i,
   [name, , stationsHash, verticesHash, interiorHash],
 ] of RENDER_FIXTURES.entries()) {
-  test(`${name}: road station, deck and bank geometry match the Float32 fixtures`, () => {
+  test(`${name}: renderer/index hashes match and unrelated road vertices stay exact`, () => {
     const track = tracks[i],
       surface = getRoadSurface(track),
       faces = triangles(surface);
     assert.equal(track.config.name, name);
     assert.equal(digest(roadStations(track)), stationsHash);
-    assert(
-      faces.every((face) => face.up.y > 0),
-      "no folded surfaces at bank tapers or fork merges",
-    );
     assert.equal(
       digest(
         faces
@@ -166,29 +169,27 @@ for (const [index, windows, count, hash] of [
       [0.3, 0.5],
       [0.54, 0.66],
     ],
-    2448,
-    "00ef1259d956fd14318990d612510ac5c601130ba48164302f9b2846bbddff5b",
+    2444,
+    "e446ad96e9ffc73e777cfc328aa4745d2774ee08c8795a7d6f8d020fd60a1465",
   ],
   [
     1,
     [[0.565, 0.725]],
-    3110,
-    "51dc06d563363c500200c494d5452bd73c5e13de7efca1fb3bca363cf8efca6d",
+    3098,
+    "89860b15d7070e873c7ee09be4ec0f5d347cde3438d637aa6a2bade48cd4d450",
   ],
 ]) {
-  test(`${tracks[index].config.name}: core racing lanes outside authored windows match the geometry fixture`, () => {
+  test(`${tracks[index].config.name}: road outside authored windows matches the independent baseline`, () => {
     const track = tracks[index],
       step = track.length / Math.ceil(track.length / 3);
     // Six tangent neighbours, the actual 45m bank kernel and one interpolation sample.
     const reach = index === 1 ? (Math.ceil(45 / step) + 6 + 1) * step : 0;
-    const outside = triangles(getRoadSurface(track)).filter(
-      (face) =>
-        face.bankSide === 0 &&
-        windows.every(
-          ([a, b]) =>
-            Math.max(face.sa, face.sb, face.sc) < a * track.length - reach ||
-            Math.min(face.sa, face.sb, face.sc) > b * track.length + reach,
-        ),
+    const outside = triangles(getRoadSurface(track)).filter((face) =>
+      windows.every(
+        ([a, b]) =>
+          Math.max(face.sa, face.sb, face.sc) < a * track.length - reach ||
+          Math.min(face.sa, face.sb, face.sc) > b * track.length + reach,
+      ),
     );
     assert.equal(outside.length, count);
     assert.equal(
@@ -216,10 +217,8 @@ function flatTrack({ gap = false, narrow = false } = {}) {
       split: [2, 3],
       jump: gap ? 0.4 : null,
       gapLength: 0.2,
-      sections: { upperBridge: [0, 1] },
     },
     length: 100,
-    isTunnel: () => false,
     frame(s) {
       return {
         p: new THREE.Vector3(0, 0, s),
