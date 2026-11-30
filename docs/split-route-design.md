@@ -20,7 +20,7 @@ AI branch preference remains racer-ID parity. Body integration, AI controls, shi
 
 ## Approach cues
 
-A single tapered wedge of red asphalt widens along the road centre into the physical divider, then tapers to nothing along each inside edge. It uses the same pigment as the jump zones and follows the banked road surface.
+One wedge of worn mineral asphalt widens along the road centre toward the divider, then tapers along each inner shoulder. It shares the jump aprons’ pale aggregate, tinted to suit each circuit. The continuous diagonal stripes stay on the inclined banks.
 
 ## Verification
 

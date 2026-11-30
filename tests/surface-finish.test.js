@@ -7,9 +7,8 @@ import {
 } from "../src/architecture-uv.ts";
 import { courseArchitecture } from "../src/course-architecture.ts";
 import { createRoadFinish } from "../src/road-finish.ts";
-import { applyForkCues, forkCueLayout } from "../src/fork-cues.ts";
+import { forkCueLayout } from "../src/fork-cues.ts";
 import { roadStations } from "../src/road-cross-section.ts";
-import { applyJumpMarkings } from "../src/jump-markings.ts";
 import { makeTrack, TRACKS, TRACK_INDEX } from "../src/track.ts";
 
 function span(geometry, axis) {
@@ -123,7 +122,7 @@ test("instance UV uses each rotated building's dimensions, preserving shared pri
   );
 });
 
-test("wet finish and diffuse mineral decks compose with real red jump asphalt", () => {
+test("wet finish and diffuse mineral decks share the worn shoulder material", () => {
   const map = new THREE.Texture();
   const wet = new Set([
     "PALM BREAKER",
@@ -133,7 +132,7 @@ test("wet finish and diffuse mineral decks compose with real red jump asphalt", 
   ]);
   for (const [index, config] of TRACKS.entries()) {
     const track = makeTrack(index);
-    const material = createRoadFinish(config.name, map, track.length);
+    const material = createRoadFinish(track, map, null);
     assert.equal(
       material.type,
       wet.has(config.name) ? "MeshPhongMaterial" : "MeshLambertMaterial",
@@ -141,7 +140,6 @@ test("wet finish and diffuse mineral decks compose with real red jump asphalt", 
     assert.equal(material.map, map);
     assert.equal(material.vertexColors, true);
     assert.equal(material.transparent, false);
-    const paint = applyJumpMarkings(material, track);
     const shader = THREE.ShaderLib[wet.has(config.name) ? "phong" : "lambert"];
     const compiled = {
       vertexShader: shader.vertexShader,
@@ -159,33 +157,13 @@ test("wet finish and diffuse mineral decks compose with real red jump asphalt", 
       Math.abs(wearRepeats - Math.round(wearRepeats)) < 1e-9,
       "the abrasion tile also closes at the lap seam",
     );
-    if (paint) {
-      assert.equal(compiled.uniforms.jumpPaintOpacity.value, 0.6);
-      assert(
-        compiled.fragmentShader.includes(
-          "mix(diffuseColor.rgb, jumpColor / jumpInk",
-        ),
-      );
-      assert(
-        compiled.fragmentShader.indexOf("mix(diffuseColor.rgb") <
-          compiled.fragmentShader.indexOf("#include <color_fragment>"),
-      );
-      assert(
-        compiled.fragmentShader.includes("#include <lights_fragment_begin>"),
-      );
-    }
   }
 });
 
 test("Palm diagonal stripes compose with independent fork and jump asphalt", () => {
   const track = makeTrack(TRACK_INDEX.COAST);
-  const material = createRoadFinish(
-    track.config.name,
-    new THREE.Texture(),
-    track.length,
-  );
-  applyJumpMarkings(material, track);
-  applyForkCues(material, forkCueLayout(track, roadStations(track)));
+  const fork = forkCueLayout(track, roadStations(track));
+  const material = createRoadFinish(track, new THREE.Texture(), fork);
   const shader = THREE.ShaderLib.phong;
   const compiled = {
     vertexShader: shader.vertexShader,
@@ -194,12 +172,20 @@ test("Palm diagonal stripes compose with independent fork and jump asphalt", () 
   };
   material.onBeforeCompile(compiled, {});
   assert.ok(compiled.uniforms.bankLiveryPigment.value instanceof THREE.Color);
-  assert.match(
-    material.customProgramCacheKey(),
-    /road-bank-weathered-diagonal.*jump-red-asphalt.*split-red-wedge/,
+  assert.deepEqual(compiled.uniforms.forkCueWindow.value.toArray(), [
+    fork.approach,
+    fork.tip,
+    fork.runout,
+    fork.halfWidth,
+  ]);
+  assert.ok(compiled.uniforms.jumpAprons.value instanceof THREE.Vector4);
+  assert(
+    compiled.fragmentShader.includes("cue * (1.0 - bank)"),
+    "aprons and the divider stop at the toes; paint never overwrites the inclined shoulders",
   );
-  assert.match(
-    compiled.fragmentShader,
-    /mix\(diffuseColor\.rgb, jumpColor[\s\S]*mix\(diffuseColor\.rgb, forkCuePaint[\s\S]*mix\(coated, bankLiveryPigment, ink \* field \* pigment/,
+  assert.equal(
+    (compiled.fragmentShader.match(/texture2D\(bankWearMap/g) ?? []).length,
+    1,
+    "lane and shoulders share one filtered wear sample",
   );
 });

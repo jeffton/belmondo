@@ -1,5 +1,8 @@
 import * as THREE from "three";
 import { bankPaintWear } from "./bank-paint-wear.ts";
+import type { forkCueLayout } from "./fork-cues.ts";
+import { getJumpMarkingLayout } from "./jump-markings.ts";
+import type { Track } from "./track.ts";
 
 export const ROAD_FINISH = {
   "PALM BREAKER": { specular: 0x303238, shininess: 7 },
@@ -42,12 +45,10 @@ export const BANK_INLAYS: Record<string, BankLivery> = {
 
 const diagonalLivery = `
     float field = bankBand(upslope, 0.105, 0.939, across) * bank;
-    float station = vBankLivery.z;
     float trackPhase = (station - upslope * 12.0) / bankLiveryPitch + step(vBankLivery.y, 0.0) * 0.44;
     float pixel = clamp(fwidth(trackPhase), 0.002, 1.0);
     float phase = fract(trackPhase);
     float ink = (repeatCoverage(phase + pixel * 0.5) - repeatCoverage(phase - pixel * 0.5)) / pixel;
-    float retention = texture2D(bankWearMap, vec2(station / bankWearPeriod + vBankLivery.y * 0.27, upslope * 0.84 + 0.08)).r;
     float pigment = mix(0.08, 0.70, retention);
     vec3 coated = mix(diffuseColor.rgb, bankLiveryField, field * (0.27 + 0.27 * retention));
     diffuseColor.rgb = mix(coated, bankLiveryPigment, ink * field * pigment);
@@ -57,12 +58,31 @@ export function bankLiveryPitch(style: BankLivery, trackLength: number) {
   return trackLength / Math.round(trackLength / style.pitch);
 }
 
-function bankLivery(
+type Fork = ReturnType<typeof forkCueLayout>;
+
+const forkMask = `
+  float width = min((station - forkCueWindow.x) * forkCueWindow.w / (forkCueWindow.y - forkCueWindow.x),
+                    (forkCueWindow.z - station) * forkCueWindow.w / (forkCueWindow.z - forkCueWindow.y));
+  float footprint = max(fwidth(vForkDistance) + fwidth(width), 0.00001);
+  cue = max(cue, forkCueOpacity * bankBand(vForkDistance, -max(width,0.0), max(width,0.0), footprint));
+`;
+
+const jumpMask = `
+  float footprintS = max(fwidth(station), 0.00001);
+  cue = max(cue, bankBand(station, jumpAprons.x, jumpAprons.y, footprintS)
+               + bankBand(station, jumpAprons.z, jumpAprons.w, footprintS));
+`;
+
+function applySurfacePaint(
   material: THREE.Material,
   style: BankLivery,
-  length: number,
+  track: Track,
+  fork: Fork,
 ) {
-  material.customProgramCacheKey = () => "road-bank-weathered-diagonal";
+  const { length } = track;
+  const [approach, landing] = getJumpMarkingLayout(track);
+  material.customProgramCacheKey = () =>
+    `worn-road-paint:${Boolean(approach)}:${Boolean(fork)}`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.bankLiveryField = { value: new THREE.Color(style.field) };
     shader.uniforms.bankLiveryPigment = {
@@ -70,21 +90,52 @@ function bankLivery(
     };
     shader.uniforms.bankLiveryPitch = { value: bankLiveryPitch(style, length) };
     shader.uniforms.bankWearMap = { value: bankPaintWear };
+    shader.uniforms.cueAggregate = {
+      value: new THREE.Color(0xd0c9b3).lerp(
+        new THREE.Color(style.pigment),
+        0.26,
+      ),
+    };
+    if (approach)
+      shader.uniforms.jumpAprons = {
+        value: new THREE.Vector4(
+          approach.start,
+          approach.end,
+          landing.start,
+          landing.end,
+        ),
+      };
+    if (fork) {
+      shader.uniforms.forkCueWindow = {
+        value: new THREE.Vector4(
+          fork.approach,
+          fork.tip,
+          fork.runout,
+          fork.halfWidth,
+        ),
+      };
+      shader.uniforms.forkCueOpacity = { value: 1 };
+    }
     shader.uniforms.bankWearPeriod = {
       value: length / Math.round(length / (4 * style.pitch)),
     };
     shader.vertexShader = `
       attribute vec2 deckBank;
-      varying vec3 vBankLivery;
+      varying vec4 vBankLivery;
+      ${fork ? "attribute float forkCueDistance; varying float vForkDistance;" : ""}
       ${shader.vertexShader}`.replace(
       "#include <uv_vertex>",
       `
       #include <uv_vertex>
-      vBankLivery = vec3(deckBank, uv.y * 32.0);
+      vBankLivery = vec4(deckBank, uv * 32.0);
+      ${fork ? "vForkDistance = forkCueDistance;" : ""}
     `,
     );
     shader.fragmentShader = `
-      varying vec3 vBankLivery;
+      varying vec4 vBankLivery;
+      uniform vec3 cueAggregate;
+      ${approach ? "uniform vec4 jumpAprons;" : ""}
+      ${fork ? "varying float vForkDistance; uniform vec4 forkCueWindow; uniform float forkCueOpacity;" : ""}
       uniform sampler2D bankWearMap;
       uniform float bankWearPeriod;
       uniform vec3 bankLiveryField;
@@ -103,10 +154,18 @@ function bankLivery(
       #include <color_fragment>
       {
         float upslope = vBankLivery.x;
+        float station = vBankLivery.w;
         float bank = abs(vBankLivery.y);
         float across = max(fwidth(upslope), 0.001);
         float toe = 1.0 - smoothstep(0.0, 0.105, upslope);
         diffuseColor.rgb *= 1.0 - toe * bank * 0.12;
+        float acrossWear = mix(vBankLivery.z / 15.0, upslope * 0.84 + 0.08, bank);
+        float retention = texture2D(bankWearMap, vec2(station / bankWearPeriod + vBankLivery.y * 0.27, acrossWear)).r;
+        float cue = 0.0;
+        ${approach ? jumpMask : ""}
+        ${fork ? forkMask : ""}
+        diffuseColor.rgb = mix(diffuseColor.rgb, cueAggregate * sqrt(vColor.rgb),
+                               cue * (1.0 - bank) * mix(0.18, 0.65, retention));
         ${diagonalLivery}
       }
     `,
@@ -114,17 +173,14 @@ function bankLivery(
   };
 }
 
-export function createRoadFinish(
-  course: string,
-  map: THREE.Texture,
-  length: number,
-) {
+export function createRoadFinish(track: Track, map: THREE.Texture, fork: Fork) {
+  const course = track.config.name;
   const finish = ROAD_FINISH[course as keyof typeof ROAD_FINISH];
   const options = { vertexColors: true, map, side: THREE.DoubleSide };
   const material =
     finish === null
       ? new THREE.MeshLambertMaterial(options)
       : new THREE.MeshPhongMaterial({ ...options, ...finish });
-  bankLivery(material, BANK_INLAYS[course], length);
+  applySurfacePaint(material, BANK_INLAYS[course], track, fork);
   return material;
 }

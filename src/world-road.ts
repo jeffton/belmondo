@@ -13,9 +13,8 @@ import {
   roadArchitectureSpan,
   type RoadArchitectureFace,
 } from "./road-architecture.ts";
-import { applyJumpMarkings } from "./jump-markings.ts";
 import { BANK_INLAYS, createRoadFinish } from "./road-finish.ts";
-import { applyForkCues, forkCueDistance, forkCueLayout } from "./fork-cues.ts";
+import { forkCueDistance, forkCueLayout } from "./fork-cues.ts";
 
 type RoadKind = "road" | RoadArchitectureFace["kind"];
 type SurfaceQuad = Omit<RoadArchitectureFace, "kind"> & {
@@ -135,9 +134,13 @@ function quadGeometry(
   return geometry;
 }
 
-function materialFor(kind: RoadKind, track: Track, textures: CircuitTextures) {
-  if (kind === "road")
-    return createRoadFinish(track.config.name, textures.road, track.length);
+function materialFor(
+  kind: RoadKind,
+  track: Track,
+  textures: CircuitTextures,
+  fork: ReturnType<typeof forkCueLayout>,
+) {
+  if (kind === "road") return createRoadFinish(track, textures.road, fork);
   if (kind === "light")
     return new THREE.MeshBasicMaterial({
       vertexColors: true,
@@ -210,11 +213,7 @@ export function* buildRoadMesh(
     kind.get(key)!.push(q);
   }
   for (const [kind, regions] of chunks) {
-    const material = materialFor(kind, track, textures);
-    if (kind === "road") {
-      applyJumpMarkings(material, track);
-      if (forkCue) applyForkCues(material, forkCue);
-    }
+    const material = materialFor(kind, track, textures, forkCue);
     for (const chunk of regions.values()) {
       const mesh = new THREE.Mesh(
         quadGeometry(chunk, lighting, kind === "road" ? normals : undefined),
