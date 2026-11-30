@@ -101,15 +101,16 @@ for (const [index, { name }] of TRACKS.entries()) {
   const track = makeTrack(index);
   const start = performance.now();
   const terrain = createTerrain(track);
+  const simulation = terrain.simulation ?? terrain;
   const terrainMs = performance.now() - start;
   try {
     for (const speedClass of SPEED_CLASSES.keys()) {
       for (const craft of CRAFT.keys())
-        gridCheck(new Race(track, craft, "race", speedClass, terrain));
+        gridCheck(new Race(track, craft, "race", speedClass, simulation));
     }
     for (const speedClass of classes) {
       assert(SPEED_CLASSES[speedClass]);
-      const race = new Race(track, 0, "race", speedClass, terrain);
+      const race = new Race(track, 0, "race", speedClass, simulation);
       const row = { index, name, speedClass, terrainMs, ...drivePack(race) };
       result.rows.push(row);
       await writeFile(out, JSON.stringify(result, null, 2));

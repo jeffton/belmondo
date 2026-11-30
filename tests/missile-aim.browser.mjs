@@ -118,7 +118,13 @@ try {
         r.checkpoint = { s, branch: 0, gate: r.gate };
       }
       function resetRace() {
-        race = new Race(track, 0, "race", 0, world.environment.terrain);
+        race = new Race(
+          track,
+          0,
+          "race",
+          0,
+          world.environment.terrain.simulation,
+        );
         race.countdown = 0;
         race.pickups = [];
       }

@@ -209,7 +209,13 @@ async function prepare({
     if (!animate) throw Error(`${course}: no landmark callback to lock`);
     environment.animateLandmark = () => animate.call(environment, lockedPhase);
   }
-  const race = new Race(track, 1, "trial", 0, world.environment.terrain);
+  const race = new Race(
+    track,
+    1,
+    "trial",
+    0,
+    world.environment.terrain.simulation,
+  );
   const p = race.player;
   const s = station * track.length;
   const frame = track.frame(s, branch);

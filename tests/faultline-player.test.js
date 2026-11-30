@@ -21,7 +21,13 @@ for (const [speedClass, spec] of SPEED_CLASSES.entries()) {
     for (const [craft, body] of CRAFT.entries())
       for (const branch of [-1, 1]) {
         test(`${body.name} ${branch === -1 ? "BORE" : "BENCH"} completes all ${LAPS_BY_CLASS[speedClass]} ordered laps using only player controls`, () => {
-          const race = new Race(track, craft, "trial", speedClass, terrain);
+          const race = new Race(
+            track,
+            craft,
+            "trial",
+            speedClass,
+            terrain.simulation,
+          );
           race.countdown = 0;
           const racer = race.player;
           let takeoffs = 0;

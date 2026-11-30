@@ -33,7 +33,7 @@ try {
           paused = true;
         },
         run(speedClass) {
-          race = new Race(track, 1, 'race', speedClass, world.environment.terrain);
+          race = new Race(track, 1, 'race', speedClass, world.environment.terrain.simulation);
           race.countdown = 0;
           world.setupRacers(race, CRAFT);
           const gateS = track.finishS + track.length / 2;

@@ -44,7 +44,13 @@ try {
     const world = new World(document.querySelector("canvas"));
     const track = makeTrack(TRACK_INDEX.COAST);
     world.build(track);
-    const race = new Race(track, 0, "trial", 0, world.environment.terrain);
+    const race = new Race(
+      track,
+      0,
+      "trial",
+      0,
+      world.environment.terrain.simulation,
+    );
     race.countdown = 0;
     world.setupRacers(race, CRAFT);
     await loaded;
@@ -79,7 +85,13 @@ try {
       world.resize();
       world.setView("chase");
       world.camera.up.set(0, 1, 0);
-      const flight = new Race(track, 0, "trial", 0, world.environment.terrain);
+      const flight = new Race(
+        track,
+        0,
+        "trial",
+        0,
+        world.environment.terrain.simulation,
+      );
       flight.countdown = 0;
       const s = (track.config.jump - 0.018) * track.length;
       position(flight.player, s, 0, CRAFT[0].speed * flight.classSpec.pace);

@@ -21,7 +21,7 @@ const clear = (track.config.split[1] + 0.015) * track.length;
 const results = [];
 try {
   for (let speedClass = 0; speedClass < 3; speedClass++) {
-    const race = new Race(track, 0, "race", speedClass, terrain);
+    const race = new Race(track, 0, "race", speedClass, terrain.simulation);
     race.pickups = [];
     const rows = race.racers.slice(1).map((r) => ({
       id: r.id,

@@ -325,7 +325,7 @@ async function finishFixture() {
         0,
         "trial",
         0,
-        f.world.environment.terrain,
+        f.world.environment.terrain.simulation,
       );
       f.world.setupRacers(race, f.CRAFT);
       if (!loading) complete();

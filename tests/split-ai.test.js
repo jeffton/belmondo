@@ -12,7 +12,7 @@ for (let index = 0; index < 3; index++) {
     for (let c = 0; c < 3; c++)
       for (const branch of [-1, 1]) {
         const craft = c,
-          race = new Race(track, craft, "trial", c, terrain);
+          race = new Race(track, craft, "trial", c, terrain.simulation);
         race.countdown = 0;
         const r = race.player,
           pace = race.classSpec.pace;

@@ -20,7 +20,13 @@ for (let course = 0; course < TRACKS.length; course++) {
     for (const speedClass of SPEED_CLASSES.keys()) {
       if (course === TRACK_INDEX.CINDERLINE) {
         test(`CINDERLINE: C${speedClass + 1} eight-ship pack earns its clean race`, () => {
-          const race = new Race(track, 0, "race", speedClass, terrain);
+          const race = new Race(
+            track,
+            0,
+            "race",
+            speedClass,
+            terrain.simulation,
+          );
           race.countdown = 0;
           race.player.id = 8;
           const targetLap = race.lapCount + 1;
@@ -63,7 +69,13 @@ for (let course = 0; course < TRACKS.length; course++) {
       for (let craft = 0; craft < CRAFT.length; craft++) {
         for (const branch of [-1, 1]) {
           test(`physical NPC ${CRAFT[craft].name}, C${speedClass + 1}, fork ${branch}`, () => {
-            const race = new Race(track, craft, "trial", speedClass, terrain);
+            const race = new Race(
+              track,
+              craft,
+              "trial",
+              speedClass,
+              terrain.simulation,
+            );
             race.countdown = 0;
             const racer = race.player;
             // Identity selects the NPC controller and fork; body starts on the

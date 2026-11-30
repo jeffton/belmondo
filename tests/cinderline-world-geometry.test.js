@@ -80,7 +80,13 @@ function flightHeadroom(track, terrain) {
   let headroom = 4.4;
   for (const speedClass of [0, 2]) {
     for (let craft = 0; craft < 3; craft++) {
-      const race = new Race(track, craft, "trial", speedClass, terrain);
+      const race = new Race(
+        track,
+        craft,
+        "trial",
+        speedClass,
+        terrain.simulation,
+      );
       race.countdown = 0;
       const r = race.player;
       r.id = 1;

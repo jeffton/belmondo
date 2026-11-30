@@ -86,7 +86,7 @@ function controls(race, branch) {
 }
 
 function lap(speedClass, branch) {
-  const race = new Race(track, 0, "trial", speedClass, terrain);
+  const race = new Race(track, 0, "trial", speedClass, terrain.simulation);
   race.countdown = 0;
   let start = null,
     end = null,
@@ -135,7 +135,7 @@ function lap(speedClass, branch) {
             u: r.contactS / track.length,
             position: r.position.toArray(),
             deck: frame.p.toArray(),
-            terrainY: terrain.heightAt(r.position.x, r.position.z),
+            terrainY: terrain.simulation.heightAt(r.position.x, r.position.z),
             x: r.x,
             halfWidth: frame.width,
             bank: frame.bank,

@@ -36,7 +36,13 @@ for (const version of ["production-v3", "redesigned-v4"])
           for (const id of [1, 2]) {
             // One body with genuine AI controls, starting at the ordinary grid.
             // Unlike a traffic pack, this isolates the driver's fork preference.
-            const race = new Race(track, 0, "trial", speedClass, terrain);
+            const race = new Race(
+              track,
+              0,
+              "trial",
+              speedClass,
+              terrain.simulation,
+            );
             race.countdown = 0;
             const r = race.player;
             r.id = id;
@@ -80,7 +86,13 @@ for (const version of ["production-v3", "redesigned-v4"])
         Math.floor(((clear - track.finishS) / track.length) * 32) + 1;
       try {
         for (let speedClass = 0; speedClass < 3; speedClass++) {
-          const race = new Race(track, 0, "race", speedClass, terrain);
+          const race = new Race(
+            track,
+            0,
+            "race",
+            speedClass,
+            terrain.simulation,
+          );
           race.countdown = 0;
           const npcs = race.racers.slice(1);
           npcs.forEach((r) => {

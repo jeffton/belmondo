@@ -71,7 +71,7 @@ function pickupLine(race, branch) {
 }
 
 function lap(speedClass, branch, turboAt = null, targetPickups = false) {
-  const race = new Race(track, 0, "trial", speedClass, terrain);
+  const race = new Race(track, 0, "trial", speedClass, terrain.simulation);
   race.countdown = 0;
   const r = race.player;
   // Production AI supplies steering, throttle lifting and paired airbraking to the

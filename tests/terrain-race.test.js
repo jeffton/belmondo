@@ -11,7 +11,7 @@ for (let index = 0; index < 3; index++) {
     const track = makeTrack(index),
       terrain = createTerrain(track);
     for (let speedClass = 0; speedClass < SPEED_CLASSES.length; speedClass++) {
-      const race = new Race(track, 0, "trial", speedClass, terrain);
+      const race = new Race(track, 0, "trial", speedClass, terrain.simulation);
       race.countdown = 0;
       const r = race.player,
         pace = race.classSpec.pace;
@@ -19,7 +19,7 @@ for (let index = 0; index < 3; index++) {
         f = track.frame(s);
       r.position.copy(f.p).addScaledVector(f.right, f.width + 12);
       r.position.y =
-        terrain.heightAt(r.position.x, r.position.z) +
+        terrain.simulation.heightAt(r.position.x, r.position.z) +
         craftSupport(r, new THREE.Vector3(0, 1, 0)) +
         0.02;
       r.contactS = r.s = s;
@@ -61,7 +61,7 @@ test("real terrain queries preserve grounded road contact", () => {
   const track = makeTrack(TRACK_INDEX.COAST),
     terrain = createTerrain(track);
   for (let speedClass = 0; speedClass < 3; speedClass++) {
-    const race = new Race(track, 0, "trial", speedClass, terrain);
+    const race = new Race(track, 0, "trial", speedClass, terrain.simulation);
     race.countdown = 0;
     for (let i = 0; i < 120; i++) race.update(1 / 120, { throttle: true });
     assert.equal(race.player.shield, 100);

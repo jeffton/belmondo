@@ -79,7 +79,13 @@ try {
   for (let craft = 0; craft < 3; craft++)
     for (let speedClass = 0; speedClass < 3; speedClass++)
       for (const branch of [-1, 1]) {
-        const race = new Race(track, craft, mode, speedClass, terrain);
+        const race = new Race(
+          track,
+          craft,
+          mode,
+          speedClass,
+          terrain.simulation,
+        );
         race.pickups = [];
         const p = race.player,
           begin = (track.config.split[0] - 0.04) * track.length,

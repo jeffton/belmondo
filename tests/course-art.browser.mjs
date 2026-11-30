@@ -99,7 +99,7 @@ try {
               1,
               "trial",
               0,
-              world.environment.terrain,
+              world.environment.terrain.simulation,
             );
             f.race = race;
             world.setupRacers(race, CRAFT);

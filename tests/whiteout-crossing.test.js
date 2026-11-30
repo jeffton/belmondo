@@ -79,7 +79,13 @@ test("Whiteout TURBO approaches retain both crossing routes and earn every gate 
     for (let speedClass = 0; speedClass < 3; speedClass++) {
       for (let craft = 0; craft < 3; craft++) {
         for (const branch of [-1, 1]) {
-          const race = new Race(track, craft, "trial", speedClass, terrain);
+          const race = new Race(
+            track,
+            craft,
+            "trial",
+            speedClass,
+            terrain.simulation,
+          );
           race.countdown = 0;
           race.pickups = [];
           const r = race.player;

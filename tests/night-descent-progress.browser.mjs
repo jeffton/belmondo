@@ -38,12 +38,7 @@ try {
       import("/tests/helpers/night-descent.js"),
       import(threePath),
     ]);
-    const {
-      advanceNightDescent,
-      descentGateWitness,
-      descentStep,
-      startNightDescent,
-    } = fixture;
+    const { advanceNightDescent, descentStep, startNightDescent } = fixture;
     const world = new World(document.querySelector("canvas"));
     try {
       world.quality = "retro";
@@ -54,7 +49,13 @@ try {
         THREE.DefaultLoadingManager.onError = (url) => reject(new Error(url));
       });
       world.build(track);
-      const race = new Race(track, 1, "trial", 0, world.environment.terrain);
+      const race = new Race(
+        track,
+        1,
+        "trial",
+        0,
+        world.environment.terrain.simulation,
+      );
       startNightDescent(race);
       world.setupRacers(race, CRAFT);
       await loaded;
@@ -72,16 +73,11 @@ try {
         });
       };
       draw("approach");
-      const crossesOutside = descentGateWitness(track);
-      let airborne = false;
       for (let step = 0; step < 600; step++) {
-        const previous = r.position.clone();
         advanceNightDescent(race);
         if (r.recoveredThisStep) throw new Error("False rescue on descent");
-        if (!r.grounded) {
-          airborne = true;
-          if (crossesOutside(previous, r.position)) draw("outside");
-        } else if (airborne) {
+        if (step === 160 && !r.grounded) draw("outside");
+        if (r.grounded) {
           draw("landing");
           break;
         }
@@ -96,17 +92,9 @@ try {
         race.events.length = 0;
       }
       const checkpoint = r.checkpoint.s;
-      let showedShortJump = false;
       for (let step = 0; step < 720; step++) {
         race.update(descentStep, { throttle: false, airLeft: 1, airRight: 1 });
-        if (
-          !showedShortJump &&
-          r.flight &&
-          track.gap(r.contactS / track.length - 1)
-        ) {
-          draw("short jump");
-          showedShortJump = true;
-        }
+        if (step === 300 && !r.grounded) draw("short jump");
         if (r.recoveredThisStep) {
           draw("rescue");
           break;

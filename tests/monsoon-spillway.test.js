@@ -57,7 +57,7 @@ test("spillway is a steep continuous dry descent with a low curved lock and clim
 
 for (let speedClass = 0; speedClass < 3; speedClass++) {
   test(`class ${speedClass + 1}: unpowered hull physically descends the spillway`, () => {
-    const race = new Race(track, 0, "trial", speedClass, terrain);
+    const race = new Race(track, 0, "trial", speedClass, terrain.simulation);
     race.countdown = 0;
     const r = race.player;
     const s = 0.15 * track.length;
@@ -87,7 +87,13 @@ for (let speedClass = 0; speedClass < 3; speedClass++) {
   for (const branch of [-1, 1]) {
     for (const turboAt of [null, 0.1, 0.15, 0.22, 0.63, 0.68, 0.8]) {
       test(`class ${speedClass + 1}, fork ${branch}, TURBO ${turboAt}: real-terrain full lap`, (t) => {
-        const race = new Race(track, 0, "trial", speedClass, terrain);
+        const race = new Race(
+          track,
+          0,
+          "trial",
+          speedClass,
+          terrain.simulation,
+        );
         race.countdown = 0;
         const r = race.player;
         r.id = branch === -1 ? 1 : 2;

@@ -53,7 +53,7 @@ function inputs(race, airEnabled, { acceleration, steeringGain }) {
 }
 
 function drive(speedClass, airEnabled, tuning) {
-  const race = new Race(track, 0, "trial", speedClass, terrain);
+  const race = new Race(track, 0, "trial", speedClass, terrain.simulation);
   race.countdown = 0;
   let walls = 0;
   let recoveries = 0;

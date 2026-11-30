@@ -97,7 +97,13 @@ try {
             paintOpacity = shader.uniforms.forkCueOpacity;
           };
         }
-        race = new Race(track, 1, "trial", 1, world.environment.terrain);
+        race = new Race(
+          track,
+          1,
+          "trial",
+          1,
+          world.environment.terrain.simulation,
+        );
         world.setupRacers(race, CRAFT);
         await loaded;
         return {
@@ -166,7 +172,13 @@ try {
         world.quality = quality;
         world.resize();
         world.setView("chase");
-        const trial = new Race(track, 1, "trial", 1, world.environment.terrain);
+        const trial = new Race(
+          track,
+          1,
+          "trial",
+          1,
+          world.environment.terrain.simulation,
+        );
         trial.countdown = 0;
         world.setupRacers(trial, CRAFT);
         const { player } = trial;

@@ -20,12 +20,31 @@ const source = await sourceReceipt(root, revision);
 const selected = process.env.COURSE?.split(",").map(Number);
 const drives = JSON.parse(process.env.DRIVES || "[]");
 const driveOnly = process.env.DRIVE_ONLY === "1";
-const verifyBank = process.env.VERIFY_BANK === "1";
-if (verifyBank)
-  assert(drives.length > 0, "bank proof requires explicit driving cases");
-const replay =
-  process.env.REPLAY &&
-  JSON.parse(await readFile(process.env.REPLAY, "utf8")).drives;
+const verifyPhysics = process.env.VERIFY_PHYSICS === "1";
+const baselineRevision = "965fb5b93472812d7bcebb73e0c64a5c43a24394";
+const replayReport =
+  process.env.REPLAY && JSON.parse(await readFile(process.env.REPLAY, "utf8"));
+const replay = replayReport?.drives;
+if (verifyPhysics) {
+  assert(drives.length > 0 && replay, "physics proof requires baseline replay");
+  assert(source.verified, "physics proof requires a verified candidate tree");
+  assert.notEqual(
+    source.revision,
+    baselineRevision,
+    "candidate must differ from baseline",
+  );
+  assert.equal(
+    replayReport.source?.verified,
+    true,
+    "baseline replay must come from a verified tree",
+  );
+  assert.equal(
+    replayReport.source.revision,
+    baselineRevision,
+    "baseline replay must come from the last pre-redesign release",
+  );
+  assert.equal(replay.length, drives.length);
+}
 const stations = JSON.parse(process.env.STATIONS || "{}");
 const extras = JSON.parse(process.env.EXTRAS || "[]");
 const configured = [
@@ -89,7 +108,8 @@ const report = {
   source,
   fixtureBuild,
   renderer: "Chromium SwiftShader (not hardware FPS)",
-  verifyBank,
+  verifyPhysics,
+  baselineSource: replayReport?.source,
   captures: [],
   errors: [],
 };
@@ -242,21 +262,19 @@ try {
       shield: last.player.shield,
       finalLateral: last.lateral,
     };
-    if (verifyBank) {
-      assert(
-        row.proof.supportedBankSeconds >= 0.3,
-        "must climb and ride the bank",
-      );
-      assert.equal(
-        row.proof.groundLostFrames +
-          row.proof.railFrames +
-          row.proof.rescueFrames,
-        0,
-      );
-      assert.equal(row.proof.shield, initial.player.shield);
-      assert(
-        Math.abs(last.lateral) < last.width,
-        "must return to the running lane",
+    if (verifyPhysics) {
+      const physics = ({
+        player,
+        lateral,
+        supportRise,
+        allGrounded,
+        touched,
+        rescued,
+      }) => ({ player, lateral, supportRise, allGrounded, touched, rescued });
+      assert.deepEqual(
+        frames.map(physics),
+        replay[i].frames.map(physics),
+        `${row.course} must retain the baseline collision and driving response`,
       );
     }
     console.log(JSON.stringify({ course: row.course, drive: row.proof }));

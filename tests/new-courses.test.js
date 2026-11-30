@@ -132,7 +132,13 @@ for (const index of integratedCourseIndexes) {
       ]) {
         test(`${config.name}: class ${speedClass + 1}, fork ${branch}, ${boostAt === null ? "ordinary" : `TURBO at ${boostAt}`} earns a whole lap`, () => {
           const track = makeTrack(index);
-          const race = new Race(track, 0, "trial", speedClass, terrain);
+          const race = new Race(
+            track,
+            0,
+            "trial",
+            speedClass,
+            terrain.simulation,
+          );
           race.countdown = 0;
           const r = race.player;
           // Use the real AI's input through the same body physics. Odd/even AI

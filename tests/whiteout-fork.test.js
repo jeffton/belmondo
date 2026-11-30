@@ -111,7 +111,7 @@ test("WHITEOUT: branch-specific grounded landmarks and rewards match the two exp
 });
 
 function cleanLap(craft, speedClass, fork) {
-  const race = new Race(track, craft, "trial", speedClass, terrain);
+  const race = new Race(track, craft, "trial", speedClass, terrain.simulation);
   race.countdown = 0;
   const r = race.player;
   let sectorStart = null,

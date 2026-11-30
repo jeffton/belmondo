@@ -48,7 +48,13 @@ try {
     world.build(track);
     await loaded;
     const startRace = (u, branch) => {
-      const race = new Race(track, 1, "trial", 0, world.environment.terrain);
+      const race = new Race(
+        track,
+        1,
+        "trial",
+        0,
+        world.environment.terrain.simulation,
+      );
       world.setupRacers(race, CRAFT);
       const s = u * track.length;
       const f = track.frame(s, branch);

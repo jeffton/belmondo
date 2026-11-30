@@ -236,7 +236,7 @@ for (const trackIndex of [
       const track = makeTrack(trackIndex),
         terrain = createTerrain(track);
       const race = setup(c, track, 0, "race");
-      race.terrain = terrain;
+      race.terrain = terrain.simulation;
       const visits = new Map(race.racers.slice(1).map((r) => [r.id, 0]));
       const separated = new Set();
       const routes = new Set();
@@ -313,7 +313,7 @@ for (const trackIndex of [
           const race = setup(c, track, craft),
             p = race.player,
             pace = race.classSpec.pace;
-          race.terrain = terrain;
+          race.terrain = terrain.simulation;
           const s = (track.config.jump - 0.018) * track.length;
           const f = track.frame(s);
           p.position.copy(f.p);

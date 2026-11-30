@@ -88,7 +88,13 @@ export async function measureFork(sourceRoot, trackIndex, maxSeconds = 240) {
   }
 
   function traverse(craft, speedClass, branch) {
-    const race = new Race(track, craft, "trial", speedClass, terrain);
+    const race = new Race(
+      track,
+      craft,
+      "trial",
+      speedClass,
+      terrain.simulation ?? terrain,
+    );
     // Exclude authored boosts/items so route comparisons measure road/driver.
     race.pickups = [];
     const racer = race.player;

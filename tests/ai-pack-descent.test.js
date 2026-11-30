@@ -8,7 +8,7 @@ test("armed Night pack keeps its physical descent without rear-contact rescues",
   const track = makeTrack(TRACK_INDEX.NOCTILUCENT);
   const terrain = createTerrain(track);
   try {
-    const race = new Race(track, 0, "race", 1, terrain);
+    const race = new Race(track, 0, "race", 1, terrain.simulation);
     // Normal countdown, neutral player and unmodified AI/combat. The faster
     // rear ship must leave clearance instead of shoving a Wraith off the crest.
     while (race.time < 110) {

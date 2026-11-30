@@ -13,7 +13,13 @@ for (let craft = 0; craft < 3; craft++)
     for (const pitch of [-1, 0, 1])
       test(`Coast launch envelope: craft ${craft}, class ${speedClass}, held pitch ${pitch}, finite TURBO`, () => {
         assert.equal(track.config.ramp.height, 12);
-        const race = new Race(track, craft, "trial", speedClass, terrain);
+        const race = new Race(
+          track,
+          craft,
+          "trial",
+          speedClass,
+          terrain.simulation,
+        );
         race.countdown = 0;
         const r = race.player;
         const s = (track.config.jump - 0.018) * track.length;

@@ -42,7 +42,13 @@ try {
       THREE.DefaultLoadingManager.onError = reject;
     });
     world.build(track);
-    const race = new Race(track, 1, "trial", 0, world.environment.terrain);
+    const race = new Race(
+      track,
+      1,
+      "trial",
+      0,
+      world.environment.terrain.simulation,
+    );
     race.countdown = 0;
     world.setupRacers(race, CRAFT);
     await loaded;

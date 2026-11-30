@@ -23,12 +23,13 @@ moves a controlled C1 grid through the same authored station and world-space
 pose in both revisions. These shots exercise the production renderer, craft
 models, LOWRES scaling and chase camera, not full production-app input.
 
-For the kinetic case, use `DRIVES` (JSON arrays: course, station fraction,
-branch, side, approach settings), enable `VERIFY_BANK=1` on the candidate, and
-replay the resulting input stream on the baseline with `REPLAY` set to the
-candidate's report. The same exact steering/throttle is fed to four 120 Hz
-physics steps per output frame; no body position changes follow the initial
-seed. `DRIVE_ONLY=1` suppresses the standard 24-shot matrix. `EXTRAS`
+For a driving comparison, record `DRIVES` (JSON arrays: course, station
+fraction, branch, side, approach settings) on the baseline. Run the candidate
+with the same cases, `VERIFY_PHYSICS=1`, and `REPLAY` pointing to the baseline
+report. The same controls feed four 120 Hz physics steps per output frame.
+The comparison checks craft pose, rail contact, recovery, and road support;
+the striped banks are scenery, not a new driving surface.
+`DRIVE_ONLY=1` suppresses the standard 24-shot matrix. `EXTRAS`
 accepts arrays of label, course, station, branch, framing (`false`, `low`,
 `bridge`) and side. Example drive cases:
 

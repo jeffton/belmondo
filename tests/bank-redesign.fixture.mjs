@@ -81,7 +81,8 @@ function results(race) {
 }
 
 function fixtureRace(mode) {
-  const race = new Race(track, 0, mode, 0, world.environment.terrain);
+  const terrain = world.environment.terrain;
+  const race = new Race(track, 0, mode, 0, terrain.simulation ?? terrain);
   race.countdown = 0;
   world.setupRacers(race, CRAFT);
   return race;

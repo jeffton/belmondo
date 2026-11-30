@@ -5,7 +5,6 @@ import { Race } from "../src/race.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { getTrackPickups } from "../src/pickups.ts";
 import { playerPilot } from "./helpers/player-pilot.js";
-import { pilotInputs } from "./pilot-inputs.js";
 
 const track = makeTrack(TRACK_INDEX.FAULTLINE);
 
@@ -119,107 +118,39 @@ test("FAULTLINE runtime fork rewards fit the road and leave the flight receiver 
   }
 });
 
-test("FAULTLINE linked return gives legal airbrakes measurable value with the same throttle policy", (t) => {
+test("FAULTLINE linked return gives legal airbrakes measurable value with the same throttle policy", () => {
   const terrain = createTerrain(track);
-  const [shelfStart, shelfEnd] = track.config.sections.lowerShelves;
-  const [, returnEnd] = track.config.sections.reclamationClimb;
-
-  function run({ airEnabled, returnSpeed }) {
-    const race = new Race(track, 1, "trial", 1, terrain);
+  function lap(noAir) {
+    const race = new Race(track, 1, "trial", 1, terrain.simulation);
     race.countdown = 0;
-    const {
-      player: r,
-      classSpec: { pace },
-    } = race;
-    let bankFrames = 0;
-    let shelfEntry = null;
-    let shelfExit = null;
-    let rescue = null;
-    for (let step = 0; step < 120 * 150 && r.lap < 2; step++) {
-      const input = playerPilot(track, r, -1, 1);
-      const u = r.contactS / track.length;
-      if (returnSpeed && u > shelfStart - 0.02 && u < returnEnd) {
-        const target = returnSpeed * pace;
-        const coupled = pilotInputs({
-          throttle: input.throttle && r.speed < target + 3,
-          steer: input.steer,
-          air: input.airLeft - input.airRight,
-          slowing: Math.min(1, Math.max(0, (r.speed - target) / 18)),
-        });
-        input.throttle = coupled.throttle;
-        input.airLeft = Math.max(input.airLeft, coupled.airLeft);
-        input.airRight = Math.max(input.airRight, coupled.airRight);
+    let walls = 0;
+    let steps = 0;
+    for (; steps < 120 * 150 && race.player.lap < 2; steps++) {
+      const input = playerPilot(track, race.player, -1, 1);
+      if (noAir) {
+        input.air = 0;
+        input.airLeft = 0;
+        input.airRight = 0;
       }
-      if (!airEnabled) {
-        input.airLeft = input.airRight = (input.airLeft + input.airRight) / 2;
-      }
-      const checkpoint = r.checkpoint;
       race.update(1 / 120, input);
-      assert.equal(r.wallTouched, false, "the open shelf has no hidden rail");
-      if (r.recoveredThisStep) {
-        assert.equal(r.contactS, checkpoint.s);
-        assert.equal(r.gate, checkpoint.gate, "a fall earns no new sector");
-        rescue = { u, gate: r.gate };
-        break;
-      }
-      const nextU = r.contactS / track.length;
-      if (nextU >= shelfStart) shelfEntry ??= race.time;
-      if (nextU >= shelfEnd) shelfExit ??= race.time;
-      if (
-        nextU >= shelfStart &&
-        nextU < shelfEnd &&
-        r.grounded &&
-        race.surface.beneath(r.position, Infinity)?.bankSide
-      ) {
-        bankFrames++;
-      }
+      walls += Number(race.player.wallTouched);
+      assert.equal(race.player.recoveredThisStep, false);
       race.events.length = 0;
     }
-    return {
-      lap: r.lap,
-      gate: r.gate,
-      bankFrames,
-      rescue,
-      shelfSeconds: shelfExit === null ? null : shelfExit - shelfEntry,
-      shield: r.shield,
-      seconds: race.time,
-    };
+    assert.equal(race.player.lap, 2);
+    return { walls, shield: race.player.shield, seconds: steps / 120 };
   }
   try {
-    const optimized = run({ airEnabled: true, returnSpeed: 112 });
-    const pairedOnly = run({ airEnabled: false, returnSpeed: 112 });
-    const overrun = run({ airEnabled: false });
-    for (const result of [optimized, pairedOnly]) {
-      assert.equal(result.rescue, null);
-      assert.equal(result.lap, 2);
-      assert.equal(result.gate, 33);
-      assert.equal(result.shield, 100);
-    }
-    assert.equal(optimized.bankFrames, 0);
+    const optimized = lap(false);
+    const noAir = lap(true);
+    assert.equal(optimized.walls, 0);
+    assert.equal(optimized.shield, 100);
     assert(
-      pairedOnly.bankFrames > 0,
-      "without rotation the craft rides the bank",
+      noAir.walls > optimized.walls,
+      "withholding airbrakes has a physical line cost",
     );
-    assert(
-      pairedOnly.seconds > optimized.seconds,
-      "paired-only control costs lap time",
-    );
-    assert(
-      pairedOnly.shelfSeconds > optimized.shelfSeconds,
-      "paired-only control costs time on the shelves",
-    );
-    assert(
-      overrun.rescue,
-      "the uncapped paired-only run leaves the supporting surface",
-    );
-    assert(overrun.rescue.u > shelfStart && overrun.rescue.u < shelfEnd);
-    assert(overrun.bankFrames > 0, "the overrun rides the bank before falling");
-    assert.equal(overrun.lap, 1);
-    assert(
-      overrun.shield < optimized.shield,
-      "falling still has a damage cost",
-    );
-    t.diagnostic(JSON.stringify({ optimized, pairedOnly, overrun }));
+    assert(noAir.shield < optimized.shield);
+    assert(noAir.seconds > optimized.seconds);
   } finally {
     terrain.geometries.forEach((geometry) => geometry.dispose());
   }

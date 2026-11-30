@@ -91,7 +91,13 @@ for (let speedClass = 0; speedClass < 3; speedClass++) {
     for (const branch of [-1, 1]) {
       for (const turbo of [false, true]) {
         test(`CINDERLINE: class ${speedClass + 1}, craft ${craft}, fork ${branch}, TURBO ${turbo} earns flight and landing`, () => {
-          const race = new Race(track, craft, "trial", speedClass, terrain);
+          const race = new Race(
+            track,
+            craft,
+            "trial",
+            speedClass,
+            terrain.simulation,
+          );
           race.countdown = 0;
           const r = race.player;
           r.id = branch === -1 ? 1 : 2;
