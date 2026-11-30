@@ -684,6 +684,10 @@ async function drive() {
       );
       jsHeapBytes = usedHeap;
       t = frames.at(-1);
+      if (t.state === "results")
+        evidence.records = await budget.run("result storage", () =>
+          page.evaluate(() => JSON.parse(localStorage.getItem("nv-records"))),
+        );
       validateLayout(t, track);
       for (const frame of frames) {
         const previous = motionTrace.at(-1);
@@ -923,11 +927,10 @@ async function drive() {
       expect(quit.y).toBeGreaterThanOrEqual(0);
       expect(quit.y + quit.height).toBeLessThanOrEqual(viewport.height);
     }
-    records = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("nv-records")),
-    );
+    records = evidence.records;
     const activeKey = recordKey(track.config.layoutId, classSpec.id);
-    expect(records[activeKey]).toBeCloseTo(t.time, 4);
+    const officialTime = t.lapTimes.reduce((a, b) => a + b, 0);
+    expect(records[activeKey]).toBeCloseTo(officialTime, 4);
     const oldRecords = recordsFromOlderLayouts(
       track.config.layoutId,
       classSpec.id,
