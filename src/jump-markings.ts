@@ -85,7 +85,10 @@ export function applyJumpMarkings(material: THREE.Material, track: Track) {
     Math.min(...layout.map((patch) => patch.start)),
     Math.max(...layout.map((patch) => patch.end)),
   );
-  material.onBeforeCompile = (shader) => {
+  const previous = material.onBeforeCompile.bind(material);
+  const cacheKey = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    previous(shader, renderer);
     shader.uniforms.jumpRectangles = { value: rectangles };
     shader.uniforms.jumpColors = { value: colors };
     // Translucent pigment leaves the existing asphalt map visible underneath.
@@ -133,6 +136,6 @@ export function applyJumpMarkings(material: THREE.Material, track: Track) {
       `,
     );
   };
-  material.customProgramCacheKey = () => "jump-red-asphalt-v3";
+  material.customProgramCacheKey = () => `${cacheKey}:jump-red-asphalt-v3`;
   return { layout, rectangles, colors, window };
 }

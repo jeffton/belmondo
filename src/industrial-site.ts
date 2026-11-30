@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
-import { terrainFootprint } from "./terrain-footprint.ts";
+import { terrainFooting } from "./terrain-footprint.ts";
 import { applyArchitectureInstanceUV } from "./architecture-uv.ts";
 
 /** A surveyed, terrain-rooted industrial foundation, shared by the two works. */
@@ -20,7 +20,7 @@ export function industrialSite(
   const forward = new THREE.Vector3(f.tangent.x, 0, f.tangent.z).normalize();
   const right = new THREE.Vector3(forward.z, 0, -forward.x);
   const center = f.p.clone().addScaledVector(right, side * offset);
-  const contacts = terrainFootprint(
+  const { contacts, substrate, surface } = terrainFooting(
     environment.terrain,
     center,
     right,
@@ -28,8 +28,8 @@ export function industrialSite(
     width,
     depth,
   );
-  const bottom = Math.min(...contacts.map((p) => p.y)) - 2;
-  const deck = Math.max(minimumDeck, Math.max(...contacts.map((p) => p.y)) + 1);
+  const bottom = substrate - 2;
+  const deck = Math.max(minimumDeck, surface + 1);
   const point = (x: number, y: number, z: number) =>
     center
       .clone()

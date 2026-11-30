@@ -275,8 +275,8 @@ export function buildCourseGeography(
         const point = (f: TrackFrame, y: number) =>
           f.p
             .clone()
-            .addScaledVector(f.right, side * (f.width + 3))
-            .add(new THREE.Vector3(0, y, 0));
+            .addScaledVector(f.right, side * (f.width + (y === -3 ? -1 : 3)))
+            .addScaledVector(f.up, y);
         if (branch && environment.supportClearAt(a.u, branch)) {
           const top = point(a, -12);
           const foot = top.clone();
@@ -286,7 +286,7 @@ export function buildCourseGeography(
             groundingContacts.push(foot);
           }
         }
-        beam(point(a, -3), point(b, -3), 1.4, 1.4);
+        beam(point(a, -3), point(b, -3), 2.4, 2.4);
         beam(point(a, -12), point(b, -12), 1.6, 1.6);
         beam(point(a, -3), point(a, -12), 1.2, 1.2);
         beam(point(a, i % 2 ? -3 : -12), point(b, i % 2 ? -12 : -3), 0.9, 0.9);

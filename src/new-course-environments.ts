@@ -5,7 +5,7 @@ import type { TerrainSurface } from "./environment.ts";
 import * as THREE from "three";
 import { newCourseRecipe } from "./new-course-recipes.ts";
 import { buildHydraulicLock, LOCK_WATER_LEVEL } from "./hydraulic-lock.ts";
-import { terrainFootprint } from "./terrain-footprint.ts";
+import { terrainFooting } from "./terrain-footprint.ts";
 import { groundedGeometryOffset } from "./terrain.ts";
 import { biomeGroundTexture } from "./biome-ground-texture.ts";
 import { buildCinderVolcanoes } from "./cinder-volcanoes.ts";
@@ -188,7 +188,7 @@ export function buildNewCourseDistricts(
         .addScaledVector(right, x)
         .addScaledVector(forward, z)
         .setY(y);
-    const contacts = terrainFootprint(
+    const { contacts, substrate, surface } = terrainFooting(
       environment.terrain,
       center,
       right,
@@ -196,11 +196,10 @@ export function buildNewCourseDistricts(
       width,
       depth,
     );
-    const heights = contacts.map((p) => p.y);
-    const bottom = Math.min(...heights) - 1;
+    const bottom = substrate - 1;
     const deck =
       Math.max(
-        ...heights,
+        surface,
         kind === "pump-island" ? LOCK_WATER_LEVEL + 2 : -Infinity,
       ) + 0.6;
     const put = (

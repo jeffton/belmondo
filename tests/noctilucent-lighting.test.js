@@ -7,17 +7,20 @@ import {
   noctilucentLightingPlan,
 } from "../src/noctilucent-lighting.ts";
 import { makeTrack, mod, TRACK_INDEX } from "../src/track.ts";
+import { roadEdgeProfile } from "../src/road-cross-section.ts";
 
 const track = makeTrack(TRACK_INDEX.NOCTILUCENT);
 
-test("projectors mount to actual deck rail, outside the racing lane", () => {
+test("projectors mount outside the full racing surface, including the bank", () => {
   for (const mount of noctilucentLightingPlan(track)) {
     const { frame, base, branch, side, at, station, district } = mount;
     assert.equal(track.gap(at), false, district);
     assert.equal(track.isTunnel(station, branch), false, district);
     const run = base.clone().sub(frame.p);
-    const edge = side < 0 ? frame.clipMin : frame.clipMax;
-    assert.ok(side * (run.dot(frame.right) - edge) > 0, district);
+    assert.ok(
+      side * (run.dot(frame.right) - roadEdgeProfile(frame, side).x) > 0,
+      district,
+    );
     for (const head of mount.heads) {
       assert.ok(head.apex.y > head.aimPoint.y, district);
       assert.ok(head.axis.dot(frame.up) < -0.12, district);

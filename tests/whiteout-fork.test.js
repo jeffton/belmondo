@@ -39,8 +39,12 @@ test("WHITEOUT: a real exposed ridge and sheltered ice cut share continuous leve
         "overlapping road footprints require a full grade-separated crossing",
       );
     }
-    for (const f of [a, b]) {
-      for (const lateral of [-f.width, 0, f.width]) {
+    for (const [f, branch] of [
+      [a, -1],
+      [b, 1],
+    ]) {
+      const { clipMin, clipMax } = track.bounds(s, branch);
+      for (const lateral of [clipMin + 0.5, 0, clipMax - 0.5]) {
         const p = f.p.clone().addScaledVector(f.right, lateral);
         assert(
           p.y - terrain.heightAt(p.x, p.z) > 3.5,

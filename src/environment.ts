@@ -18,7 +18,6 @@ export interface CircuitTextures {
   water: THREE.Texture;
   boost: THREE.Texture;
   arms: THREE.Texture;
-  rail?: THREE.Texture;
 }
 export type TerrainSurface = ReturnType<typeof createTerrain>;
 export interface EnvironmentSurface {

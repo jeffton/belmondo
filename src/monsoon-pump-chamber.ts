@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Track } from "./track.ts";
 import { buildSpillGate, SPILL_GATE_STATION } from "./monsoon-spill-gate.ts";
+import { MONSOON_LOW_RACE } from "./road-ground-profile.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import {
   architecturalFooting,
@@ -46,7 +47,7 @@ export function buildMonsoonPumpChamber(
   // The existing high retained reservoir is joined to a lower, visible race.
   // This occupies the already excavated shoulder, not uncut green upland.
   const waterVertices: number[] = [];
-  for (const s of segment(0.265, 0.55, 10)) {
+  for (const s of segment(...MONSOON_LOW_RACE, 10)) {
     const right = new THREE.Vector3(Math.cos(s.yaw), 0, -Math.sin(s.yaw));
     const local = (offset: number, y: number) =>
       s.p.clone().addScaledVector(right, offset).setY(y);
@@ -99,7 +100,7 @@ export function buildMonsoonPumpChamber(
   );
   waterGeometry.computeVertexNormals();
   site.add("water", waterGeometry, new THREE.Matrix4());
-  for (const u of [0.265, 0.55]) {
+  for (const u of MONSOON_LOW_RACE) {
     const f = track.frame(u * track.length);
     const yaw = Math.atan2(f.tangent.x, f.tangent.z);
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));

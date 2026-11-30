@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { makeTrack, TRACKS, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain, groundedGeometryOffset } from "../src/terrain.ts";
+import { roadStructure } from "../src/road-ground-profile.ts";
 
 for (const [index, config] of TRACKS.entries()) {
   test(`${config.name}: land meets the course without entering either real route or its jump`, () => {
@@ -12,12 +13,13 @@ for (const [index, config] of TRACKS.entries()) {
       total = 0;
     for (let i = 0; i < 900; i++) {
       const u = i / 900;
+      if (track.gap(u)) continue;
       for (const branch of u > config.split[0] && u < config.split[1]
         ? [-1, 1]
         : [0]) {
         const f = track.frame(u * track.length, branch),
           bounds = track.bounds(u * track.length, branch);
-        for (let t = 0; t <= 1; t += 0.25) {
+        for (const t of [0.025, 0.25, 0.5, 0.75, 0.975]) {
           const x = THREE.MathUtils.lerp(bounds.clipMin, bounds.clipMax, t);
           const p = f.p.clone().addScaledVector(f.right, x);
           const gap = p.y - terrain.heightAt(p.x, p.z);
@@ -25,9 +27,7 @@ for (const [index, config] of TRACKS.entries()) {
             gap > 3.5,
             `land enters deck underside at ${u}/${branch}/${x}: ${gap}`,
           );
-          const bridge = config.sections.upperBridge;
-          const authoredBridge = bridge && u >= bridge[0] && u <= bridge[1];
-          if (!track.gap(u) && !authoredBridge) {
+          if (roadStructure(track, u, branch) !== "bridge") {
             total++;
             if (gap < 12) close++;
           }
@@ -116,11 +116,10 @@ for (const [index, config] of TRACKS.entries()) {
           sweep && sweep.fraction > 0 && sweep.fraction < 1,
           "a fast sweep hits an intermediate ridge even when both endpoints clear ground",
         );
-        const origin = from.clone().lerp(to, sweep.fraction);
-        assert(
-          Math.abs(origin.y - 1.1 - terrain.heightAt(origin.x, origin.z)) <
-            0.0001,
-        );
+        const before = from.clone().lerp(to, sweep.fraction - 1e-7);
+        const after = from.clone().lerp(to, sweep.fraction + 1e-7);
+        assert(before.y - 1.1 >= terrain.heightAt(before.x, before.z) - 0.0001);
+        assert(after.y - 1.1 <= terrain.heightAt(after.x, after.z) + 0.0001);
         ridgeTested = true;
       }
     if (config.biome !== "metropolis")

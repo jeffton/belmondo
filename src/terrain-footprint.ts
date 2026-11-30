@@ -3,9 +3,17 @@ interface Terrain {
   step: number;
   extent: number;
   heightAt(x: number, z: number): number;
+  baseHeightAt(x: number, z: number): number;
+  formationFootprint(
+    center: THREE.Vector3,
+    right: THREE.Vector3,
+    forward: THREE.Vector3,
+    width: number,
+    depth: number,
+  ): THREE.Vector3[];
 }
 
-/** Exact height extrema of a rectangle on the rendered, indexed terrain grid. */
+/** Sample all grid and verge triangle vertices on or within a real foundation footprint. */
 export function terrainFootprint(
   terrain: Terrain,
   center: THREE.Vector3,
@@ -67,5 +75,33 @@ export function terrainFootprint(
       }
     }
   }
+  points.push(
+    ...terrain.formationFootprint(center, right, forward, width, depth),
+  );
   return points.map((p) => p.clone().setY(heightAt(p.x, p.z)));
+}
+
+export function terrainFooting(
+  terrain: Terrain,
+  center: THREE.Vector3,
+  right: THREE.Vector3,
+  forward: THREE.Vector3,
+  width: number,
+  depth: number,
+) {
+  const contacts = terrainFootprint(
+    terrain,
+    center,
+    right,
+    forward,
+    width,
+    depth,
+  );
+  // A verge can lift a grid vertex above a nearby low point. Embed the slab
+  // in the original grid, and clear both that grid and the new verge above it.
+  return {
+    contacts,
+    substrate: Math.min(...contacts.map((p) => terrain.baseHeightAt(p.x, p.z))),
+    surface: Math.max(...contacts.map((p) => p.y)),
+  };
 }

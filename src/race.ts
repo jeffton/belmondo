@@ -102,6 +102,7 @@ export interface Racer {
   pitchTrim: number;
   pitch: number;
   pitchRate: number;
+  bankRoll: number;
   contactS: number;
   gate: number;
   grounded: boolean;
@@ -252,6 +253,7 @@ export class Race {
       r.pitchTrim = 0;
       r.pitch = -Math.asin(f.tangent.y);
       r.pitchRate = 0;
+      r.bankRoll = 0;
       r.contactS = r.s;
       r.gate = 1;
       r.grounded = true;
@@ -343,6 +345,7 @@ export class Race {
     r.pitchTrim = 0;
     r.pitch = -Math.asin(f.tangent.y);
     r.pitchRate = 0;
+    r.bankRoll = 0;
     r.contactS = s;
     r.s = s;
     r.branch = branch;
@@ -372,18 +375,41 @@ export class Race {
       const t = i / steps;
       const s = source.contactS + distance * t;
       const f = track.frame(s, branch);
-      const bounds = roadBounds(track, s, branch);
       const point = source.position.clone().lerp(target.position, t);
-      const offset = point.sub(f.p);
-      const lateral = offset.dot(f.right);
-      if (
-        lateral < bounds.wallMin ||
-        lateral > bounds.wallMax ||
-        Math.abs(offset.dot(f.tangent)) > 4
+      const offset = point.clone().sub(f.p);
+      if (Math.abs(offset.dot(f.tangent)) > 4) return false;
+      if (track.gap(f.u)) {
+        const bounds = roadBounds(track, s, branch);
+        const lateral = offset.dot(f.right);
+        if (lateral < bounds.wallMin || lateral > bounds.wallMax) return false;
+      } else if (
+        !this.surface.beneath(
+          point.clone().setY(Infinity),
+          Infinity,
+          (station, route) => {
+            const delta =
+              mod(station - s + track.length / 2, track.length) -
+              track.length / 2;
+            return (
+              Math.abs(delta) <= 8 &&
+              (route === branch ||
+                !route ||
+                !branch ||
+                track.bounds(station, branch).connected)
+            );
+          },
+        )
       )
         return false;
     }
-    return !this.terrain?.sweepSurface(source.position, target.position, 0);
+    return (
+      this.surface.missileObstacles.firstImpact(
+        this.surface,
+        this.terrain,
+        source.position,
+        target.position,
+      ) === Infinity
+    );
   }
   scrapWeapon(r = this.player) {
     if (
@@ -503,6 +529,7 @@ export class Race {
       );
       r.x += (lane - r.x) * (1 - Math.exp(-dt));
       r.finishOffset!.multiplyScalar(Math.exp(-dt * 3));
+      r.bankRoll *= Math.exp(-dt / 0.15);
       const previous = r.position.clone();
       r.position.copy(f.p).addScaledVector(f.right, r.x);
       let pitch = -Math.asin(f.tangent.y);
@@ -594,7 +621,9 @@ export class Race {
       }),
     );
     const previousYaw = new Map(active.map((r) => [r, r.yaw]));
-    const previousPitch = new Map(active.map((r) => [r, r.pitch]));
+    const previousAttitude = new Map(
+      active.map((r) => [r, { pitch: r.pitch, bankRoll: r.bankRoll }]),
+    );
     const previousRoute = new Map(
       active.map((r) => [r, { s: r.contactS, branch: r.branch }]),
     );
@@ -602,7 +631,7 @@ export class Race {
     resolveRaceContacts(
       this,
       active,
-      { previousPositions, previousYaw, previousPitch, previousRoute },
+      { previousPositions, previousYaw, previousAttitude, previousRoute },
       dt,
       classDt,
       finishCrossings,

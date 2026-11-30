@@ -3,6 +3,9 @@ import { ConvexHull } from "three/addons/math/ConvexHull.js";
 import { buildHull } from "./craft.ts";
 
 interface Hull {
+  craft?: number;
+  pitch?: number;
+  bankRoll?: number;
   yaw: number;
   position: THREE.Vector3;
   velocity: THREE.Vector3;
@@ -58,32 +61,38 @@ export function contactHull(craft: number): CraftContactHull {
   return shape;
 }
 
-// Deck contact uses the real solid ship, including its physical yaw and pitch.
-// The broad pair/rail box is not a symmetric vertical landing hull: its empty
-// lower corners would hit a ramp before the visible nose ever reaches it.
-export function craftSupport(
-  r: { craft: number; yaw: number; pitch: number },
-  axis: THREE.Vector3,
-): number {
+interface CraftAttitude {
+  craft: number;
+  yaw: number;
+  pitch: number;
+  bankRoll?: number;
+}
+
+// Deck contact uses the real solid ship, not the broad pair/rail box.
+export function craftSupport(r: CraftAttitude, axis: THREE.Vector3): number {
   const sinYaw = Math.sin(r.yaw),
     cosYaw = Math.cos(r.yaw),
     sinPitch = Math.sin(r.pitch),
-    cosPitch = Math.cos(r.pitch);
+    cosPitch = Math.cos(r.pitch),
+    sinRoll = Math.sin(r.bankRoll ?? 0),
+    cosRoll = Math.cos(r.bankRoll ?? 0);
   const localX = axis.x * cosYaw - axis.z * sinYaw;
   const yawZ = axis.x * sinYaw + axis.z * cosYaw;
   const localY = axis.y * cosPitch + yawZ * sinPitch;
   const localZ = -axis.y * sinPitch + yawZ * cosPitch;
+  const rollX = localX * cosRoll + localY * sinRoll;
+  const rollY = localY * cosRoll - localX * sinRoll;
   let minimum = Infinity;
   for (const point of contactHull(r.craft).points)
     minimum = Math.min(
       minimum,
-      point.x * localX + point.y * localY + point.z * localZ,
+      point.x * rollX + point.y * rollY + point.z * localZ,
     );
   return -minimum;
 }
 
 export function writeCraftVertices(
-  r: { craft: number; yaw: number; pitch: number },
+  r: CraftAttitude,
   target: THREE.Vector3[],
 ): void {
   const points = contactHull(r.craft).points;
@@ -91,15 +100,15 @@ export function writeCraftVertices(
     sinPitch = Math.sin(r.pitch);
   const cosYaw = Math.cos(r.yaw),
     sinYaw = Math.sin(r.yaw);
+  const cosRoll = Math.cos(r.bankRoll ?? 0),
+    sinRoll = Math.sin(r.bankRoll ?? 0);
   for (let i = 0; i < points.length; i++) {
     const point = points[i];
-    const y = point.y * cosPitch - point.z * sinPitch;
-    const z = point.y * sinPitch + point.z * cosPitch;
-    target[i].set(
-      point.x * cosYaw + z * sinYaw,
-      y,
-      -point.x * sinYaw + z * cosYaw,
-    );
+    const x = point.x * cosRoll - point.y * sinRoll;
+    const rollY = point.x * sinRoll + point.y * cosRoll;
+    const y = rollY * cosPitch - point.z * sinPitch;
+    const z = rollY * sinPitch + point.z * cosPitch;
+    target[i].set(x * cosYaw + z * sinYaw, y, -x * sinYaw + z * cosYaw);
   }
 }
 
@@ -119,6 +128,20 @@ function axes(r: Pick<Hull, "yaw">): [THREE.Vector3, THREE.Vector3] {
   ];
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
+
+function verticalHull(r: Hull) {
+  if (r.craft === undefined) return [HULL_HEIGHT / 2, HULL_HEIGHT / 2];
+  const attitude = {
+    craft: r.craft,
+    yaw: r.yaw,
+    pitch: r.pitch!,
+    bankRoll: r.bankRoll,
+  };
+  return [craftSupport(attitude, UP), craftSupport(attitude, DOWN)];
+}
+
 // Eight hulls need only 28 pairs. Iterating also transmits pressure through a pack.
 export function solveContacts<T extends Hull>(
   racers: T[],
@@ -126,12 +149,20 @@ export function solveContacts<T extends Hull>(
   impact: (a: T, b: T, closing: number) => void,
 ): void {
   const hulls: [THREE.Vector3, THREE.Vector3][] = racers.map(axes);
+  const vertical = racers.some((r) => r.bankRoll)
+    ? racers.map(verticalHull)
+    : [];
   for (let iteration = 0; iteration < 6; iteration++) {
     for (let i = 0; i < racers.length; i++) {
       const a = racers[i];
       for (let j = i + 1; j < racers.length; j++) {
         const b = racers[j];
-        if (Math.abs(a.position.y - b.position.y) >= HULL_HEIGHT) continue;
+        const dy = a.position.y - b.position.y;
+        if (a.bankRoll || b.bankRoll) {
+          const [downA, upA] = vertical[i];
+          const [downB, upB] = vertical[j];
+          if (dy >= downA + upB || -dy >= downB + upA) continue;
+        } else if (Math.abs(dy) >= HULL_HEIGHT) continue;
         const delta = b.position.clone().sub(a.position);
         let depth = Infinity,
           normal!: THREE.Vector3;

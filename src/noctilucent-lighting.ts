@@ -2,7 +2,12 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { railPoint } from "./rail-geometry.ts";
 import { RAIL_PROFILE } from "./rail-profile.ts";
-import { roadFrame, roadPoint } from "./road-surface.ts";
+import {
+  hasRoadBarrier,
+  roadFrame,
+  roadPoint,
+  roadSurfaceEdge,
+} from "./road-cross-section.ts";
 import type { Track } from "./track.ts";
 
 interface Mount {
@@ -176,8 +181,18 @@ export function noctilucentLightingPlan(track: Track) {
   return mounts.map((mount) => {
     const station = mount.at * track.length;
     const frame = roadFrame(track, station, mount.branch);
-    const edge = mount.side < 0 ? frame.clipMin : frame.clipMax;
-    const base = railPoint(frame, edge, mount.side, RAIL_PROFILE.height, 0.48);
+    const base = hasRoadBarrier(track, mount.at, mount.branch)
+      ? railPoint(
+          frame,
+          mount.side < 0 ? frame.clipMin : frame.clipMax,
+          mount.side,
+          RAIL_PROFILE.height,
+          0.48,
+        )
+      : roadSurfaceEdge(frame, mount.side).addScaledVector(
+          frame.right,
+          mount.side * 0.95,
+        );
     const color = new THREE.Color(mount.color);
     const inward = frame.right.clone().multiplyScalar(-mount.side);
     const local = (x: number, y: number, z: number) =>

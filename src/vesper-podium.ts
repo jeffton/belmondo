@@ -26,7 +26,7 @@ const districtFinish: Record<string, [number, number, number]> = {
   "civic-canyon": [0x8794aa, 40, 35],
   "freight-ward": [0x7f899a, 30, 39],
 };
-const finishBoulevard = [0x8d9db2, 26, 26] as const;
+const finishBoulevard = [0x8d9db2, 35, 35] as const;
 
 function quad(
   surface: Surface,

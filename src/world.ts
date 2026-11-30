@@ -38,17 +38,12 @@ import { isCoastLayout } from "./track.ts";
 import { steeringBank, updateShipBank } from "./ship-bank.ts";
 import { clearChaseCamera } from "./chase-camera.ts";
 import { aimMenuFlyover } from "./menu-flyover.ts";
-import { createRailFaceTexture } from "./rail-face.ts";
 import { buildTrackPads } from "./track-pads.ts";
 import { createOceanGeometry } from "./water-surfaces.ts";
 import { getRoadSurface } from "./road-surface.ts";
 import { roadStations } from "./road-cross-section.ts";
 import { buildRoadMesh } from "./world-road.ts";
-import {
-  buildRoadFoundations,
-  buildRoadSupports,
-  supportGeometry,
-} from "./world-road-support.ts";
+import { buildRoadSupports, supportGeometry } from "./world-road-support.ts";
 import { buildStartGantry } from "./start-gantry.ts";
 import { gridApproachBlend } from "./start-sequence.ts";
 import { buildFinishDistrict } from "./finish-district.ts";
@@ -233,13 +228,10 @@ export class World {
     const flagship = isCoastLayout(cfg.layoutId);
     const faultline = cfg.name === "FAULTLINE";
     const fogColor = cfg.fog;
-    const textures: ReturnType<typeof circuitTextures> & {
-      rail?: THREE.Texture;
-    } = circuitTextures(
+    const textures = circuitTextures(
       "#" + new THREE.Color(cfg.color).getHexString(),
       flagship,
     );
-    textures.rail = createRailFaceTexture(cfg.name);
     this.textures = textures;
     this.scene.background = createSky(cfg, fogColor, prepared?.sky);
     this.scene.fog = new THREE.Fog(
@@ -298,19 +290,14 @@ export class World {
       buildPalmBreakerAirport(this.scene, track, environment);
     }
     yield;
-    yield* buildRoadFoundations(
-      this.scene,
-      track,
-      stations,
-      textures,
-      this.lighting,
-      environment,
-      sliceStart,
-    );
     buildRoadSupports(this.scene, track, textures, environment);
     buildTrackPads(this.scene, track, textures);
     yield;
-    this.startGantry = buildStartGantry(this.scene, track);
+    this.startGantry = buildStartGantry(
+      this.scene,
+      track,
+      environment.terrain.cameraHeightAt,
+    );
     this.finishDistrict = buildFinishDistrict(
       this.scene,
       track,
@@ -524,7 +511,7 @@ export class World {
       ship.rotation.set(
         pitch,
         r.yaw,
-        -rf.bank + ship.userData.steeringBank,
+        -rf.bank + r.bankRoll + ship.userData.steeringBank,
         "YXZ",
       );
       const shield = ship.userData.shield;

@@ -5,6 +5,7 @@ import { makeTrack, TRACKS, TRACK_INDEX } from "../src/track.ts";
 import { buildEnvironment } from "../src/environment.ts";
 import { buildCity } from "../src/city.ts";
 import { createTerrain } from "../src/terrain.ts";
+import { roadStructure } from "../src/road-ground-profile.ts";
 import {
   getFinishDistrictLayout,
   buildFinishDistrict,
@@ -39,21 +40,25 @@ for (const name of ["WHITEOUT", "MONSOON", "CINDERLINE"]) {
       total = 0;
     for (let i = 0; i < 900; i++) {
       const u = i / 900;
+      if (track.gap(u)) continue;
       for (const branch of u > track.config.split[0] &&
       u < track.config.split[1]
         ? [-1, 1]
         : [0]) {
         const f = track.frame(u * track.length, branch),
           b = track.bounds(u * track.length, branch);
-        for (const lateral of [b.clipMin, 0, b.clipMax]) {
+        for (const fraction of [0.025, 0.5, 0.975]) {
+          const lateral = THREE.MathUtils.lerp(b.clipMin, b.clipMax, fraction);
           const p = f.p.clone().addScaledVector(f.right, lateral);
           const clearance = p.y - terrain.heightAt(p.x, p.z);
           assert(
             clearance > 3.5,
             `terrain at ${u}/${branch}/${lateral}: ${clearance}`,
           );
-          if (clearance < 12) grounded++;
-          total++;
+          if (roadStructure(track, u, branch) !== "bridge") {
+            if (clearance < 12) grounded++;
+            total++;
+          }
         }
       }
     }

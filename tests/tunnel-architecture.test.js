@@ -2,10 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import { tunnelSegment } from "../src/tunnel-architecture.ts";
+import { roadFrame, roadSurfaceEdge } from "../src/road-cross-section.ts";
+import { railPoint } from "../src/rail-geometry.ts";
+import { RAIL_PROFILE } from "../src/rail-profile.ts";
 
 for (const [index, branch] of [
-  [TRACK_INDEX.MONSOON, 0],
-  [TRACK_INDEX.SOLAR, -1],
+  [TRACK_INDEX.MONSOON, -1],
+  [TRACK_INDEX.SOLAR, 0],
   [TRACK_INDEX.NOCTILUCENT, -1],
 ]) {
   test(`tunnel architecture stays outside the racing clearance on course ${index}`, () => {
@@ -14,11 +17,32 @@ for (const [index, branch] of [
     let quads = 0;
     let litBays = 0;
     for (let s = start * track.length + 1; s < end * track.length - 5; s += 5) {
-      const a = track.frame(s, branch);
-      const b = track.frame(s + 5, branch);
+      const a = roadFrame(track, s, branch);
+      const b = roadFrame(track, s + 5, branch);
       const panels = tunnelSegment(a, b, track);
       quads += panels.length;
       litBays += panels.filter((q) => q.kind === "light").length;
+      for (const side of [-1, 1]) {
+        const point = (frame) =>
+          railPoint(
+            frame,
+            side < 0 ? frame.clipMin : frame.clipMax,
+            side,
+            RAIL_PROFILE.height,
+          );
+        const expected = [
+          roadSurfaceEdge(a, side),
+          roadSurfaceEdge(b, side),
+          point(b),
+          point(a),
+        ];
+        assert.ok(
+          panels.some(({ p }) =>
+            expected.every((v, i) => v.distanceTo(p[i]) < 1e-8),
+          ),
+          `plinth must meet the exact physical road and guard at s=${s}`,
+        );
+      }
       for (const q of panels) {
         assert.ok(["concrete", "edge", "light", "tunnel"].includes(q.kind));
         assert.equal(q.p.length, 4);

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { hasRoadBarrier } from "./road-cross-section.ts";
 import { clamp, mod, roadBounds } from "./track.ts";
 import type { Track, RoadBounds } from "./track.ts";
 
@@ -14,6 +15,7 @@ export interface RoadProjection extends RoadBounds {
   distance: number;
   width: number;
   branch: number;
+  hasBarrier: boolean;
 }
 
 // Altitude of the actual local road plane at any world XZ position.
@@ -40,7 +42,7 @@ export function projectRoad(
   branch: number,
 ): RoadProjection {
   const step = 4;
-  let best: RoadProjection | null = null;
+  let best: Omit<RoadProjection, "hasBarrier"> | null = null;
   const [start, end] = track.config.split;
   let boundaryLap = Number.NaN;
   let boundaries: number[] = [];
@@ -157,5 +159,13 @@ export function projectRoad(
     s = next;
   }
   // Every finite anchor samples at least one connected road segment.
-  return best!;
+  const road = best!;
+  return {
+    ...road,
+    hasBarrier: hasRoadBarrier(
+      track,
+      mod(road.s, track.length) / track.length,
+      road.branch,
+    ),
+  };
 }

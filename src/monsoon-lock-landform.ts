@@ -13,9 +13,15 @@ export function carveMonsoonLock(
       (start + 0.01 + ((end - start - 0.02) * i) / n) * track.length,
     );
     const right = new THREE.Vector3(f.tangent.z, 0, -f.tangent.x).normalize();
-    for (let offset = f.width + 7; offset <= f.width + 204; offset += 3) {
+    for (let offset = f.width + 3; offset <= f.width + 204; offset += 3) {
       const p = f.p.clone().addScaledVector(right, offset);
-      lowerCell(p.x, p.z, offset < f.width + 111 ? f.p.y - 18 : 26);
+      const shore = offset - f.width;
+      const raceDepth = THREE.MathUtils.lerp(
+        10.25,
+        18,
+        THREE.MathUtils.smoothstep(shore, 35, 68),
+      );
+      lowerCell(p.x, p.z, shore < 111 ? f.p.y - raceDepth : 26);
     }
   }
 }

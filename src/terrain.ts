@@ -1,6 +1,15 @@
 import { isCoastLayout, type Track, type TrackFrame } from "./track.ts";
 import * as THREE from "three";
 import { createNearestPointIndex } from "./nearest-point-index.ts";
+import {
+  bridgeApproachGrade,
+  roadCanals,
+  roadStructure,
+} from "./road-ground-profile.ts";
+import { excavationHill, formationHeight } from "./terrain-excavations.ts";
+import { buildRoadbed, indexRoadbed } from "./terrain-roadbed.ts";
+import { vesperPodium } from "./vesper-podium.ts";
+import { frontageAnchor } from "./waterfront-frontage.ts";
 import { createFaultlineWorkingCut } from "./faultline-processing.ts";
 import { carveMonsoonLock } from "./monsoon-lock-landform.ts";
 import {
@@ -72,6 +81,7 @@ export interface TerrainAttribute {
 }
 export interface PreparedTerrain {
   heights: Float32Array;
+  roadbedChunks: number;
   geometries: {
     attributes: Record<string, TerrainAttribute>;
     index: TerrainAttribute;
@@ -105,6 +115,11 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
       samples.push({ ...track.frame(u * track.length, branch), branch });
   }
   const placesLandform = createCoastSolarLandform(track, samples);
+  const galleries = limestoneCoast
+    ? getWaterfrontDistricts(track).filter(([start]) =>
+        retainsCoastGallery(start),
+      )
+    : [];
   const minX = Math.min(...samples.map((f) => f.p.x));
   const maxX = Math.max(...samples.map((f) => f.p.x));
   const minZ = Math.min(...samples.map((f) => f.p.z));
@@ -119,12 +134,7 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
     centerZ = (minZ + maxZ) / 2;
   const radiusX = (maxX - minX) / 2 + 300,
     radiusZ = (maxZ - minZ) / 2 + 300;
-  const upperBridge = track.config.sections.upperBridge;
-  const onUpperBridge = (u: number) =>
-    upperBridge && u >= upperBridge[0] && u <= upperBridge[1];
-  const crossings = (
-    recipe ? [] : harbor ? [0.135, 0.5] : desert ? [] : [0.215]
-  ).map((u) => {
+  const crossings = roadCanals(track).map((u) => {
     const f = track.frame(u * track.length);
     return {
       p: f.p,
@@ -244,20 +254,21 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
       const headland = (1 - smooth(0.2, 0.8, r)) * 64;
       base = -27 + island * 76 + headland + 8 * Math.sin(z * 0.006) * island;
     }
-    // Broad graded land carries the course, rather than a thin ribbon on columns.
-    const grade =
-      recipe?.biome === "metropolis" ||
-      onUpperBridge(f.u) ||
-      (faultline && track.gap(f.u))
-        ? 0
-        : faultline
-          ? 1 - smooth(f.width + 38, f.width + 115, distance)
-          : 1 - smooth(desert ? 75 : 65, desert ? 240 : 190, distance);
-    const fill =
+    const subgrade =
       f.p.y - (f.up.x * (x - f.p.x) + f.up.z * (z - f.p.z)) / f.up.y - 4.5;
-    let y = THREE.MathUtils.lerp(base, fill, grade);
-    // Higher ground outside the shoulder forms real cuttings, not floating rock walls.
-    if (distance > f.width + (faultline ? 95 : 38)) y = Math.max(y, base);
+    const native = excavationHill(track, f, x, z, base);
+    const longitude =
+      recipe?.biome === "metropolis" || (faultline && track.gap(f.u))
+        ? 0
+        : bridgeApproachGrade(track, f.u, f.branch);
+    const reach = faultline ? 115 : desert ? 218 : 170;
+    let y = formationHeight(
+      distance - f.width,
+      native,
+      subgrade,
+      longitude,
+      reach,
+    );
     if (floodedCut && distance > f.width + 29) {
       const dx = x - floodedCut.center.x,
         dz = z - floodedCut.center.z;
@@ -297,8 +308,8 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
         headland * shoulder * outer,
       );
     }
-    const cut = faultline ? 0 : Math.max(waterway(x, z), ravine(x, z));
-    y = THREE.MathUtils.lerp(y, desert ? 15 : -25, cut);
+    const channel = faultline ? 0 : Math.max(waterway(x, z), ravine(x, z));
+    y = THREE.MathUtils.lerp(y, desert ? 15 : -25, channel);
     if (recipe?.biome === "volcanic" && f.branch === -1) {
       const [start, end] = track.config.split;
       const phase = (f.u - start) / (end - start);
@@ -420,9 +431,6 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
     if (!recipe && !desert && !harbor) {
       // Occupied waterfront floors are authored relative to the road. Clear their
       // basements in the land itself; do not push terrain through existing shops.
-      const galleries = getWaterfrontDistricts(track).filter(([start]) =>
-        retainsCoastGallery(start),
-      );
       for (const [start, end, branch, side] of galleries) {
         // Match the occupied basement slabs emitted by buildFlagship: each bay
         // has one horizontal longitudinal axis, not a continuously climbing floor.
@@ -436,10 +444,10 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
             (start + ((end - start) * (i + 1)) / bays) * track.length,
             branch,
           );
-          const f = track.frame(
-            (start + ((end - start) * (i + 0.5)) / bays) * track.length,
-            branch,
-          );
+          const station =
+            (start + ((end - start) * (i + 0.5)) / bays) * track.length;
+          const f = track.frame(station, branch);
+          const anchor = frontageAnchor(track, station, branch, side);
           const forward = new THREE.Vector2(
             f.tangent.x,
             f.tangent.z,
@@ -447,16 +455,16 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
           const determinant = f.right.x * forward.y - f.right.z * forward.x;
           const ceiling = (px: number, pz: number) => {
             const localX =
-              ((px - f.p.x) * forward.y - (pz - f.p.z) * forward.x) /
+              ((px - anchor.x) * forward.y - (pz - anchor.z) * forward.x) /
               determinant;
-            return f.p.y + f.right.y * localX - 6.5;
+            return anchor.y + f.right.y * localX - 6.5;
           };
           const half = a.p.distanceTo(b.p) * 0.45 + 3;
           for (let x = f.width + 3; x <= f.width + 39; x += 3)
             for (let z = -half; z <= half + 3; z += 3)
               lowerCell(
-                f.p.x + side * f.right.x * x + forward.x * z,
-                f.p.z + side * f.right.z * x + forward.y * z,
+                anchor.x + side * f.right.x * x + forward.x * z,
+                anchor.z + side * f.right.z * x + forward.y * z,
                 ceiling,
               );
         }
@@ -483,7 +491,7 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
       iz = Math.floor(gz);
     return { ix, iz, u: gx - ix, v: gz - iz };
   }
-  function heightAt(x: number, z: number) {
+  function baseHeight(x: number, z: number) {
     const cell = cellAt(x, z);
     if (!cell) return -25;
     const { ix, iz, u, v } = cell;
@@ -495,11 +503,7 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
       ? a + (b - a) * u + (c - a) * v
       : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   }
-  function sweepSurface(
-    from: THREE.Vector3,
-    to: THREE.Vector3,
-    clearance = 1.1,
-  ) {
+  function sweepBase(from: THREE.Vector3, to: THREE.Vector3, clearance = 1.1) {
     // Split the sweep at every crossed grid boundary and triangle diagonal.
     // Height difference is linear inside each exact rendered triangle.
     const delta = to.clone().sub(from);
@@ -570,6 +574,78 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
     }
     return null;
   }
+  const mineralTint = new THREE.Color();
+  function meshSlope(x: number, z: number) {
+    if (!slopeColored) return 0;
+    const sample = (ix: number, iz: number) =>
+      heights[
+        THREE.MathUtils.clamp(iz, 0, CELLS) * STRIDE +
+          THREE.MathUtils.clamp(ix, 0, CELLS)
+      ];
+    return (
+      Math.hypot(
+        sample(x + 1, z) - sample(x - 1, z),
+        sample(x, z + 1) - sample(x, z - 1),
+      ) /
+      (STEP * 2)
+    );
+  }
+  function paintGround(
+    x: number,
+    h: number,
+    z: number,
+    tint: THREE.Color,
+    slope = meshSlope(
+      Math.round((x + EXTENT) / STEP),
+      Math.round((z + EXTENT) / STEP),
+    ),
+  ) {
+    const variation = Math.sin(x * 0.021) * Math.cos(z * 0.017) * 0.025;
+    if (faultline) {
+      faultlineGroundColor(x, h, z, tint, slope);
+    } else if (recipe) {
+      const [hue, saturation, lightness] = recipe.ground;
+      if (recipe.biome === "polar") {
+        // Snow gathers on quiet shelves; steep cuts expose blue ice.
+        tint.setHSL(0.53, 0.18, 0.83);
+        mineralTint.setHSL(0.55, 0.44, 0.47);
+        tint.lerp(mineralTint, smooth(0.35, 0.95, slope));
+      } else if (recipe.biome === "hydraulic") {
+        // Deep green uplands give way to earth on excavated banks.
+        tint.setHSL(hue, 0.46, 0.26);
+        mineralTint.setHSL(0.1, 0.25, 0.34);
+        tint.lerp(mineralTint, smooth(0.24, 0.75, slope));
+      } else if (recipe.biome === "volcanic") {
+        // Cool basalt carries a few broad, softly bounded mineral beds.
+        const sulfur =
+          Math.sin(x * 0.0025 + z * 0.0018) +
+          Math.cos(x * 0.0013 - z * 0.0021) * 0.25;
+        tint.setHSL(
+          0.64,
+          saturation,
+          lightness - smooth(0.3, 0.9, slope) * 0.035,
+        );
+        mineralTint.setHSL(0.145, 0.48, 0.49);
+        tint.lerp(
+          mineralTint,
+          smooth(0.88, 1.12, sulfur) * (1 - smooth(0.65, 1.2, slope)),
+        );
+        mineralTint.setHSL(0.59, 0.16, 0.54);
+        tint.lerp(
+          mineralTint,
+          cinderRidgeExposure(cinderRidge!, x, h, z, slope) * 0.72,
+        );
+      } else tint.setHSL(hue, saturation, lightness + variation);
+    } else if (desert) tint.setHSL(0.052, 0.54, 0.47 + h * 0.0006 + variation);
+    else if (harbor) tint.setHSL(0.61, 0.32, 0.3 + variation);
+    else if (limestoneCoast) {
+      tint.setHSL(0.235, 0.42, 0.4 + variation);
+      mineralTint.setHSL(0.114, 0.34, 0.66 + variation);
+      const cliff = smooth(0.24, 0.76, slope);
+      const strand = 1 - smooth(-8, 23, h);
+      tint.lerp(mineralTint, Math.max(cliff, strand));
+    } else tint.setHSL(0.36, 0.46, 0.34 + h * 0.0005 + variation);
+  }
   // Spatial chunks cull distant land instead of drawing the entire heightfield.
   const geometries = prepared
     ? prepared.geometries.map((data) => {
@@ -609,7 +685,6 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
         const uv = geometry.attributes.uv;
         const colors = [];
         const tint = new THREE.Color();
-        const mineralTint = new THREE.Color();
         for (let iz = 0; iz <= chunkCells; iz++)
           for (let ix = 0; ix <= chunkCells; ix++) {
             const index = iz * (chunkCells + 1) + ix;
@@ -618,64 +693,7 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
             const h = heights[(row + iz) * STRIDE + col + ix];
             positions.setXYZ(index, x, h, z);
             uv.setXY(index, x / 45, z / 45);
-            const variation = Math.sin(x * 0.021) * Math.cos(z * 0.017) * 0.025;
-            // Bake material exposure from the final heightfield, after grading.
-            // The same central difference serves quarry and biome colouring.
-            let slope = 0;
-            if (slopeColored) {
-              const dx =
-                heights[(row + iz) * STRIDE + Math.min(CELLS, col + ix + 1)] -
-                heights[(row + iz) * STRIDE + Math.max(0, col + ix - 1)];
-              const dz =
-                heights[Math.min(CELLS, row + iz + 1) * STRIDE + col + ix] -
-                heights[Math.max(0, row + iz - 1) * STRIDE + col + ix];
-              slope = Math.hypot(dx, dz) / (STEP * 2);
-            }
-            if (faultline) {
-              faultlineGroundColor(x, h, z, tint, slope);
-            } else if (recipe) {
-              const [hue, saturation, lightness] = recipe.ground;
-              if (recipe.biome === "polar") {
-                // Snow gathers on quiet shelves; steep cuts expose blue ice.
-                tint.setHSL(0.53, 0.18, 0.83);
-                mineralTint.setHSL(0.55, 0.44, 0.47);
-                tint.lerp(mineralTint, smooth(0.35, 0.95, slope));
-              } else if (recipe.biome === "hydraulic") {
-                // Deep green uplands give way to earth on excavated banks.
-                tint.setHSL(hue, 0.46, 0.26);
-                mineralTint.setHSL(0.1, 0.25, 0.34);
-                tint.lerp(mineralTint, smooth(0.24, 0.75, slope));
-              } else if (recipe.biome === "volcanic") {
-                // Cool basalt carries a few broad, softly bounded mineral beds.
-                const sulfur =
-                  Math.sin(x * 0.0025 + z * 0.0018) +
-                  Math.cos(x * 0.0013 - z * 0.0021) * 0.25;
-                tint.setHSL(
-                  0.64,
-                  saturation,
-                  lightness - smooth(0.3, 0.9, slope) * 0.035,
-                );
-                mineralTint.setHSL(0.145, 0.48, 0.49);
-                tint.lerp(
-                  mineralTint,
-                  smooth(0.88, 1.12, sulfur) * (1 - smooth(0.65, 1.2, slope)),
-                );
-                mineralTint.setHSL(0.59, 0.16, 0.54);
-                tint.lerp(
-                  mineralTint,
-                  cinderRidgeExposure(cinderRidge!, x, h, z, slope) * 0.72,
-                );
-              } else tint.setHSL(hue, saturation, lightness + variation);
-            } else if (desert)
-              tint.setHSL(0.052, 0.54, 0.47 + h * 0.0006 + variation);
-            else if (harbor) tint.setHSL(0.61, 0.32, 0.3 + variation);
-            else if (limestoneCoast) {
-              tint.setHSL(0.235, 0.42, 0.4 + variation);
-              mineralTint.setHSL(0.114, 0.34, 0.66 + variation);
-              const cliff = smooth(0.24, 0.76, slope);
-              const strand = 1 - smooth(-8, 23, h);
-              tint.lerp(mineralTint, Math.max(cliff, strand));
-            } else tint.setHSL(0.36, 0.46, 0.34 + h * 0.0005 + variation);
+            paintGround(x, h, z, tint, meshSlope(col + ix, row + iz));
             colors.push(tint.r, tint.g, tint.b);
           }
         geometry.setAttribute(
@@ -687,6 +705,51 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
         geometries.push(geometry);
       }
   }
+  const roadbed = prepared
+    ? geometries.slice(geometries.length - prepared.roadbedChunks)
+    : buildRoadbed(track, baseHeight, paintGround, (u, branch, side) =>
+        galleries.some(
+          ([start, end, route, flank]) =>
+            route === branch &&
+            flank === side &&
+            u >= start - 0.002 &&
+            u <= end + 0.002,
+        ),
+      );
+  if (!prepared) geometries.push(...roadbed);
+  let vergeIndex: ReturnType<typeof indexRoadbed>;
+  let pavingIndex: ReturnType<typeof indexRoadbed>;
+  const vergeSurface = () => (vergeIndex ??= indexRoadbed(roadbed));
+  const pavingSurface = () =>
+    (pavingIndex ??= indexRoadbed(vesperPodium(track).tops));
+  const urban = recipe?.biome === "metropolis";
+  const heightAt = (x: number, z: number) =>
+    roadbed.length
+      ? vergeSurface().heightAt(x, z, baseHeight(x, z))
+      : baseHeight(x, z);
+  const cameraHeightAt = (x: number, z: number, ceiling: number) =>
+    urban
+      ? pavingSurface().heightAt(x, z, baseHeight(x, z), ceiling)
+      : heightAt(x, z);
+  const formationFootprint: ReturnType<typeof indexRoadbed>["footprint"] = (
+    ...args
+  ) => (roadbed.length ? vergeSurface().footprint(...args) : []);
+  function sweepSurface(
+    from: THREE.Vector3,
+    to: THREE.Vector3,
+    clearance = 1.1,
+  ) {
+    const base = sweepBase(from, to, clearance);
+    const apron = urban
+      ? pavingSurface().sweep(from, to, clearance, false)
+      : vergeSurface().sweep(from, to, clearance);
+    if (!base) return apron;
+    if (!apron) return base;
+    return apron.fraction < base.fraction ||
+      (apron.fraction === base.fraction && apron.point.y > base.point.y)
+      ? apron
+      : base;
+  }
   const serializeAttribute = (
     attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
   ) => ({
@@ -696,6 +759,7 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
   });
   const result = prepared ?? {
     heights,
+    roadbedChunks: roadbed.length,
     geometries: geometries.map((geometry) => ({
       attributes: Object.fromEntries(
         Object.entries(geometry.attributes).map(([name, attribute]) => [
@@ -717,14 +781,13 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
           lower.width + f.width + 10,
     );
   }
-  function bridgeAt(u: number, branch = 0) {
-    if (track.gap(u)) return false;
-    if (onUpperBridge(u)) return true;
-    const f = track.frame(u * track.length, branch);
-    return f.p.y - heightAt(f.p.x, f.p.z) > 14;
-  }
+  const bridgeAt = (u: number, branch = 0) =>
+    roadStructure(track, u, branch) === "bridge";
   return {
     heightAt,
+    baseHeightAt: baseHeight,
+    formationFootprint,
+    cameraHeightAt,
     sweepSurface,
     prepared: result,
     geometries,

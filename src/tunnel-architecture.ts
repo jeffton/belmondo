@@ -1,5 +1,16 @@
 import type * as THREE from "three";
-import type { Track, TrackFrame } from "./track.ts";
+import { roadFrame, roadSurfaceEdge } from "./road-cross-section.ts";
+import { railPoint } from "./rail-geometry.ts";
+import { RAIL_PROFILE } from "./rail-profile.ts";
+import type { Track } from "./track.ts";
+
+type TunnelFrame = ReturnType<typeof roadFrame>;
+interface TunnelQuad {
+  p: THREE.Vector3[];
+  color: THREE.ColorRepresentation;
+  kind: "concrete" | "edge" | "light" | "tunnel";
+  uv?: number[][];
+}
 // Relief sits behind the original wall or above the original 16m ceiling.
 // Racing geometry, tunnel classification and the audio enclosure stay in Track.
 const PALETTES: Record<
@@ -74,18 +85,18 @@ export function tunnelReach(track: Track) {
 }
 
 /** Solid plinths, recessed wall bays and a load-bearing chamfered vault. */
-export function tunnelSegment(a: TrackFrame, b: TrackFrame, track: Track) {
+export function tunnelSegment(a: TunnelFrame, b: TunnelFrame, track: Track) {
   const palette = PALETTES[track.config.name];
-  const quads = [];
+  const quads: TunnelQuad[] = [];
   const s = a.u * track.length;
   const { spacing, shoulder, chamfer } = palette;
   const ceiling = ceilingHeight(track);
   const rib =
     Math.floor(s / spacing) !== Math.floor((b.u * track.length) / spacing);
   const recess = rib ? 0 : RECESS;
-  const point = (f: TrackFrame, x: number, y: number) =>
+  const point = (f: TunnelFrame, x: number, y: number) =>
     f.p.clone().addScaledVector(f.right, x).addScaledVector(f.up, y);
-  const xAt = (f: TrackFrame, x: number) =>
+  const xAt = (f: TunnelFrame, x: number) =>
     Math.sign(x) * (f.width + Math.abs(x));
   const panel = (
     x0: number,
@@ -93,7 +104,7 @@ export function tunnelSegment(a: TrackFrame, b: TrackFrame, track: Track) {
     x1: number,
     y1: number,
     color: THREE.ColorRepresentation,
-    kind = "concrete",
+    kind: TunnelQuad["kind"] = "concrete",
   ) => {
     quads.push({
       p: [
@@ -113,10 +124,38 @@ export function tunnelSegment(a: TrackFrame, b: TrackFrame, track: Track) {
     });
   };
   for (const side of [-1, 1]) {
-    const edge = side * 0.001;
-    const wall = side * (recess + 0.001);
-    panel(edge, 0, edge, 4, palette.base, "edge");
-    panel(edge, 4, wall, 4.35, palette.pier, "edge");
+    const layout = side * RAIL_PROFILE.topOutset;
+    const wall = layout + side * (recess + 0.001);
+    const crest = (f: TunnelFrame) =>
+      railPoint(f, side < 0 ? f.clipMin : f.clipMax, side, RAIL_PROFILE.height);
+    const bottomA = roadSurfaceEdge(a, side),
+      bottomB = roadSurfaceEdge(b, side);
+    const capA = crest(a),
+      capB = crest(b);
+    quads.push(
+      {
+        p: [bottomA, bottomB, capB, capA],
+        color: palette.base,
+        kind: "edge",
+        uv: [
+          [s / 24, 0],
+          [(b.u * track.length) / 24, 0],
+          [(b.u * track.length) / 24, 0.3],
+          [s / 24, 0.3],
+        ],
+      },
+      {
+        p: [
+          capA,
+          capB,
+          point(b, xAt(b, layout), 4),
+          point(a, xAt(a, layout), 4),
+        ],
+        color: palette.base,
+        kind: "edge",
+      },
+    );
+    panel(layout, 4, wall, 4.35, palette.pier, "edge");
     if (rib) {
       panel(wall, 4.35, wall, 6.3, palette.pier);
       panel(wall, 6.3, wall, 6.8, palette.inset, "edge");
@@ -146,8 +185,8 @@ export function tunnelSegment(a: TrackFrame, b: TrackFrame, track: Track) {
       // Close the returns to the adjacent recessed lining at both bay ends.
       for (const f of [a, b]) {
         const profile = [
-          [0.001, 4.35],
-          [0.001, shoulder],
+          [RAIL_PROFILE.topOutset + 0.001, 4.35],
+          [RAIL_PROFILE.topOutset + 0.001, shoulder],
           [chamfer, ceiling],
         ];
         for (let j = 0; j < profile.length - 1; j++) {

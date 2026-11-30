@@ -45,7 +45,7 @@ export function buildCoastInstituteSlipway(
       faces[kind].push(...p.toArray());
       uv[kind].push(
         wall ? along.dot(p) / 25 : p.x / 25,
-        (wall ? p.y : p.z) / 25,
+        Math.fround(wall ? p.y : p.z) / 25,
       );
     }
   }

@@ -1,5 +1,30 @@
 import * as THREE from "three";
-import type { RoadBounds, Track, TrackFrame } from "./track.ts";
+import {
+  monsoonWaterEdge,
+  monsoonWaterEdgeStations,
+  roadStructure,
+  roadStructureStations,
+} from "./road-ground-profile.ts";
+import {
+  clamp,
+  type RoadBounds,
+  type Track,
+  type TrackFrame,
+} from "./track.ts";
+
+export const BANK_RUN = 7;
+const BANK_RISE = 4.3;
+const EDGE_BLEND = 28;
+
+export function hasRoadBarrier(track: Track, u: number, branch: number) {
+  const structure = roadStructure(track, u, branch);
+  return structure === "bridge" || structure === "enclosed";
+}
+
+interface RoadEdgeProfile {
+  x: number;
+  rise: number;
+}
 
 interface ForkCrossSection {
   left: THREE.Vector3;
@@ -10,6 +35,8 @@ export type RoadSurfaceFrame = TrackFrame &
   RoadBounds & {
     branch?: number;
     forkBoundary?: ForkCrossSection;
+    edgeLeft: RoadEdgeProfile;
+    edgeRight: RoadEdgeProfile;
   };
 const forkSections = new WeakMap<Track, Map<number, ForkCrossSection>>();
 
@@ -22,6 +49,8 @@ export function roadFrame(
   const frame = track.frame(station, branch) as RoadSurfaceFrame;
   Object.assign(frame, track.bounds(frame.u * track.length, branch));
   frame.branch = branch;
+  frame.edgeLeft = computeEdge(track, frame, -1);
+  frame.edgeRight = computeEdge(track, frame, 1);
   const boundary = track.config.split.find((u) => station === u * track.length);
   if (boundary === undefined) return frame;
   const common = track.frame(station, 0);
@@ -43,6 +72,136 @@ export function roadFrame(
   frame.forkBoundary = section;
   if (frame.seam) frame.seam = section.centre.clone();
   return frame;
+}
+
+function computeEdge(track: Track, frame: RoadSurfaceFrame, side: number) {
+  const inner = frame.branch !== 0 && side === frame.innerSide;
+  const branch = frame.branch!;
+  if (
+    hasRoadBarrier(track, frame.u, branch) ||
+    track.gap(frame.u) ||
+    monsoonWaterEdge(track, frame.u, side)
+  )
+    return { x: side < 0 ? frame.clipMin : frame.clipMax, rise: 0 };
+  const distanceToTransition =
+    Math.min(
+      ...track.config.split.map((u) => Math.abs(frame.u - u)),
+      ...roadStructureStations(track, branch).map((u) => Math.abs(frame.u - u)),
+      ...monsoonWaterEdgeStations(track, side).map((u) =>
+        Math.abs(frame.u - u),
+      ),
+      ...(track.config.jump === null
+        ? []
+        : [
+            Math.abs(frame.u - track.config.jump),
+            Math.abs(frame.u - track.config.jump - track.config.gapLength!),
+          ]),
+    ) * track.length;
+  const t = clamp(distanceToTransition / EDGE_BLEND, 0, 1);
+  let run = BANK_RUN * t * t * (3 - 2 * t);
+  if (inner && frame.connected) run = 0;
+  else if (
+    inner &&
+    frame.u > track.config.split[0] &&
+    frame.u < track.config.split[1]
+  ) {
+    const s = frame.u * track.length;
+    const other = track.frame(s, -frame.branch!);
+    const axis = track.frame(s, 0).right;
+    const gap =
+      other.p
+        .clone()
+        .addScaledVector(other.right, -side * other.width)
+        .sub(frame.p)
+        .addScaledVector(frame.right, -side * frame.width)
+        .dot(axis) * side;
+    const height = Math.abs(other.p.y - frame.p.y);
+    const independent = THREE.MathUtils.smoothstep(height, 3, 10);
+    run = Math.min(run, Math.max(0, gap) * 0.42 + BANK_RUN * independent);
+  }
+  return {
+    x: (side < 0 ? frame.clipMin : frame.clipMax) + side * run,
+    rise: (BANK_RISE * run) / BANK_RUN,
+  };
+}
+
+export function roadEdgeProfile(frame: RoadSurfaceFrame, side: number) {
+  return side < 0 ? frame.edgeLeft : frame.edgeRight;
+}
+
+export function roadSurfaceEdge(frame: RoadSurfaceFrame, side: number) {
+  const { x, rise } = roadEdgeProfile(frame, side);
+  return roadPoint(frame, x, rise);
+}
+
+export function roadDriveEdges(
+  track: Track,
+  s: number,
+  frame: RoadSurfaceFrame,
+) {
+  let left = frame.edgeLeft.x;
+  let right = frame.edgeRight.x;
+  if (frame.connected && frame.branch) {
+    const other = roadFrame(track, s, -frame.branch);
+    const far = roadSurfaceEdge(other, frame.innerSide)
+      .sub(frame.p)
+      .dot(frame.right);
+    if (frame.innerSide < 0) left = far;
+    else right = far;
+  }
+  return { left, right };
+}
+
+export function* roadDeckStrips(
+  track: Track,
+  a: RoadSurfaceFrame,
+  b: RoadSurfaceFrame,
+) {
+  const divisions = track.config.name === "NOCTILUCENT" ? 8 : 1;
+  for (let i = 0; i < divisions; i++) {
+    const t = i / divisions,
+      next = (i + 1) / divisions;
+    yield {
+      ...roadStrip(
+        track,
+        a,
+        b,
+        [
+          THREE.MathUtils.lerp(a.clipMin, a.clipMax, t),
+          THREE.MathUtils.lerp(a.clipMin, a.clipMax, next),
+          THREE.MathUtils.lerp(b.clipMin, b.clipMax, next),
+          THREE.MathUtils.lerp(b.clipMin, b.clipMax, t),
+        ],
+        0,
+        [t, next],
+        true,
+      ),
+      bankSide: 0,
+    };
+  }
+  for (const side of [-1, 1]) {
+    const edgeA = roadEdgeProfile(a, side),
+      edgeB = roadEdgeProfile(b, side);
+    if (edgeA.rise === 0 && edgeB.rise === 0) continue;
+    const xA = side < 0 ? a.clipMin : a.clipMax;
+    const xB = side < 0 ? b.clipMin : b.clipMax;
+    const leftA = side < 0 ? edgeA.x : xA;
+    const rightA = side < 0 ? xA : edgeA.x;
+    const leftB = side < 0 ? edgeB.x : xB;
+    const rightB = side < 0 ? xB : edgeB.x;
+    const strip = roadStrip(
+      track,
+      a,
+      b,
+      [leftA, rightA, rightB, leftB],
+      0,
+      [0, 1],
+      false,
+    );
+    strip.p[side < 0 ? 0 : 1].addScaledVector(a.up, edgeA.rise);
+    strip.p[side < 0 ? 3 : 2].addScaledVector(b.up, edgeB.rise);
+    yield { ...strip, bankSide: side };
+  }
 }
 
 function boundaryFraction(frame: RoadSurfaceFrame, fraction: number) {
@@ -115,19 +274,26 @@ export function roadStrip(
 export function roadStations(track: Track): number[] {
   const cfg = track.config;
   const steps = Math.ceil(track.length / 5);
+  const anchors = [
+    0,
+    1,
+    ...cfg.split,
+    ...roadStructureStations(track),
+    ...monsoonWaterEdgeStations(track, 1),
+    ...(cfg.ramp ? [cfg.ramp.start] : []),
+    ...(cfg.jump === null ? [] : [cfg.jump, cfg.jump + cfg.gapLength!]),
+  ].filter((u) => u >= 0 && u <= 1);
   const stations = [
     ...new Set([
       ...Array.from({ length: steps + 1 }, (_, i) => i / steps),
-      ...cfg.split.filter((u) => u >= 0 && u <= 1),
-      ...(cfg.ramp ? [cfg.ramp.start] : []),
-      ...(cfg.jump === null ? [] : [cfg.jump, cfg.jump + cfg.gapLength!]),
+      ...anchors,
     ]),
   ].sort((a, b) => a - b);
   const connectedAt = (u: number) => {
     const f = track.frame(u * track.length, -1);
     return track.bounds(f.u * track.length, -1).connected;
   };
-  const transitions = [];
+  const transitions: number[] = [];
   for (let i = 0; i < stations.length - 1; i++) {
     let left = stations[i],
       right = stations[i + 1];
@@ -142,9 +308,18 @@ export function roadStations(track: Track): number[] {
     }
     transitions.push(leftConnected ? left : right);
   }
-  stations.push(...transitions);
-  stations.sort((a, b) => a - b);
-  return stations;
+  // Give the common seam room to join the independent edges without a
+  // short, backwards-folded span where the two route tangents disagree.
+  return [
+    ...new Set([
+      ...stations.filter(
+        (u) =>
+          anchors.includes(u) ||
+          transitions.every((t) => Math.abs(u - t) >= 2.5 / track.length),
+      ),
+      ...transitions,
+    ]),
+  ].sort((a, b) => a - b);
 }
 
 /** The renderer's exact banked edge position, including a shared fork seam. */

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
-import { terrainFootprint } from "./terrain-footprint.ts";
+import { terrainFooting } from "./terrain-footprint.ts";
 import { scaleArchitectureBoxUV } from "./architecture-uv.ts";
 
 export interface ArchitecturalMaterial {
@@ -87,7 +87,7 @@ export function architecturalFooting(
 ) {
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-  const contacts = terrainFootprint(
+  const { contacts, substrate, surface } = terrainFooting(
     environment.terrain,
     center,
     right,
@@ -96,8 +96,8 @@ export function architecturalFooting(
     depth,
   );
   return {
-    bottom: Math.min(...contacts.map((p) => p.y)) - 2,
-    top: Math.max(...contacts.map((p) => p.y)) + 1,
+    bottom: substrate - 2,
+    top: surface + 1,
     contacts,
   };
 }

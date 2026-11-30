@@ -7,6 +7,7 @@ import {
   writeCraftVertices,
 } from "./contacts.ts";
 import { HOVER_REACH } from "./hover-support.ts";
+import { roadDriveEdges, roadFrame } from "./road-cross-section.ts";
 import { RAIL_PROFILE, railBounds, respondToRail } from "./rail-profile.ts";
 import { advanceRaceProgress, collectRacePickups } from "./race-progress.ts";
 import {
@@ -33,7 +34,7 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 export interface RacerHistory {
   previousPositions: Map<Racer, THREE.Vector3>;
   previousYaw: Map<Racer, number>;
-  previousPitch: Map<Racer, number>;
+  previousAttitude: Map<Racer, { pitch: number; bankRoll: number }>;
   previousRoute: Map<Racer, { s: number; branch: number }>;
 }
 
@@ -43,7 +44,7 @@ export function resolveRaceContacts(
   {
     previousPositions,
     previousYaw,
-    previousPitch,
+    previousAttitude,
     previousRoute,
   }: RacerHistory,
   dt: number,
@@ -108,6 +109,7 @@ export function resolveRaceContacts(
     if (terrainImpacts.has(r)) return;
     r.contactMoved = true;
     const road = roads.get(r)!;
+    if (!road.hasBarrier) return;
     const { min, max, intersectsMin, intersectsMax } = railBounds(
       r,
       road,
@@ -168,11 +170,11 @@ export function resolveRaceContacts(
     for (const r of active) {
       const previous = previousPositions.get(r)!;
       const oldYaw = previousYaw.get(r)!;
-      const oldPitch = previousPitch.get(r)!;
+      const oldAttitude = previousAttitude.get(r)!;
       const shape = contactHull(r.craft);
       const motion = hullMotion(r);
       writeCraftVertices(
-        { craft: r.craft, yaw: oldYaw, pitch: oldPitch },
+        { craft: r.craft, yaw: oldYaw, ...oldAttitude },
         motion.start,
       );
       writeCraftVertices(r, motion.end);
@@ -283,7 +285,7 @@ export function resolveRaceContacts(
     const [splitStart, splitEnd] = track.config.split;
     if (u > splitStart && u < splitEnd) r.branch = road.branch;
     else r.branch = 0;
-    const splitterEntry = crossesSplitter(r, railRoad);
+    const splitterEntry = railRoad.hasBarrier && crossesSplitter(r, railRoad);
     r.contactS = road.s;
     r.x = road.x;
     r.vx = r.velocity.dot(road.wallAxis);
@@ -291,7 +293,14 @@ export function resolveRaceContacts(
     const height = r.position.y - roadHeight(road, r.position) - HOVER;
     // Rail faces follow the authored frame, not the triangulated deck normal.
     const { min, max } = railBounds(r, railRoad, r.position);
-    const onDeck = railRoad.x >= min - 0.05 && railRoad.x <= max + 0.05;
+    let onDeck = fieldContact;
+    if (railRoad.hasBarrier)
+      onDeck = railRoad.x >= min - 0.05 && railRoad.x <= max + 0.05;
+    else if (!onDeck) {
+      const frame = roadFrame(track, railRoad.s, railRoad.branch);
+      const edges = roadDriveEdges(track, railRoad.s, frame);
+      onDeck = railRoad.x >= edges.left && railRoad.x <= edges.right;
+    }
     r.grounded =
       touchingDeck || (!gap && fieldContact && onDeck && height < HOVER_REACH);
     advanceRaceProgress(
@@ -312,7 +321,8 @@ export function resolveRaceContacts(
     // Resolve a crossing from inside the barrier, never pull a remote body back to it.
     if (
       r.wallTouched ||
-      (!gap &&
+      (railRoad.hasBarrier &&
+        !gap &&
         (railRoad.x < min || railRoad.x > max) &&
         (splitterEntry || startedInsideRails(r, railRoad)) &&
         (railRoad.x < min

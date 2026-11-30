@@ -2,7 +2,11 @@ import * as THREE from "three";
 import { clamp } from "./track.ts";
 import type { Track } from "./track.ts";
 import { MissileObstacles } from "./missile-obstacles.ts";
-import { roadFrame, roadStrip, roadStations } from "./road-cross-section.ts";
+import {
+  roadDeckStrips,
+  roadFrame,
+  roadStations,
+} from "./road-cross-section.ts";
 
 export {
   roadFrame,
@@ -18,6 +22,7 @@ export interface RoadSurfaceContact {
   branch: number;
   /** Stable physical top triangle, for restricted finite contact settling. */
   faceId: number;
+  bankSide: number;
   /** Point on the actual deck, not the hull centre or hover target. */
   point: THREE.Vector3;
   up: THREE.Vector3;
@@ -49,6 +54,7 @@ export interface RoadSurfaceTriangle {
 
 interface SurfaceTriangle {
   id: number;
+  bankSide: number;
   a: THREE.Vector3;
   b: THREE.Vector3;
   c: THREE.Vector3;
@@ -68,39 +74,57 @@ interface SurfaceNode {
   maxX: number;
   minZ: number;
   maxZ: number;
-  triangle?: SurfaceTriangle;
+  faces?: SurfaceTriangle[];
   left?: SurfaceNode;
   right?: SurfaceNode;
 }
 
+const emptyBounds = (): SurfaceNode => ({
+  minX: Infinity,
+  maxX: -Infinity,
+  minZ: Infinity,
+  maxZ: -Infinity,
+});
+
+function bound(node: SurfaceNode, member: SurfaceNode | SurfaceTriangle) {
+  node.minX = Math.min(node.minX, member.minX);
+  node.maxX = Math.max(node.maxX, member.maxX);
+  node.minZ = Math.min(node.minZ, member.minZ);
+  node.maxZ = Math.max(node.maxZ, member.maxZ);
+}
+
+/** All faces between a pair of road stations already share a spatial leaf. */
 function indexTriangles(triangles: SurfaceTriangle[]): SurfaceNode {
-  let minX = Infinity,
-    maxX = -Infinity,
-    minZ = Infinity,
-    maxZ = -Infinity;
-  for (const triangle of triangles) {
-    minX = Math.min(minX, triangle.minX);
-    maxX = Math.max(maxX, triangle.maxX);
-    minZ = Math.min(minZ, triangle.minZ);
-    maxZ = Math.max(maxZ, triangle.maxZ);
+  const spans: SurfaceNode[] = [];
+  let station = NaN,
+    route = NaN;
+  for (const face of triangles) {
+    const start = Math.min(face.sa, face.sb, face.sc);
+    if (start !== station || face.branch !== route) {
+      spans.push({ ...emptyBounds(), faces: [] });
+      station = start;
+      route = face.branch;
+    }
+    const span = spans[spans.length - 1];
+    span.faces!.push(face);
+    bound(span, face);
   }
-  if (triangles.length === 1)
-    return { minX, maxX, minZ, maxZ, triangle: triangles[0] };
-  const xAxis = maxX - minX >= maxZ - minZ;
-  triangles.sort((a, b) =>
-    xAxis
-      ? a.minX + a.maxX - b.minX - b.maxX
-      : a.minZ + a.maxZ - b.minZ - b.maxZ,
-  );
-  const middle = Math.floor(triangles.length / 2);
-  return {
-    minX,
-    maxX,
-    minZ,
-    maxZ,
-    left: indexTriangles(triangles.slice(0, middle)),
-    right: indexTriangles(triangles.slice(middle)),
-  };
+  function divide(spans: SurfaceNode[]): SurfaceNode {
+    if (spans.length === 1) return spans[0];
+    const node = emptyBounds();
+    for (const span of spans) bound(node, span);
+    const alongX = node.maxX - node.minX >= node.maxZ - node.minZ;
+    spans.sort(
+      alongX
+        ? (a, b) => a.minX + a.maxX - b.minX - b.maxX
+        : (a, b) => a.minZ + a.maxZ - b.minZ - b.maxZ,
+    );
+    const middle = Math.floor(spans.length / 2);
+    node.left = divide(spans.slice(0, middle));
+    node.right = divide(spans.slice(middle));
+    return node;
+  }
+  return divide(spans);
 }
 
 function visit(
@@ -118,11 +142,19 @@ function visit(
     node.minZ > maxZ
   )
     return;
-  if (node.triangle) action(node.triangle);
-  else {
-    visit(node.left!, minX, maxX, minZ, maxZ, action);
-    visit(node.right!, minX, maxX, minZ, maxZ, action);
+  if (node.faces) {
+    for (const face of node.faces)
+      if (
+        face.maxX >= minX &&
+        face.minX <= maxX &&
+        face.maxZ >= minZ &&
+        face.minZ <= maxZ
+      )
+        action(face);
+    return;
   }
+  visit(node.left!, minX, maxX, minZ, maxZ, action);
+  visit(node.right!, minX, maxX, minZ, maxZ, action);
 }
 
 /** Barycentric containment in the road's nonvertical XZ triangle. */
@@ -144,6 +176,7 @@ function contact(
       triangle.sc * weights[2],
     branch: triangle.branch,
     faceId: triangle.id,
+    bankSide: triangle.bankSide,
     point,
     up: triangle.up.clone(),
     fraction,
@@ -171,46 +204,8 @@ export class RoadSurface {
           stations[i + 1] * track.length -
           (stations[i + 1] === track.config.jump ? 0.000001 : 0);
         const b = roadFrame(track, bStation, branch);
-        this.missileObstacles.addSpan(
-          a,
-          b,
-          u * track.length,
-          bStation,
-          branch,
-          i,
-        );
-        const leftA = clamp(-a.width, a.clipMin, a.clipMax);
-        const rightA = clamp(a.width, a.clipMin, a.clipMax);
-        const leftB = clamp(-b.width, b.clipMin, b.clipMax);
-        const rightB = clamp(b.width, b.clipMin, b.clipMax);
-        if (leftA === rightA && leftB === rightB) continue;
-        const divisions = track.config.name === "NOCTILUCENT" ? 8 : 1;
-        for (let strip = 0; strip < divisions; strip++) {
-          const x0 =
-            strip === 0
-              ? leftA
-              : THREE.MathUtils.lerp(leftA, rightA, strip / divisions);
-          const x1 =
-            strip + 1 === divisions
-              ? rightA
-              : THREE.MathUtils.lerp(leftA, rightA, (strip + 1) / divisions);
-          const x2 =
-            strip + 1 === divisions
-              ? rightB
-              : THREE.MathUtils.lerp(leftB, rightB, (strip + 1) / divisions);
-          const x3 =
-            strip === 0
-              ? leftB
-              : THREE.MathUtils.lerp(leftB, rightB, strip / divisions);
-          const geometry = roadStrip(
-            track,
-            a,
-            b,
-            [x0, x1, x2, x3],
-            0,
-            [strip / divisions, (strip + 1) / divisions],
-            true,
-          );
+        this.missileObstacles.addSpan(a, b, u * track.length, bStation, branch);
+        for (const geometry of roadDeckStrips(track, a, b)) {
           const points = geometry.p;
           // Match the renderer's Float32BufferAttribute, diagonal and winding.
           for (const p of points)
@@ -233,6 +228,7 @@ export class RoadSurface {
             up.normalize();
             triangles.push({
               id: triangles.length,
+              bankSide: geometry.bankSide,
               a: p,
               b: q,
               c: r,
@@ -273,6 +269,7 @@ export class RoadSurface {
   beneath(
     position: THREE.Vector3,
     maxHeight: number,
+    eligible?: (station: number, branch: number) => boolean,
   ): RoadSurfaceContact | null {
     let best: RoadSurfaceContact | null = null;
     visit(
@@ -290,6 +287,16 @@ export class RoadSurface {
           triangle.c.y * weights[2];
         const height = position.y - y;
         if (height < 0 || height > maxHeight) return;
+        if (
+          eligible &&
+          !eligible(
+            triangle.sa * weights[0] +
+              triangle.sb * weights[1] +
+              triangle.sc * weights[2],
+            triangle.branch,
+          )
+        )
+          return;
         if (best && best.point.y >= y) return;
         best = contact(
           triangle,

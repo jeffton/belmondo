@@ -7,8 +7,10 @@ import {
 } from "../src/architecture-uv.ts";
 import { courseArchitecture } from "../src/course-architecture.ts";
 import { createRoadFinish } from "../src/road-finish.ts";
+import { applyForkCues, forkCueLayout } from "../src/fork-cues.ts";
+import { roadStations } from "../src/road-cross-section.ts";
 import { applyJumpMarkings } from "../src/jump-markings.ts";
-import { makeTrack, TRACKS } from "../src/track.ts";
+import { makeTrack, TRACKS, TRACK_INDEX } from "../src/track.ts";
 
 function span(geometry, axis) {
   const values = Array.from({ length: geometry.attributes.uv.count }, (_, i) =>
@@ -164,4 +166,27 @@ test("wet finish and diffuse mineral decks compose with real red jump asphalt", 
       );
     }
   }
+});
+
+test("Palm bank inlays compose with independent fork and jump asphalt", () => {
+  const track = makeTrack(TRACK_INDEX.COAST);
+  const material = createRoadFinish(track.config.name, new THREE.Texture());
+  applyJumpMarkings(material, track);
+  applyForkCues(material, forkCueLayout(track, roadStations(track)));
+  const shader = THREE.ShaderLib.phong;
+  const compiled = {
+    vertexShader: shader.vertexShader,
+    fragmentShader: shader.fragmentShader,
+    uniforms: {},
+  };
+  material.onBeforeCompile(compiled, {});
+  assert.ok(compiled.uniforms.deckBankPitch.value > 0);
+  assert.match(
+    material.customProgramCacheKey(),
+    /road-bank-inlays.*jump-red-asphalt.*split-red-wedge/,
+  );
+  assert.match(
+    compiled.fragmentShader,
+    /mix\(diffuseColor\.rgb, jumpColor[\s\S]*mix\(diffuseColor\.rgb, forkCuePaint[\s\S]*mix\(diffuseColor\.rgb, deckBankPigment/,
+  );
 });

@@ -2,7 +2,7 @@ import type { Track, TrackFrame } from "./track.ts";
 import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
-import { terrainFootprint } from "./terrain-footprint.ts";
+import { terrainFooting } from "./terrain-footprint.ts";
 
 /** Fork-side hydraulic infrastructure; the world owns the actual tunnel shell. */
 export function buildMonsoonFork(
@@ -69,16 +69,14 @@ export function buildMonsoonFork(
     width: number,
     depth: number,
   ) =>
-    Math.min(
-      ...terrainFootprint(
-        environment.terrain,
-        at(f, x, z),
-        f.horizontalRight,
-        f.forward,
-        width,
-        depth,
-      ).map((p) => p.y),
-    ) - 1;
+    terrainFooting(
+      environment.terrain,
+      at(f, x, z),
+      f.horizontalRight,
+      f.forward,
+      width,
+      depth,
+    ).substrate - 1;
   root.userData.foundations = [];
   // External buttresses and pump cabinets frame the two real tunnel portals.
   // Nothing bridges the road: its 16 m roof belongs exclusively to world.js.
@@ -117,14 +115,14 @@ export function buildMonsoonFork(
     const plinth =
       Math.max(
         f.p.y - 2,
-        ...terrainFootprint(
+        terrainFooting(
           environment.terrain,
           at(f, x),
           f.horizontalRight,
           f.forward,
           9,
           12,
-        ).map((p) => p.y),
+        ).surface,
       ) + 1;
     block("concrete", f, x, 0, 9, 12, floor(f, x, 0, 9, 12), plinth, true);
     block("machinery", f, x, 0, 9, 12, plinth, plinth + 3);
@@ -135,7 +133,7 @@ export function buildMonsoonFork(
   const x = f.width + 42,
     width = 36,
     depth = 66;
-  const terrain = terrainFootprint(
+  const footing = terrainFooting(
     environment.terrain,
     at(f, x),
     f.horizontalRight,
@@ -143,8 +141,8 @@ export function buildMonsoonFork(
     width + 8,
     depth + 8,
   );
-  const bottom = Math.min(...terrain.map((p) => p.y)) - 1;
-  const bed = Math.max(...terrain.map((p) => p.y), f.p.y - 13) + 1;
+  const bottom = footing.substrate - 1;
+  const bed = Math.max(footing.surface, f.p.y - 13) + 1;
   const level = bed + 5;
   block("concrete", f, x, 0, width + 8, depth + 8, bottom, bed, true);
   for (const side of [-1, 1]) {

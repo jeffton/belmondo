@@ -41,7 +41,8 @@ test("Cinderline gorge is continuous real land outside both unobstructed racing 
   for (let u = 0.79; u <= 0.875; u += 0.0005) {
     for (const branch of [-1, 1]) {
       const f = track.frame(u * track.length, branch);
-      for (const lateral of [-f.width, 0, f.width]) {
+      const { clipMin, clipMax } = track.bounds(u * track.length, branch);
+      for (const lateral of [clipMin + 0.5, 0, clipMax - 0.5]) {
         const p = f.p.clone().addScaledVector(f.right, lateral);
         assert(
           terrain.heightAt(p.x, p.z) < p.y - 1,

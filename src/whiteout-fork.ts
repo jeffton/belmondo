@@ -2,6 +2,8 @@ import type { Track, TrackFrame } from "./track.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
 
+export const whiteoutSnowbridge = [0.795, 0.815] as const;
+
 /** One exposed snow bridge above a separate, roofed blue-ice cutting. */
 export function buildWhiteoutFork(
   parent: THREE.Object3D,
@@ -115,7 +117,7 @@ export function buildWhiteoutFork(
   }
   // The full span is carried by edge trusses, not columns through the cutting.
   // Everything on the upper deck is below its racing plane; the sky stays open.
-  const bridge = frames(0.795, 0.815, -1, 15);
+  const bridge = frames(...whiteoutSnowbridge, -1, 15);
   for (let i = 0; i < bridge.length - 1; i++) {
     const a = bridge[i],
       b = bridge[i + 1];
@@ -128,7 +130,7 @@ export function buildWhiteoutFork(
       -b.width,
       b.width,
       -6,
-      -4,
+      -1.9,
     );
     for (const side of [-1, 1]) {
       const edgeA = side * (a.width + 2),

@@ -2,7 +2,7 @@ import type { Track, TrackFrame } from "./track.ts";
 import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
-import { terrainFootprint } from "./terrain-footprint.ts";
+import { terrainFooting } from "./terrain-footprint.ts";
 import { buildDamRaceway } from "./dam-raceway.ts";
 import {
   SPILL_GATE_STATION,
@@ -108,16 +108,8 @@ export function buildHydraulicLock(
         const center = a.clone().lerp(b, 0.5);
         const length = Math.hypot(b.x - a.x, b.z - a.z);
         const floor =
-          Math.min(
-            ...terrainFootprint(
-              environment.terrain,
-              center,
-              right,
-              forward,
-              1,
-              length,
-            ).map((p) => p.y),
-          ) - 1;
+          terrainFooting(environment.terrain, center, right, forward, 1, length)
+            .substrate - 1;
         a.y = Math.min(a.y, floor);
         b.y = Math.min(b.y, floor);
       }
