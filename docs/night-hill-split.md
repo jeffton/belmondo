@@ -12,7 +12,7 @@ The Night fork occupies the existing progress window .28–.45. Route -1 passes 
 - Original whole-course crossing: .232295/.767042, 124 m separation.
 - Home straight, descent and .46–.555 runway/.462 ramp/.48 jump retain their geometry.
 
-Only physical entry/exit seams join the roads. Local ordering determines seam edges, clipping, rail faces and splitter contacts. The elevated crossover has independent full rails. Tunnel skin and music acoustics use the selected lower branch.
+Only physical entry/exit seams join the roads. Local ordering determines the banked edges and fork seams. The elevated crossover retains an engineered edge above the lower bore. Tunnel skin and music acoustics use the selected lower branch.
 
 AI selects an intended fork while its entry is still connected. Upper-fork AI reads crest curvature and brakes through the ordinary control integrator; player physics and inputs are unchanged.
 
