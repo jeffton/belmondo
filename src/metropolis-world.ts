@@ -3,6 +3,7 @@ import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
 import { buildVesperInterchange } from "./vesper-interchange.ts";
+import { buildVesperPodium } from "./vesper-podium.ts";
 import { applyArchitectureInstanceUV } from "./architecture-uv.ts";
 import {
   buildVesperDistricts,
@@ -94,13 +95,9 @@ export function buildMetropolis(
     environment,
   );
 
-  const positions: number[] = [];
+  buildVesperPodium(root, track, textures.concrete);
   const gleams = [],
     gleamColors = [];
-  const supports = [];
-  const addQuad = (points: THREE.Vector3[]) => {
-    for (const n of [0, 2, 1, 0, 3, 2]) positions.push(...points[n].toArray());
-  };
   const stations = Math.ceil(track.length / 18);
   for (let i = 0; i < stations; i++) {
     const u = i / stations;
@@ -112,9 +109,7 @@ export function buildMetropolis(
       continue;
     for (const branch of u >= split[0] && next <= split[1] ? [-1, 1] : [0]) {
       const a = track.frame(u * track.length, branch);
-      const b = track.frame(next * track.length, branch);
       const ba = track.bounds(u * track.length, branch);
-      const bb = track.bounds(next * track.length, branch);
       const endS = (u + (next - u) * 0.4) * track.length;
       const gleamEnd = track.frame(endS, branch);
       const gleamBounds = track.bounds(endS, branch);
@@ -148,72 +143,8 @@ export function buildMetropolis(
           gleamColors.push(color.r, color.g, color.b);
         }
       }
-      const top = [
-        a.p
-          .clone()
-          .addScaledVector(a.right, ba.clipMin)
-          .addScaledVector(a.up, -3.5),
-        a.p
-          .clone()
-          .addScaledVector(a.right, ba.clipMax)
-          .addScaledVector(a.up, -3.5),
-        b.p
-          .clone()
-          .addScaledVector(b.right, bb.clipMax)
-          .addScaledVector(b.up, -3.5),
-        b.p
-          .clone()
-          .addScaledVector(b.right, bb.clipMin)
-          .addScaledVector(b.up, -3.5),
-      ];
-      // Reject a volume over another live route, including the full hull and
-      // bank envelope. In these views the existing bridge supports carry it.
-      const lowerRoute = samples.some(
-        (f) =>
-          f.p.y < Math.min(a.p.y, b.p.y) - 12 &&
-          top.some((p) => Math.hypot(p.x - f.p.x, p.z - f.p.z) < f.width + 12),
-      );
-      if (lowerRoute) continue;
-      const foot = top.map((p) =>
-        p.clone().setY(environment.heightAt(p.x, p.z) - 1),
-      );
-      if (foot.some((p, j) => p.y >= top[j].y)) continue;
-      addQuad(top);
-      for (let j = 0; j < 4; j++) {
-        const k = (j + 1) % 4;
-        addQuad([top[j], foot[j], foot[k], top[k]]);
-      }
-      supports.push({ u, branch, top, foot });
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions, 3),
-  );
-  const foundationUV = [];
-  for (let i = 0; i < positions.length; i += 3)
-    foundationUV.push(
-      (positions[i] + positions[i + 2]) / 32,
-      positions[i + 1] / 24,
-    );
-  geometry.setAttribute(
-    "uv",
-    new THREE.Float32BufferAttribute(foundationUV, 2),
-  );
-  geometry.computeVertexNormals();
-  geometry.computeBoundingSphere();
-  const ribbon = new THREE.Mesh(
-    geometry,
-    new THREE.MeshLambertMaterial({
-      color: 0x25364b,
-      map: textures.concrete,
-      flatShading: true,
-      side: THREE.DoubleSide,
-    }),
-  );
-  ribbon.name = "occupied-rooftop-foundations";
-  root.add(ribbon);
 
   const gleamGeometry = new THREE.BufferGeometry();
   gleamGeometry.setAttribute(
@@ -314,7 +245,6 @@ export function buildMetropolis(
   root.userData.trafficLanes = traffic.lanes;
   root.userData.arcadeParts = arcadeParts;
   root.userData.interchangeProgram = program;
-  root.userData.supports = supports;
   root.userData.sceneryInstances = [...batches.values()].reduce(
     (n, b) => n + b.parts.length,
     0,

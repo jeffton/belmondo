@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { makeTrack, TRACKS, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
+import { roadFrame, roadSurfaceEdge } from "../src/road-cross-section.ts";
 import {
   buildMetropolis,
   clearsMetropolisRoad,
@@ -57,7 +58,7 @@ test("VESPER architecture grounds on actual rendered terrain and clears banked h
     signMap,
   );
   const root = scene.getObjectByName("metropolis-districts");
-  const { volumes, supports, arcadeParts } = root.userData;
+  const { volumes, arcadeParts } = root.userData;
   assert(
     volumes.length > 150,
     `close inhabited frontage, not remote skyline: ${volumes.length}`,
@@ -105,16 +106,52 @@ test("VESPER architecture grounds on actual rendered terrain and clears banked h
         terrain.heightAt(part.center.x, part.center.z) - 1,
       );
   }
-  assert(
-    supports.length > 500,
-    "race deck has continuous load-bearing rooftop foundations",
-  );
-  for (const support of supports) {
-    for (let i = 0; i < 4; i++) {
-      const p = support.foot[i];
-      assert(Math.abs(p.y - (terrain.heightAt(p.x, p.z) - 1)) < 0.001);
-      assert(support.top[i].y > p.y);
+  const skyline = root.getObjectByName("occupied-rooftop-foundations");
+  const paving = root.getObjectByName("vesper-plaza-paving");
+  for (const mesh of skyline.children) {
+    const positions = mesh.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i += 4) {
+      for (const j of [1, 2]) {
+        const p = new THREE.Vector3().fromBufferAttribute(positions, i + j);
+        assert(
+          Math.abs(p.y - (terrain.heightAt(p.x, p.z) - 1)) < 0.001,
+          "every occupied podium has street-level footings",
+        );
+      }
+      assert(positions.getY(i) > positions.getY(i + 1));
     }
+  }
+  const ray = new THREE.Raycaster();
+  for (const [u, branch] of [
+    [0.09, 0],
+    [0.52, 0],
+    [0.75, 0],
+    [0.32, -1],
+    [0.32, 1],
+  ]) {
+    const frame = roadFrame(track, u * track.length, branch);
+    const side = branch || 1;
+    const crown = roadSurfaceEdge(frame, side);
+    for (const gap of [0.2, 12, 20]) {
+      const query = crown
+        .clone()
+        .addScaledVector(frame.right.clone().setY(0).normalize(), gap * side);
+      ray.set(query.clone().setY(crown.y + 30), new THREE.Vector3(0, -1, 0));
+      const [hit] = ray.intersectObject(paving, true);
+      assert(
+        hit && Math.abs(crown.y - hit.point.y) < 0.16,
+        `street paving actually meets the crown across the ${gap} m apron at ${u}/${branch}`,
+      );
+    }
+  }
+  for (const u of [0.3, 0.34]) {
+    const f = roadFrame(track, u * track.length, 1);
+    const beyond = roadSurfaceEdge(f, 1).addScaledVector(f.right, 8);
+    ray.set(beyond.clone().setY(f.p.y + 6), new THREE.Vector3(0, -1, 0));
+    assert(
+      !ray.intersectObject(paving, true).length,
+      "open skywalk between occupied blocks, no platform floating underneath it",
+    );
   }
   for (let i = 0; i < 500; i++) {
     const u = i / 500;

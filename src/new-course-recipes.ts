@@ -1,4 +1,5 @@
 import { isCoastLayout, type Track, type TrackFrame } from "./track.ts";
+import { VESPER_STREET_DATUM } from "./metropolis-course.ts";
 export interface CourseDistrict {
   name: string;
   u: number;
@@ -154,7 +155,7 @@ export function biomeLandHeight(
   if (recipe.biome === "metropolis") {
     // City street datum: the elevated course is carried by real architecture,
     // never an earth berm raised into the rooftop skyline.
-    return 12;
+    return VESPER_STREET_DATUM;
   }
   if (recipe.biome === "polar") {
     // Asymmetric enclosing ice ridges; the distant outer shelf drops to ocean.
