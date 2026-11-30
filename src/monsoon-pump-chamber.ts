@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import type { Track } from "./track.ts";
+import type { Track, TrackFrame } from "./track.ts";
+import { roadFrame, roadSurfaceEdge } from "./road-cross-section.ts";
+import { horizontalRoadRight } from "./roadside-placement.ts";
 import { buildSpillGate, SPILL_GATE_STATION } from "./monsoon-spill-gate.ts";
 import { MONSOON_LOW_RACE } from "./road-ground-profile.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
@@ -7,6 +9,13 @@ import {
   architecturalFooting,
   courseArchitecture,
 } from "./course-architecture.ts";
+
+export function monsoonLowRaceInnerEdge(track: Track, frame: TrackFrame) {
+  const paved = roadFrame(track, frame.u * track.length);
+  return roadSurfaceEdge(paved, 1)
+    .addScaledVector(horizontalRoadRight(paved), 1.6)
+    .setY(frame.p.y - 7);
+}
 
 /** A single pumping hall, race-side water race and two operational gate throats. */
 export function buildMonsoonPumpChamber(
@@ -61,8 +70,8 @@ export function buildMonsoonPumpChamber(
           f.width + offset,
         )
         .setY(f.p.y - 7);
-    const a = edge(s.a, 4),
-      b = edge(s.b, 4),
+    const a = monsoonLowRaceInnerEdge(track, s.a),
+      b = monsoonLowRaceInnerEdge(track, s.b),
       c = edge(s.b, 110),
       d = edge(s.a, 110);
     for (const p of [a, b, c, a, c, d]) waterVertices.push(...p.toArray());
@@ -71,8 +80,8 @@ export function buildMonsoonPumpChamber(
       bottom: environment.heightAt(channel.x, channel.z),
       road: s.p.y,
     });
-    for (const offset of [s.width + 3, s.width + 111]) {
-      const p = local(offset, 0);
+    const innerWall = a.clone().lerp(b, 0.5).addScaledVector(right, -1);
+    for (const p of [innerWall, local(s.width + 111, 0)]) {
       const foot = architecturalFooting(environment, p, 2, s.length, s.yaw);
       site.box(
         "concrete",

@@ -5,9 +5,18 @@ import {
   roadSurfaceEdge,
   type RoadSurfaceFrame,
 } from "./road-cross-section.ts";
-import { monsoonWaterEdge, roadStructure } from "./road-ground-profile.ts";
-import { roadFormationReserve } from "./road-formation-reserve.ts";
-import type { Track, TrackFrame } from "./track.ts";
+import {
+  monsoonWaterEdge,
+  monsoonWaterEdgeStations,
+  roadStructure,
+} from "./road-ground-profile.ts";
+import { bridgeEndProfile } from "./road-architecture.ts";
+import {
+  daylightReach,
+  roadFormationReserve,
+  type FormationTriangle,
+} from "./road-formation-reserve.ts";
+import type { Track } from "./track.ts";
 
 type Height = (x: number, z: number) => number;
 type GroundColor = (
@@ -21,59 +30,24 @@ interface EarthChunk {
   indices: number[];
 }
 
-const WIDTH = 40;
-const RESERVE_CELL = 72;
+type VergeRow = {
+  points: THREE.Vector3[];
+  retained: boolean;
+  median?: boolean;
+};
+type EarthClip = ReturnType<typeof roadFormationReserve>["clip"];
 
-function lowerRoadReserve(track: Track, stations: number[]) {
-  const bins = new Map<string, (TrackFrame & { branch: number })[]>();
-  for (const u of stations) {
-    if (track.gap(u)) continue;
-    const [start, end] = track.config.split;
-    for (const branch of u > start && u < end ? [-1, 1] : [0]) {
-      const frame = track.frame(u * track.length, branch);
-      const key = `${Math.floor(frame.p.x / RESERVE_CELL)}:${Math.floor(frame.p.z / RESERVE_CELL)}`;
-      let bin = bins.get(key);
-      if (!bin) bins.set(key, (bin = []));
-      bin.push({ ...frame, branch });
-    }
+const WIDTH = 40;
+function wetFlank(track: Track, u: number, side: number) {
+  if (!monsoonWaterEdge(track, u, side)) {
+    const distance = Math.min(
+      ...monsoonWaterEdgeStations(track, side).map(
+        (edge) => Math.abs(edge - u) * track.length,
+      ),
+    );
+    return THREE.MathUtils.smoothstep(25 - distance, 0, 25);
   }
-  return (
-    crest: THREE.Vector3,
-    normal: THREE.Vector3,
-    frame: RoadSurfaceFrame,
-  ) => {
-    const reach = WIDTH + 38;
-    let width = WIDTH;
-    for (
-      let x = Math.floor((crest.x - reach) / RESERVE_CELL);
-      x <= Math.floor((crest.x + reach) / RESERVE_CELL);
-      x++
-    )
-      for (
-        let z = Math.floor((crest.z - reach) / RESERVE_CELL);
-        z <= Math.floor((crest.z + reach) / RESERVE_CELL);
-        z++
-      )
-        for (const lower of bins.get(`${x}:${z}`) ?? []) {
-          const stationsApart = Math.abs(frame.u - lower.u);
-          if (
-            lower.p.y + 10 >= crest.y ||
-            (frame.branch === lower.branch &&
-              Math.min(stationsApart, 1 - stationsApart) * track.length < 50)
-          )
-            continue;
-          const dx = lower.p.x - crest.x,
-            dz = lower.p.z - crest.z;
-          const radius = lower.width + 8;
-          const ahead = dx * normal.x + dz * normal.z;
-          const aside = Math.abs(dx * normal.z - dz * normal.x);
-          if (aside >= radius) continue;
-          const reach = Math.sqrt(radius * radius - aside * aside);
-          if (ahead + reach < 0) continue;
-          width = Math.min(width, Math.max(0, ahead - reach));
-        }
-    return width;
-  };
+  return 1;
 }
 
 function verge(
@@ -82,83 +56,147 @@ function verge(
   side: number,
   branch: number,
   baseHeight: Height,
-  reserve: ReturnType<typeof lowerRoadReserve>,
+  reserve: ReturnType<typeof roadFormationReserve>,
   frontage: boolean,
-) {
+): VergeRow {
   const crest = roadSurfaceEdge(frame, side);
   const normal = new THREE.Vector3(frame.right.x, 0, frame.right.z)
     .normalize()
     .multiplyScalar(side);
-  let width = reserve(crest, normal, frame);
+  const water = wetFlank(track, frame.u, side);
+  const reach = reserve.reach(
+    crest,
+    normal,
+    daylightReach(track, frame, side, WIDTH, crest),
+    frame,
+  );
+  let { width } = reach;
+  if (water > 0) {
+    const [start, end] = track.config.sections.spillwayDive!;
+    const spillway =
+      frame.u >= start - 25 / track.length &&
+      frame.u <= end + 25 / track.length;
+    width = Math.min(
+      width,
+      THREE.MathUtils.lerp(WIDTH, spillway ? 1.35 : 1.1, water),
+    );
+  }
   if (branch && side === frame.innerSide && !frame.forkBoundary) {
     const other = roadFrame(track, frame.u * track.length, -branch);
     const opposed = roadSurfaceEdge(other, other.innerSide);
-    const gap = Math.max(0, opposed.clone().sub(crest).dot(normal));
+    const gap = opposed.clone().sub(crest).dot(normal);
     const across = Math.hypot(opposed.x - crest.x, opposed.z - crest.z);
     const sameLevel = Math.abs(crest.y - opposed.y) <= 6;
     if (
       !frame.connected &&
       !other.connected &&
       sameLevel &&
-      gap > 0 &&
+      across > 0 &&
       across < 28 &&
-      width >= across / 2 &&
       roadStructure(track, other.u, -branch) === "ground" &&
       !frontage
     ) {
       const median = crest.clone().lerp(opposed, 0.5);
-      median.y += across * 0.045;
-      return [0, 0.24, 0.53, 0.77, 1].map((t) => crest.clone().lerp(median, t));
+      // The splitter starts at lane grade and rises as the banks separate.
+      // A raised median at the needle would cut through the older joined lane.
+      const nose = (frame.p.y + other.p.y) / 2;
+      median.y = THREE.MathUtils.lerp(
+        nose,
+        median.y + across * 0.045,
+        THREE.MathUtils.smoothstep(across, 0, 8),
+      );
+      return {
+        points: [0, 0.24, 0.53, 0.77, 1].map((t) =>
+          crest.clone().lerp(median, t),
+        ),
+        retained: false,
+        median: true,
+      };
     }
-    if (Math.abs(frame.p.y - other.p.y) <= 12)
-      width = Math.min(width, gap * 0.48);
+    if (sameLevel) width = Math.min(width, Math.max(0, gap) * 0.5);
   }
-  if (width === 0) return Array.from({ length: 5 }, () => crest.clone());
+  if (width === 0)
+    return {
+      points: Array.from({ length: 5 }, () => crest),
+      retained: reach.retained,
+    };
   if (frontage) width = Math.min(width, 2.25);
   const outer = crest.clone().addScaledVector(normal, width);
   const terrainAtDaylight = baseHeight(outer.x, outer.z);
   const hillCut = terrainAtDaylight > crest.y + 2;
-  const rockLedge = width < 10 && crest.y - terrainAtDaylight > width * 1.5;
+  const drop = crest.y - terrainAtDaylight;
+  const shelf =
+    drop > 12 || (width < 2.6 && drop > 2) ? Math.min(2.6, width * 0.92) : 0;
   const points = [crest];
-  for (const fraction of [0.24, 0.53, 0.77, 1]) {
-    const p = crest.clone().addScaledVector(normal, width * fraction);
+  const fractions = shelf ? [0, 0.36, 0.7, 1] : [0.24, 0.53, 0.77, 1];
+  for (const fraction of fractions) {
+    const p = crest
+      .clone()
+      .addScaledVector(normal, THREE.MathUtils.lerp(shelf, width, fraction));
     const ground = baseHeight(p.x, p.z);
     const profile = hillCut
       ? Math.sin((fraction * Math.PI) / 2)
-      : THREE.MathUtils.smoothstep(fraction, rockLedge ? 0.24 : 0.05, 1);
-    const grade = THREE.MathUtils.lerp(crest.y, terrainAtDaylight, profile);
-    const join = THREE.MathUtils.smoothstep(fraction, 0.39, 0.95);
+      : THREE.MathUtils.smoothstep(fraction, 0.05, 1);
+    const grade = THREE.MathUtils.lerp(
+      crest.y - shelf * 0.22,
+      terrainAtDaylight,
+      profile,
+    );
+    const join = hillCut
+      ? THREE.MathUtils.smoothstep(fraction, 0.58, 1)
+      : THREE.MathUtils.smoothstep(fraction, 0.39, 0.95);
     p.y = THREE.MathUtils.lerp(grade, ground - 1.4, join);
     points.push(p);
   }
-  return points;
+  return { points, retained: reach.retained };
+}
+
+function wall(
+  chunk: EarthChunk,
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  c: THREE.Vector3,
+  d: THREE.Vector3,
+  outward: THREE.Vector3,
+  clear: EarthClip,
+) {
+  const facing = (b.z - a.z) * outward.x - (b.x - a.x) * outward.z;
+  const triangles: FormationTriangle[] =
+    facing >= 0
+      ? [
+          [a, b, c],
+          [a, c, d],
+        ]
+      : [
+          [a, c, b],
+          [a, d, c],
+        ];
+  for (const face of triangles) appendFragments(chunk, clear(face, true));
 }
 
 function closeAbutment(
   chunk: EarthChunk,
-  row: THREE.Vector3[],
+  row: readonly THREE.Vector3[],
   tangent: THREE.Vector3,
   direction: number,
   baseHeight: Height,
+  clear: EarthClip,
+  behindLip?: (p: THREE.Vector3) => THREE.Vector3,
 ) {
+  const outward = tangent.clone().multiplyScalar(direction);
   for (let i = 1; i < row.length; i++) {
-    const a = row[i - 1],
-      b = row[i];
+    const a = behindLip ? behindLip(row[i - 1]) : row[i - 1];
+    const b = behindLip ? behindLip(row[i]) : row[i];
     const bottom = (p: THREE.Vector3) =>
       p.clone().setY(Math.min(p.y, baseHeight(p.x, p.z) - 1));
     const c = bottom(b),
       d = bottom(a);
-    const across = b.clone().sub(a);
-    if (across.x * across.x + across.z * across.z < 1e-8) continue;
-    const first = chunk.positions.length / 3;
-    for (const p of [a, b, c, d]) chunk.positions.push(...p.toArray());
-    const facing = (across.z * tangent.x - across.x * tangent.z) * direction;
-    const indices = facing >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
-    chunk.indices.push(...indices.map((n) => first + n));
+    if ((b.x - a.x) ** 2 + (b.z - a.z) ** 2 > 1e-8)
+      wall(chunk, a, b, c, d, outward, clear);
   }
 }
 
-function writeRow(chunk: EarthChunk, row: THREE.Vector3[]) {
+function writeRow(chunk: EarthChunk, row: readonly THREE.Vector3[]) {
   const first = chunk.positions.length / 3;
   for (const p of row) chunk.positions.push(...p.toArray());
   return first;
@@ -169,16 +207,39 @@ function addFace(
   a: number,
   b: number,
   c: number,
-  face: readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3],
-  frame: RoadSurfaceFrame,
-  occupies: ReturnType<typeof roadFormationReserve>,
+  face: FormationTriangle,
+  clear: EarthClip,
+  median: boolean,
 ) {
   const [p, q, r] = face;
-  if (
-    (q.z - p.z) * (r.x - p.x) - (q.x - p.x) * (r.z - p.z) > 1e-8 &&
-    !occupies(face, frame)
-  )
+  if ((q.z - p.z) * (r.x - p.x) - (q.x - p.x) * (r.z - p.z) <= 1e-8) return;
+  const fragments = clear(face, false, median);
+  if (fragments[0] === face) {
     chunk.indices.push(a, b, c);
+    return;
+  }
+  appendFragments(chunk, fragments);
+}
+
+function appendFragments(chunk: EarthChunk, fragments: ReturnType<EarthClip>) {
+  for (const polygon of fragments) {
+    const first = writeRow(chunk, polygon);
+    for (let i = 1; i + 1 < polygon.length; i++)
+      chunk.indices.push(first, first + i, first + i + 1);
+  }
+}
+
+function launchPlane(track: Track, jump: number) {
+  const { right, tangent, p } = track.frame(jump * track.length);
+  const forward = new THREE.Vector3(-right.z, 0, right.x).normalize();
+  if (forward.dot(tangent) < 0) forward.negate();
+  return (point: THREE.Vector3) =>
+    point
+      .clone()
+      .addScaledVector(
+        forward,
+        -Math.max(point.clone().sub(p).dot(forward) + 0.015, 0),
+      );
 }
 
 /** The earthwork starts at the real tessellated road crown, not a parallel wall. */
@@ -190,13 +251,14 @@ export function buildRoadbed(
 ) {
   if (track.config.biome === "metropolis") return [];
   const { split, jump } = track.config;
+  const behindLip = jump === null ? undefined : launchPlane(track, jump);
   const stations = roadStations(track);
-  const reserve = lowerRoadReserve(track, stations);
-  const occupies = roadFormationReserve(track, stations);
+  const reserve = roadFormationReserve(track, stations);
+  const { clip: clear } = reserve;
   const chunks = new Map<string, EarthChunk>();
   const previous = new Map<
     number,
-    { station: number; row: THREE.Vector3[]; first: number; chunk: EarthChunk }
+    { station: number; row: VergeRow; first: number; chunk: EarthChunk }
   >();
   const participates = (u: number, branch: number) =>
     roadStructure(track, u, branch) === "ground";
@@ -233,18 +295,25 @@ export function buildRoadbed(
         [endCap, b, 1],
       ] as const) {
         if (!active) continue;
-        const span = [-1, 1].map((side) => roadSurfaceEdge(frame, side));
-        for (const point of span) point.y -= 0.12;
-        closeAbutment(chunk, span, frame.tangent, direction, baseHeight);
+        const span = bridgeEndProfile(frame);
+        for (const point of span) point.addScaledVector(frame.up, -0.12);
+        closeAbutment(
+          chunk,
+          span,
+          frame.tangent,
+          direction,
+          baseHeight,
+          clear,
+          direction > 0 && next === jump ? behindLip : undefined,
+        );
       }
       for (const side of [-1, 1]) {
-        if (monsoonWaterEdge(track, midpoint, side)) continue;
         if (branch && a.connected && b.connected && side === a.innerSide)
           continue;
         const key = branch * 4 + side;
         const preceding = previous.get(key);
         const cached = preceding?.station === i ? preceding : null;
-        const start =
+        const startRow =
           cached?.row ??
           verge(
             track,
@@ -255,7 +324,7 @@ export function buildRoadbed(
             reserve,
             hasFrontage(u, branch, side),
           );
-        const end = verge(
+        const endRow = verge(
           track,
           b,
           side,
@@ -264,12 +333,47 @@ export function buildRoadbed(
           reserve,
           hasFrontage(next, branch, side),
         );
+        const start = startRow.points,
+          end = endRow.points;
         const startIndex =
           cached?.chunk === chunk ? cached.first : writeRow(chunk, start);
         const endIndex = writeRow(chunk, end);
-        previous.set(key, { station: i + 1, row: end, first: endIndex, chunk });
-        if (startCap) closeAbutment(chunk, start, a.tangent, -1, baseHeight);
-        if (endCap) closeAbutment(chunk, end, b.tangent, 1, baseHeight);
+        previous.set(key, {
+          station: i + 1,
+          row: endRow,
+          first: endIndex,
+          chunk,
+        });
+        if (startCap)
+          closeAbutment(chunk, start, a.tangent, -1, baseHeight, clear);
+        if (endCap)
+          closeAbutment(
+            chunk,
+            end,
+            b.tangent,
+            1,
+            baseHeight,
+            clear,
+            next === jump ? behindLip : undefined,
+          );
+        if (startRow.retained || endRow.retained) {
+          const [p, q] = [start[0], end[0]];
+          const foot = (
+            point: THREE.Vector3,
+            frame: RoadSurfaceFrame,
+            active: boolean,
+          ) => point.clone().addScaledVector(frame.up, active ? -5 : 0);
+          wall(
+            chunk,
+            p,
+            q,
+            foot(q, b, endRow.retained),
+            foot(p, a, startRow.retained),
+            a.right.clone().multiplyScalar(side),
+            clear,
+          );
+        }
+        const median = !!(startRow.median || endRow.median);
         for (let k = 0; k + 1 < start.length; k++) {
           const top = startIndex + k,
             bottom = endIndex + k;
@@ -278,11 +382,27 @@ export function buildRoadbed(
             r = end[k],
             s = end[k + 1];
           if (side < 0) {
-            addFace(chunk, top, top + 1, bottom, [p, q, r], a, occupies);
-            addFace(chunk, top + 1, bottom + 1, bottom, [q, s, r], a, occupies);
+            addFace(chunk, top, top + 1, bottom, [p, q, r], clear, median);
+            addFace(
+              chunk,
+              top + 1,
+              bottom + 1,
+              bottom,
+              [q, s, r],
+              clear,
+              median,
+            );
           } else {
-            addFace(chunk, top, bottom, top + 1, [p, r, q], a, occupies);
-            addFace(chunk, top + 1, bottom, bottom + 1, [q, r, s], a, occupies);
+            addFace(chunk, top, bottom, top + 1, [p, r, q], clear, median);
+            addFace(
+              chunk,
+              top + 1,
+              bottom,
+              bottom + 1,
+              [q, r, s],
+              clear,
+              median,
+            );
           }
         }
       }
@@ -294,7 +414,9 @@ export function buildRoadbed(
       uv = [];
     const color = new THREE.Color();
     for (let i = 0; i < positions.length; i += 3) {
-      const [x, y, z] = positions.slice(i, i + 3);
+      const x = Math.fround(positions[i]),
+        y = Math.fround(positions[i + 1]),
+        z = Math.fround(positions[i + 2]);
       colorAt(x, y, z, color);
       colors.push(color.r, color.g, color.b);
       uv.push(x / 45, z / 45);

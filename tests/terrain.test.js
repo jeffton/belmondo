@@ -4,11 +4,16 @@ import * as THREE from "three";
 import { makeTrack, TRACKS, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain, groundedGeometryOffset } from "../src/terrain.ts";
 import { roadStructure } from "../src/road-ground-profile.ts";
+import {
+  localClearance,
+  terrainOverRoad,
+} from "./helpers/visual-road-clearance.js";
 
 for (const [index, config] of TRACKS.entries()) {
   test(`${config.name}: land meets the course without entering either real route or its jump`, () => {
     const track = makeTrack(index),
-      terrain = createTerrain(track);
+      terrain = createTerrain(track),
+      formation = terrainOverRoad(terrain);
     let close = 0,
       total = 0;
     for (let i = 0; i < 900; i++) {
@@ -19,15 +24,16 @@ for (const [index, config] of TRACKS.entries()) {
         : [0]) {
         const f = track.frame(u * track.length, branch),
           bounds = track.bounds(u * track.length, branch);
+        const structure = roadStructure(track, u, branch);
         for (const t of [0.025, 0.25, 0.5, 0.75, 0.975]) {
           const x = THREE.MathUtils.lerp(bounds.clipMin, bounds.clipMax, t);
           const p = f.p.clone().addScaledVector(f.right, x);
-          const gap = p.y - terrain.heightAt(p.x, p.z);
+          const gap = localClearance(terrain, formation, p, structure);
           assert(
             gap > 3.5,
             `land enters deck underside at ${u}/${branch}/${x}: ${gap}`,
           );
-          if (roadStructure(track, u, branch) !== "bridge") {
+          if (structure !== "bridge") {
             total++;
             if (gap < 12) close++;
           }
@@ -78,24 +84,24 @@ for (const [index, config] of TRACKS.entries()) {
       );
       const from = new THREE.Vector3(x, y + 20, z),
         to = new THREE.Vector3(x, y - 20, z);
-      const sweep = terrain.sweepSurface(from, to, 1.1);
+      const sweep = terrain.sweepVisualSurface(from, to, 1.1);
       assert(sweep && sweep.normal.y > 0);
       assert(Math.abs(sweep.point.y - y) < 0.0001);
       assert(
         Math.abs(from.clone().lerp(to, sweep.fraction).y - (y + 1.1)) < 0.0001,
       );
       assert.equal(
-        terrain.sweepSurface(from, new THREE.Vector3(x, y + 3, z), 1.1),
+        terrain.sweepVisualSurface(from, new THREE.Vector3(x, y + 3, z), 1.1),
         null,
       );
       assert(
-        terrain.sweepSurface(to, to, 1.1),
+        terrain.sweepVisualSurface(to, to, 1.1),
         "starting inside visible land is an impact",
       );
     }
     const outside = new THREE.Vector3(terrain.extent + 1, 200, 0);
     assert.equal(
-      terrain.sweepSurface(outside, outside.clone().setY(-100), 1.1),
+      terrain.sweepVisualSurface(outside, outside.clone().setY(-100), 1.1),
       null,
       "no invisible collision plane outside rendered land",
     );
@@ -111,7 +117,7 @@ for (const [index, config] of TRACKS.entries()) {
         const y = Math.max(left, right) + 3;
         const from = new THREE.Vector3(x - 2 * terrain.step, y, z),
           to = new THREE.Vector3(x + 2 * terrain.step, y, z);
-        const sweep = terrain.sweepSurface(from, to, 1.1);
+        const sweep = terrain.sweepVisualSurface(from, to, 1.1);
         assert(
           sweep && sweep.fraction > 0 && sweep.fraction < 1,
           "a fast sweep hits an intermediate ridge even when both endpoints clear ground",
@@ -190,7 +196,13 @@ test("banked earthworks follow both actual deck edges instead of a flat centreli
         u: s / 1000,
         branch,
       }),
-      bounds: () => ({ clipMin: -19, clipMax: 19 }),
+      bounds: () => ({
+        clipMin: -19,
+        clipMax: 19,
+        railMinHeight: 2.4,
+        railMaxHeight: 2.4,
+      }),
+      curvature: () => 0,
       gap: () => false,
     };
     const terrain = createTerrain(track);
@@ -209,7 +221,7 @@ test("banked earthworks follow both actual deck edges instead of a flat centreli
   }
 });
 
-test("Solar's continuous rock cuttings occupy both approaches in the rendered collision terrain", () => {
+test("Solar's continuous rock cuttings occupy both approaches in the rendered terrain", () => {
   const track = makeTrack(TRACK_INDEX.SOLAR);
   const terrain = createTerrain(track);
   const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -246,14 +258,14 @@ test("Solar's continuous rock cuttings occupy both approaches in the rendered co
           hit && Math.abs(hit.point.y - height) < 0.0001,
           "authored rock relief must be the actual rendered heightfield",
         );
-        const sweep = terrain.sweepSurface(
+        const sweep = terrain.sweepVisualSurface(
           p.clone().setY(height + 20),
           p.clone().setY(height - 20),
           1.1,
         );
         assert(
           sweep && Math.abs(sweep.point.y - height) < 0.0001,
-          "authored rock relief must also stop physical sweeps",
+          "the visual sweep must resolve the rendered slope",
         );
       }
       const crest = f.p.clone().addScaledVector(right, side * (f.width + 110));

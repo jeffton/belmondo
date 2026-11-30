@@ -6,6 +6,8 @@ import {
   type RoadSurfaceFrame,
 } from "./road-cross-section.ts";
 import { roadStructure } from "./road-ground-profile.ts";
+import { bridgeEndProfile } from "./road-architecture.ts";
+import { daylightReach } from "./road-formation-reserve.ts";
 import type { Track } from "./track.ts";
 import { VESPER_DISTRICTS } from "./vesper-districts.ts";
 import { VESPER_STREET_DATUM } from "./metropolis-course.ts";
@@ -83,17 +85,19 @@ function apron(
   const [, left, right] = district
     ? districtFinish[district.name]
     : finishBoulevard;
-  const reach = side < 0 ? left : right;
+  const reach = daylightReach(track, f, side, side < 0 ? left : right, crown);
   const horizontal = f.right.clone().setY(0).normalize().multiplyScalar(side);
   if (other && side === f.innerSide) {
     if (f.connected || f.forkBoundary) return [crown, crown];
     const across = roadSurfaceEdge(other, other.innerSide).sub(crown);
     const gap = across.dot(horizontal);
-    if (gap <= 0) return [crown, crown];
-    const fraction = Math.min(0.5, reach / gap);
-    const rim = crown.clone().addScaledVector(across, fraction);
-    rim.y = crown.y;
-    return [crown, rim];
+    if (Math.abs(across.y) < 6) {
+      if (gap <= 0) return [crown, crown];
+      const fraction = Math.min(0.5, reach / gap);
+      const rim = crown.clone().addScaledVector(across, fraction);
+      rim.y = crown.y;
+      return [crown, rim];
+    }
   }
   return [crown, crown.clone().addScaledVector(horizontal, reach)];
 }
@@ -147,14 +151,16 @@ function buildPodium(track: Track) {
         const frame = rows[end][j];
         const cut = [
           ends[end][0],
-          roadSurfaceEdge(frame, -1),
-          roadSurfaceEdge(frame, 1),
+          ...bridgeEndProfile(frame).map((point) =>
+            point.addScaledVector(frame.up, -0.12),
+          ),
           ends[end][1],
         ];
         for (let k = 1; k < cut.length; k++) {
           const l = cut[k - 1],
             r = cut[k];
-          quad(wall, [l, ground(l), ground(r), r], masonry, true);
+          if (l.distanceToSquared(r) > 1e-8)
+            quad(wall, [l, ground(l), ground(r), r], masonry, true);
         }
       }
     }

@@ -10,6 +10,10 @@ import {
 } from "../src/road-cross-section.ts";
 import { roadStructure } from "../src/road-ground-profile.ts";
 import { createTerrain } from "../src/terrain.ts";
+import {
+  localClearance,
+  terrainOverRoad,
+} from "./helpers/visual-road-clearance.js";
 
 const profiles = [
   [TRACK_INDEX.COAST, 0.64, 1],
@@ -37,6 +41,7 @@ function crownProbe(track, u, branch, side) {
 function assertDeckClear(track, terrain) {
   const stations = roadStations(track);
   const { split, jump } = track.config;
+  const formation = terrainOverRoad(terrain);
   for (let i = 1; i < stations.length; i++) {
     const start = stations[i - 1],
       end = stations[i],
@@ -59,10 +64,15 @@ function assertDeckClear(track, terrain) {
             .add(q)
             .add(r)
             .multiplyScalar(1 / 3);
-          const height = terrain.heightAt(centroid.x, centroid.z);
+          const clearance = localClearance(
+            terrain,
+            formation,
+            centroid,
+            roadStructure(track, u, branch),
+          );
           assert(
-            height - centroid.y < (strip.bankSide ? 0.025 : -3.5),
-            `earth enters emitted roadway at ${u}/${branch}/${strip.bankSide}: ${height - centroid.y}m`,
+            clearance > (strip.bankSide ? -0.025 : 3.5),
+            `earth enters emitted roadway at ${u}/${branch}/${strip.bankSide}: ${clearance}m`,
           );
         }
       }
@@ -146,6 +156,15 @@ for (const [index, bridge, spanMiddle, branch, side, opening] of [
     const ray = new THREE.Raycaster(from, forward, 0, 4);
     const cap = ray.intersectObjects(meshes)[0];
     const sweep = terrain.sweepVisualSurface(from, to, 0);
+    for (const depth of [2.15, 2.8, 3.5]) {
+      const belowSoffit = midpoint.clone().addScaledVector(face.up, -depth);
+      ray.set(belowSoffit.clone().addScaledVector(forward, -2), forward);
+      ray.far = 4;
+      assert(
+        ray.intersectObjects(meshes).length > 0,
+        `a slit separates shell and terrain abutment at ${depth} m`,
+      );
+    }
     assert(
       cap && sweep,
       "the abutment must stop horizontal sweeps at its visible face",

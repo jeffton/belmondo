@@ -4,7 +4,10 @@ import * as THREE from "three";
 import { makeTrack, TRACK_INDEX, TRACKS } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { buildWhiteoutObservatory } from "../src/whiteout-observatory.ts";
-import { buildMonsoonPumpChamber } from "../src/monsoon-pump-chamber.ts";
+import {
+  buildMonsoonPumpChamber,
+  monsoonLowRaceInnerEdge,
+} from "../src/monsoon-pump-chamber.ts";
 import { buildDamRaceway } from "../src/dam-raceway.ts";
 import { withDoubleSidedMeshes } from "./mesh-raycast.js";
 import {
@@ -217,11 +220,17 @@ test("MONSOON visible low water race, retained depth and gate carriage are actua
   for (let u = 0.27; u < 0.545; u += 0.003) {
     const f = track.frame(u * track.length);
     const right = new THREE.Vector3(f.tangent.z, 0, -f.tangent.x).normalize();
-    for (const offset of [5, 20, 40, 60, 80, 109]) {
-      const p = f.p
+    const inner = monsoonLowRaceInnerEdge(track, f).addScaledVector(
+      right,
+      0.45,
+    );
+    const wetted = [20, 40, 60, 80, 109].map((offset) =>
+      f.p
         .clone()
         .addScaledVector(right, f.width + offset)
-        .setY(f.p.y - 7);
+        .setY(f.p.y - 7),
+    );
+    for (const p of [inner, ...wetted]) {
       assert(
         terrain.heightAt(p.x, p.z) < p.y - 1,
         "complete low race is excavated below its waterline",
