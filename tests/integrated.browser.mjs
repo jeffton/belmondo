@@ -7,6 +7,7 @@ import { LAPS_BY_CLASS } from "../src/race.ts";
 import { localRecordKey } from "../src/records.ts";
 import { goToSetupStage } from "./helpers/setup-menu.mjs";
 import { installDriveClock } from "./helpers/drive-clock.mjs";
+import { verifyResultSheet } from "./helpers/drive-results.mjs";
 import { motionSample, validateMotion } from "./helpers/drive-motion.mjs";
 import {
   driveProfile,
@@ -679,25 +680,31 @@ async function drive() {
   report.cases.push(evidence);
   try {
     while (true) {
-      const { frames, usedHeap } = await budget.run("render step", () =>
-        page.evaluate(() => ({
-          frames: window.qaDriveClock.advance(2),
-          usedHeap: performance.memory?.usedJSHeapSize,
-        })),
+      const { frames, usedHeap, resultRecords } = await budget.run(
+        "render step",
+        () =>
+          page.evaluate(() => {
+            const frames = window.qaDriveClock.advance(2);
+            const resultRecords =
+              frames.at(-1).state === "results"
+                ? localStorage.getItem("nv-records")
+                : null;
+            return {
+              frames,
+              usedHeap: performance.memory?.usedJSHeapSize,
+              resultRecords,
+            };
+          }),
       );
       jsHeapBytes = usedHeap;
       t = frames.at(-1);
-      if (t.state === "results")
-        evidence.records = await budget.run("result storage", () =>
-          page.evaluate(() => JSON.parse(localStorage.getItem("nv-records"))),
-        );
+      const adjacent = [motionTrace.at(-1), ...frames.map(motionSample)];
+      motionTrace.push(...adjacent.slice(1));
+      if (resultRecords !== null) evidence.records = JSON.parse(resultRecords);
       validateLayout(t, track);
-      for (const frame of frames) {
-        const previous = motionTrace.at(-1);
-        const current = motionSample(frame);
-        motionTrace.push(current);
-        if (previous) validateMotion(previous, current, track, frameInterval);
-      }
+      for (let i = 1; i < adjacent.length; i++)
+        if (adjacent[i - 1])
+          validateMotion(adjacent[i - 1], adjacent[i], track, frameInterval);
       if (
         t.state === "results" ||
         (!fullRun && t.lap > targetLaps) ||
@@ -908,17 +915,7 @@ async function drive() {
   }
   let records;
   if (fullRun) {
-    for (let lap = 1; lap <= targetLaps; lap++)
-      await expect(page.locator("#result-data")).toContainText(`LAP / ${lap}`);
-    const rows = page.locator("#result-data .result-line");
-    await expect(rows.filter({ hasText: "CLASS" })).toContainText(
-      classSpec.name,
-    );
-    await expect(rows.filter({ hasText: "LAP /" })).toHaveCount(targetLaps);
-    await expect(
-      rows.filter({ hasText: "TOTAL TIME" }).locator(".new-record-mark"),
-    ).toHaveText("NEW RECORD");
-    evidence.resultText = await page.locator("#result-data").innerText();
+    evidence.resultText = await verifyResultSheet(page, classSpec, targetLaps);
     await capture(`${targetLaps}-lap-results`);
     for (const [label, viewport] of [
       ["landscape", { width: 844, height: 390 }],
