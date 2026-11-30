@@ -146,6 +146,13 @@ export const NEW_COURSES: TrackConfig[] = [
     gapLength: null,
     ramp: null,
     tunnel: null,
+    homeStraight: {
+      approach: 0.91,
+      departure: 0.112,
+      runIn: 220,
+      heading: 23,
+      venueLength: 300,
+    },
     sections: {
       finishStraight: [0.96, 1.04],
       runway: null,
@@ -188,6 +195,13 @@ export const NEW_COURSES: TrackConfig[] = [
     ramp: null,
     tunnel: [0.81, 0.9],
     tunnelBranches: [-1],
+    homeStraight: {
+      approach: 0.947,
+      departure: 0.074,
+      runIn: 150,
+      heading: -17,
+      venueLength: 206,
+    },
     sections: {
       finishStraight: [0.96, 1.04],
       runway: null,
@@ -239,6 +253,13 @@ export const NEW_COURSES: TrackConfig[] = [
     gapLength: 0.014,
     ramp: { start: 0.52, height: 10, length: 0.018 },
     tunnel: null,
+    homeStraight: {
+      approach: 0.955,
+      departure: 0.112,
+      runIn: 170,
+      heading: -13,
+      venueLength: 245,
+    },
     sections: {
       finishStraight: [0.96, 1.04],
       runway: [0.46, 0.65],

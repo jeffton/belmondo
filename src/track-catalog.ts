@@ -148,6 +148,13 @@ export const TRACKS: TrackConfig[] = [
     ],
     ramp: { start: 0.811, height: 12, length: 0.009 },
     gapLength: 0.009,
+    homeStraight: {
+      approach: 0.925,
+      departure: 0.094,
+      runIn: 255,
+      heading: -23,
+      venueLength: 351,
+    },
     sections: {
       finishStraight: [0.955, 1.045],
       runway: [0.77, 0.9],
@@ -206,6 +213,13 @@ export const TRACKS: TrackConfig[] = [
     ],
     ramp: { start: 0.631, height: 8, length: 0.009 },
     gapLength: 0.0075,
+    homeStraight: {
+      approach: 0.957,
+      departure: 0.107,
+      runIn: 205,
+      heading: -14,
+      venueLength: 269,
+    },
     sections: {
       finishStraight: [0.955, 1.045],
       runway: [0.59, 0.72],
@@ -239,6 +253,13 @@ export const TRACKS: TrackConfig[] = [
     ],
     ramp: { start: 0.471, height: 8, length: 0.009 },
     gapLength: 0.008,
+    homeStraight: {
+      approach: 0.937,
+      departure: 0.105,
+      runIn: 240,
+      heading: 35,
+      venueLength: 336,
+    },
     sections: {
       finishStraight: [0.955, 1.045],
       runway: [0.46, 0.555],

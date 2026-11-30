@@ -330,12 +330,9 @@ async function finishFixture() {
       f.world.setupRacers(race, f.CRAFT);
       if (!loading) complete();
       await loaded;
-      const p = race.player,
-        road = track.frame(
-          track.length * (track.config.sections.finishStraight[0] - 0.01),
-        );
-      p.s = p.contactS =
-        track.length * (track.config.sections.finishStraight[0] - 0.01);
+      const p = race.player;
+      p.s = p.contactS = track.finishStraightStartS - 50;
+      const road = track.frame(p.s);
       p.position.copy(road.p).addScaledVector(road.up, 2.2);
       p.yaw = Math.atan2(road.tangent.x, road.tangent.z);
       p.speed = 100;
@@ -354,14 +351,16 @@ async function finishFixture() {
         instances,
         checkerRange: district.getObjectByName("finish-straight-checker")
           .userData.range,
-        finishStraight: track.config.sections.finishStraight,
-        method:
-          "isolated real World/Race placements derived from finishStraight; not driven",
+        gridRange: [
+          track.finishGridStartS / track.length,
+          track.finishS / track.length,
+        ],
+        method: "isolated real World/Race placements; not driven",
       };
     }, course);
     expect(state.district).toBe(true);
     expect(state.instances).toBeGreaterThan(0);
-    expect(state.checkerRange).toEqual(state.finishStraight);
+    expect(state.checkerRange).toEqual(state.gridRange);
     for (const [pose, ratio] of [
       ["approach", -1],
       ["middle", 0.5],
@@ -369,17 +368,18 @@ async function finishFixture() {
     ]) {
       await page.evaluate(
         ({ pose, ratio }) => {
-          const f = window.finishFixture,
-            [start, end] = f.track.config.sections.finishStraight;
-          const u =
+          const f = window.finishFixture;
+          const start = f.track.finishGridStartS;
+          const end = f.track.finishS;
+          const s =
             pose === "approach"
-              ? start - 0.01
+              ? f.track.finishStraightStartS - 50
               : pose === "end"
-                ? end - 0.005
+                ? end - 20
                 : start + (end - start) * ratio;
-          const road = f.track.frame(f.track.length * u),
+          const road = f.track.frame(s),
             p = f.race.player;
-          p.s = p.contactS = f.track.length * u;
+          p.s = p.contactS = s;
           p.position.copy(road.p).addScaledVector(road.up, 2.2);
           p.yaw = Math.atan2(road.tangent.x, road.tangent.z);
           f.world.cameraReady = false;

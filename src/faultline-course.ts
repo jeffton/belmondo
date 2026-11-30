@@ -113,6 +113,13 @@ export const FAULTLINE_COURSE: TrackConfig = {
     { start: 0.515, fullStart: 0.54, fullEnd: 0.76, end: 0.8, width: 19 },
     { start: 0.85, fullStart: 0.875, fullEnd: 0.91, end: 0.94, width: 19 },
   ],
+  homeStraight: {
+    approach: 0.949,
+    departure: 0.08,
+    runIn: 305,
+    heading: 21,
+    venueLength: 395,
+  },
   sections: {
     finishStraight: [0.965, 1.035],
     runway: [0.37, 0.46],

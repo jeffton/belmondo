@@ -158,14 +158,13 @@ for (const [index, config] of TRACKS.entries()) {
       getFinishDistrictLayout(track).length,
       "crowd rendering stays instanced per cullable straight section",
     );
-    const [start, end] = config.sections.finishStraight;
+    const start = track.finishGridStartS;
+    const end = track.finishS;
     const checker = scene.getObjectByName("finish-straight-checker");
     assert(checker, "checkers belong in the road, not only on finish signs");
     const ray = new THREE.Raycaster();
     for (let i = 0; i < 9; i++) {
-      const f = track.frame(
-        (start + ((i + 0.3) * (end - start)) / 9) * track.length,
-      );
+      const f = track.frame(start + ((i + 0.3) * (end - start)) / 9);
       ray.set(
         f.p.clone().add(new THREE.Vector3(0, 10, 0)),
         new THREE.Vector3(0, -1, 0),
@@ -173,9 +172,18 @@ for (const [index, config] of TRACKS.entries()) {
       const hit = ray.intersectObject(checker)[0];
       assert(
         hit && Math.abs(hit.point.y - f.p.y - 0.035) < 0.02,
-        "checkerboard must follow the entire actual finishing straight, including across the timing seam",
+        "checkerboard follows every grid row and ends at the timing plane",
       );
     }
+    ray.set(
+      track.frame(start - 5).p.add(new THREE.Vector3(0, 10, 0)),
+      new THREE.Vector3(0, -1, 0),
+    );
+    assert.equal(
+      ray.intersectObject(checker).length,
+      0,
+      "approach asphalt stays unpainted",
+    );
     let crowdTriangles = 0;
     scene.traverse((object) => {
       if (object.name === "spectators")

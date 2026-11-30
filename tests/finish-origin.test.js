@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { makeTrack, TRACKS } from "../src/track.ts";
+import { makeTrack, TRACKS, mod } from "../src/track.ts";
+import { buildTrackPath } from "../src/track-path.ts";
+import { contactHull, writeCraftVertices } from "../src/contacts.ts";
 import { Race } from "../src/race.ts";
+import { SPEED_CLASSES } from "../src/speed-classes.ts";
 import {
   buildTimingStripe,
   getFinishDistrictLayout,
@@ -19,36 +22,101 @@ function place(racer, track, s, speed = 0) {
   racer.speed = speed;
 }
 
-for (let course = 0; course < TRACKS.length; course++) {
-  test(`${TRACKS[course].name}: actual timing plane ends the full spectator straight`, () => {
+function centerline(path, s, branch = 0) {
+  const sample = (mod(s, path.length) / path.length) * path.count;
+  const i = Math.floor(sample);
+  const frames = path.routes[branch];
+  return frames[i].p.clone().lerp(frames[i + 1].p, sample - i);
+}
+
+function nearStraightLength(point, finishS) {
+  const axis = point(finishS - 10)
+    .sub(point(finishS - 30))
+    .normalize();
+  const isStraight = (s) =>
+    point(s + 4)
+      .sub(point(s - 4))
+      .normalize()
+      .angleTo(axis) <=
+    Math.PI / 180;
+  let start = finishS - 20;
+  let end = start;
+  while (isStraight(start - 1)) start--;
+  while (isStraight(end + 1)) end++;
+  let length = 0;
+  let previous = point(start);
+  for (let s = start + 1; s <= end; s++) {
+    const current = point(s);
+    length += previous.distanceTo(current);
+    previous = current;
+  }
+  return length;
+}
+
+test("all circuits paint the same physical depth of starting grid", () => {
+  const lengths = TRACKS.map((_, course) => {
     const track = makeTrack(course);
-    const [start, end] = track.config.sections.finishStraight;
+    return track
+      .frame(track.finishGridStartS)
+      .p.distanceTo(track.frame(track.finishS).p);
+  });
+  assert(Math.max(...lengths) - Math.min(...lengths) < 1e-5);
+});
+
+for (let course = 0; course < TRACKS.length; course++) {
+  test(`${TRACKS[course].name}: the shorter alignment joins retained geometry at the original timing point`, () => {
+    const track = makeTrack(course);
+    const { homeStraight, ...sourceConfig } = TRACKS[course];
+    const before = buildTrackPath(sourceConfig);
     const line = track.frame(track.finishS);
-    const endpoint = track.frame(end * track.length);
-    assert(line.p.distanceTo(endpoint.p) < 1e-8);
-    const axis = endpoint.p
-      .clone()
-      .sub(track.frame(start * track.length).p)
-      .normalize();
+    assert.equal(track.length, before.length);
+    assert.equal(
+      track.finishS,
+      (sourceConfig.sections.finishStraight[1] - 1) * before.length,
+    );
+    assert(line.p.distanceTo(centerline(before, track.finishS)) < 1e-7);
+    const start = track.frame(track.finishStraightStartS).p;
+    const axis = line.p.clone().sub(start).normalize();
     assert(line.tangent.dot(axis) > 0.999);
-    // The full authored stand district remains upstream, including the portion
-    // after the former timing origin. No scenery or route station is rotated.
+    const previousLength = nearStraightLength(
+      (s) => centerline(before, s),
+      track.finishS,
+    );
+    const newLength = nearStraightLength(
+      (s) => track.frame(s).p,
+      track.finishS,
+    );
+    assert(
+      newLength < previousLength * 0.7,
+      `physical tangent: ${newLength.toFixed(1)} m vs ${previousLength.toFixed(1)} m`,
+    );
+    for (let i = 1; i < before.count; i += 13) {
+      const u = i / before.count;
+      if (u <= homeStraight.departure || u >= homeStraight.approach) continue;
+      for (const branch of [-1, 0, 1]) {
+        const s = u * before.length;
+        assert(
+          track.frame(s, branch).p.distanceTo(centerline(before, s, branch)) <
+            1e-7,
+        );
+      }
+    }
     for (const stand of getFinishDistrictLayout(track))
       assert(stand.center.clone().sub(line.p).dot(axis) < 0);
     const stripe = buildTimingStripe(new THREE.Group(), track);
     assert.equal(stripe.userData.finishS, track.finishS);
     const vertices = stripe.geometry.attributes.position;
-    let before = false,
-      after = false;
+    let stripeBefore = false,
+      stripeAfter = false;
     for (let i = 0; i < vertices.count; i++) {
       const distance = new THREE.Vector3()
         .fromBufferAttribute(vertices, i)
         .sub(line.p)
         .dot(axis);
-      before ||= distance < -1;
-      after ||= distance > 1;
+      stripeBefore ||= distance < -1;
+      stripeAfter ||= distance > 1;
     }
-    assert(before && after, "crisp stripe straddles the real crossing plane");
+    assert(stripeBefore && stripeAfter, "crisp stripe straddles the real crossing plane");
     stripe.geometry.dispose();
     stripe.material.dispose();
     assert(track.config.layoutId.endsWith("-finish-end"));
@@ -56,7 +124,25 @@ for (let course = 0; course < TRACKS.length; course++) {
 
   test(`${TRACKS[course].name}: all class grids launch upstream without a false opening lap`, () => {
     const track = makeTrack(course);
-    for (let speedClass = 0; speedClass < 3; speedClass++) {
+    for (let speedClass = 0; speedClass < SPEED_CLASSES.length; speedClass++) {
+      const line = track.frame(track.finishS);
+      for (let craft = 0; craft < 3; craft++) {
+        const grid = new Race(track, craft, "race", speedClass);
+        for (const racer of grid.racers) {
+          const hull = contactHull(racer.craft).points.map(
+            () => new THREE.Vector3(),
+          );
+          writeCraftVertices(racer, hull);
+          for (const point of hull) {
+            point.add(racer.position).sub(line.p);
+            assert(point.dot(line.tangent) < 0);
+            assert(
+              point.dot(line.tangent) > track.finishGridStartS - track.finishS,
+            );
+            assert(Math.abs(point.dot(line.right)) < line.width);
+          }
+        }
+      }
       const race = new Race(track, 0, "race", speedClass);
       for (const racer of race.racers) {
         const gridSlot = racer.id === 0 ? 7 : racer.id - 1;

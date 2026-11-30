@@ -3,6 +3,7 @@ import { RAIL_PROFILE } from "./rail-profile.ts";
 import { TRACKS, isCoastLayout } from "./track-catalog.ts";
 import { clamp, mod } from "./track-math.ts";
 import { buildTrackPath } from "./track-path.ts";
+import type { HomeStraightPlan } from "./home-straight.ts";
 
 export {
   TRACKS,
@@ -63,6 +64,7 @@ export interface TrackConfig {
   tunnelBranches?: number[];
   banks?: number[][];
   sections: TrackSections;
+  homeStraight?: HomeStraightPlan;
   rhythm?: { start: number; end: number; offset: number }[];
   returnRoute?: {
     start: number;
@@ -117,6 +119,9 @@ export interface Track {
   config: TrackConfig;
   length: number;
   finishS: number;
+  finishStraightStartS: number;
+  finishGridStartS: number;
+  finishVenueStartS: number;
   physicalLengths: Record<string, number>;
   physicalLength: number;
   frame(s: number, branch?: number): TrackFrame;
@@ -298,11 +303,22 @@ export function makeTrack(index: number): Track {
   }
   // Authored stations stay fixed: scenery, forks and physical geometry do not
   // rotate when the timing origin moves to the downstream end of the straight.
-  const finishS = (config.sections.finishStraight[1] - 1) * length;
+  const [approach, line] = config.sections.finishStraight;
+  const finishS = (line - 1) * length;
+  const previousStraightStartS = (approach - 1) * length;
+  const plan = config.homeStraight;
+  // The chequered grid identifies the starting field; the asphalt run-in and
+  // spectator architecture can continue beyond it in different ways.
+  const gridPaintDepth = 108;
   const track = {
     config,
     length,
     finishS,
+    finishStraightStartS: plan ? finishS - plan.runIn : previousStraightStartS,
+    finishGridStartS: plan ? finishS - gridPaintDepth : previousStraightStartS,
+    finishVenueStartS: plan
+      ? finishS - plan.venueLength
+      : previousStraightStartS,
     physicalLengths,
     physicalLength: physicalLengths[0],
     frame,

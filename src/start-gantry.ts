@@ -273,10 +273,10 @@ export function buildStartGantry(
         // Announce the lap entered at this line throughout the authored home
         // straight's incoming leg. Unwrapped, gate-earned progression keeps the
         // initial grid and outgoing leg on lap 1, not prematurely on lap 2.
-        const straightStart = track.config.sections.finishStraight[0];
-        const lapEnd = track.finishS + player.lap * track.length;
+        const lapOffset = player.lap * track.length;
+        const lapEnd = track.finishS + lapOffset;
         approaching =
-          player.s >= (player.lap - 1 + straightStart) * track.length &&
+          player.s >= track.finishStraightStartS + lapOffset &&
           player.s < lapEnd;
         displayedLap = player.lap + (approaching ? 1 : 0);
         stage =

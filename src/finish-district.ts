@@ -155,8 +155,9 @@ export function buildFinishMarkings(
   textures: CircuitTextures,
   projectorWash?: ProjectorWash | null,
 ) {
-  const [start, end] = track.config.sections.finishStraight;
-  const rows = Math.ceil(((end - start) * track.length) / 6);
+  const start = track.finishGridStartS;
+  const end = track.finishS;
+  const rows = Math.ceil((end - start) / 6);
   const columns = Math.round((track.config.width * 2) / 4.5);
   const positions: number[] = [],
     colors: number[] = [],
@@ -164,12 +165,8 @@ export function buildFinishMarkings(
   const base = new THREE.Color();
   const tint = new THREE.Color();
   for (let row = 0; row < rows; row++) {
-    const a = track.frame(
-      (start + ((end - start) * row) / rows) * track.length,
-    );
-    const b = track.frame(
-      (start + ((end - start) * (row + 1)) / rows) * track.length,
-    );
+    const a = track.frame(start + ((end - start) * row) / rows);
+    const b = track.frame(start + ((end - start) * (row + 1)) / rows);
     for (let column = 0; column < columns; column++) {
       const left = (column / columns) * 2 - 1,
         right = ((column + 1) / columns) * 2 - 1;
@@ -219,7 +216,7 @@ export function buildFinishMarkings(
     }),
   );
   mesh.name = "finish-straight-checker";
-  mesh.userData.range = [start, end];
+  mesh.userData.range = [start / track.length, end / track.length];
   root.add(mesh);
   return mesh;
 }

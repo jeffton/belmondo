@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { TrackConfig } from "./track.ts";
 import { isCoastLayout } from "./track-catalog.ts";
 import { clamp, mod } from "./track-math.ts";
+import { shapeHomeStraight } from "./home-straight.ts";
 
 interface RouteFrame {
   p: THREE.Vector3;
@@ -22,6 +23,13 @@ export function buildTrackPath(config: TrackConfig) {
   const count = Math.ceil(length / 3);
   const base = sampleMainRoute(config, curve, length, count);
   applyReturnRoute(config, base, count);
+  if (config.homeStraight)
+    shapeHomeStraight(
+      config.homeStraight,
+      base,
+      length,
+      (config.sections.finishStraight[1] - 1) * length,
+    );
   const routes = sampleBranches(config, base, length, count);
   bankBranches(routes, length, count);
   return { length, count, routes };

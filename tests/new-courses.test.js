@@ -105,14 +105,13 @@ for (const index of integratedCourseIndexes) {
           );
       }
     }
-    const [start, end] = config.sections.finishStraight;
-    const a = track.frame(start * track.length).p;
-    const b = track.frame(end * track.length).p;
+    const start = track.finishStraightStartS;
+    const end = track.finishS;
+    const a = track.frame(start).p;
+    const b = track.frame(end).p;
     const axis = b.clone().sub(a).normalize();
     for (let j = 0; j <= 20; j++) {
-      const p = track.frame(
-        (start + ((end - start) * j) / 20) * track.length,
-      ).p;
+      const p = track.frame(start + ((end - start) * j) / 20).p;
       const offset = p.sub(a);
       assert(
         offset.clone().addScaledVector(axis, -offset.dot(axis)).length() < 0.05,

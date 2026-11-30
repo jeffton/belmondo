@@ -133,6 +133,13 @@ export const METROPOLIS_COURSE: TrackConfig = {
   gapLength: null,
   ramp: null,
   tunnel: null,
+  homeStraight: {
+    approach: 0.935,
+    departure: 0.104,
+    runIn: 190,
+    heading: 39,
+    venueLength: 252,
+  },
   sections: {
     finishStraight: [0.975, 1.025],
     runway: null,

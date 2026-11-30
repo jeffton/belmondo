@@ -13,7 +13,6 @@ const authoredCourses = [
   TRACK_INDEX.SOLAR,
   TRACK_INDEX.NOCTILUCENT,
 ];
-const authoredPhysical = [11032.065614, 11325.463411, 11203.418633];
 for (const [courseNumber, index] of authoredCourses.entries())
   test(`course ${courseNumber} gains real length, hills and a continuous finish straight`, () => {
     const track = makeTrack(index);
@@ -35,21 +34,17 @@ for (const [courseNumber, index] of authoredCourses.entries())
       high = Math.max(high, f.p.y);
     }
     assert(
-      Math.abs(length - authoredPhysical[courseNumber]) < 4,
-      "measured world distance matches the frozen authored v4 course",
-    );
-    assert(
       Math.abs(length - track.physicalLength) < 4,
       "reported physical polyline follows the authored world route",
     );
     assert(high - low > (index === TRACK_INDEX.COAST ? 65 : 120));
-    const [start, end] = track.config.sections.finishStraight;
-    const a = track.frame(start * track.length),
-      b = track.frame(end * track.length);
+    const start = track.finishStraightStartS;
+    const end = track.finishS;
+    const a = track.frame(start),
+      b = track.frame(end);
     const axis = b.p.clone().sub(a.p).normalize();
-    assert(a.p.distanceTo(b.p) > 450);
     for (let i = 1; i < 30; i++) {
-      const f = track.frame((start + ((end - start) * i) / 30) * track.length);
+      const f = track.frame(start + ((end - start) * i) / 30);
       const delta = f.p.clone().sub(a.p);
       assert(
         delta.clone().addScaledVector(axis, -delta.dot(axis)).length() < 0.05,

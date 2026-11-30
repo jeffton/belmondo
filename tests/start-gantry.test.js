@@ -226,9 +226,7 @@ test("physical start signal stays dark and legible across real countdown boundar
       for (let lap = 1; lap <= race.lapCount; lap++) {
         player.lap = lap;
         player.s =
-          (lap - 1 + race.track.config.sections.finishStraight[0]) *
-            race.track.length -
-          1;
+          race.track.finishStraightStartS + lap * race.track.length - 1;
         draw(`LAP ${lap}`);
         player.s = race.track.finishS + lap * race.track.length - 100;
         draw(lap === race.lapCount ? "FINISH" : `LAP ${lap + 1}`);

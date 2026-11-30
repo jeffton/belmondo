@@ -7,7 +7,7 @@ import { buildFinishDistrict } from "../src/finish-district.ts";
 import { getCrowdMix } from "../src/crowd.ts";
 
 for (const [index, config] of TRACKS.entries()) {
-  test(`${config.name}: crowd follows rendered stands across the finish seam, not track phase`, () => {
+  test(`${config.name}: crowd follows the rendered venue and curved run-in, not track phase`, () => {
     const track = makeTrack(index);
     const terrain = createTerrain(track);
     const district = buildFinishDistrict(
@@ -21,12 +21,11 @@ for (const [index, config] of TRACKS.entries()) {
       ),
       { terrain },
     );
-    const [start, end] = config.sections.finishStraight;
+    const start = track.finishVenueStartS;
+    const end = track.finishS;
     const gains = [];
     for (let i = 0; i <= 30; i++) {
-      const frame = track.frame(
-        (start + ((end - start) * i) / 30) * track.length,
-      );
+      const frame = track.frame(start + ((end - start) * i) / 30);
       const mix = getCrowdMix(frame.p, frame.right, district.foundations);
       assert(mix.gain > 0.4, "stands audible over their whole actual span");
       assert(

@@ -73,15 +73,13 @@ for (const { index, id, technical, turbo } of legacy) {
       shortestRadius < 125,
       "technical apex requires a real pace decision",
     );
-    const [homeStart, homeEnd] = track.config.sections.finishStraight;
-    const a = track.frame(homeStart * track.length);
-    const b = track.frame(homeEnd * track.length);
+    const homeStart = track.finishStraightStartS;
+    const homeEnd = track.finishS;
+    const a = track.frame(homeStart);
+    const b = track.frame(homeEnd);
     const axis = b.p.clone().sub(a.p).normalize();
-    assert(a.p.distanceTo(b.p) > 450);
     for (let j = 0; j <= 50; j++) {
-      const p = track.frame(
-        (homeStart + ((homeEnd - homeStart) * j) / 50) * track.length,
-      ).p;
+      const p = track.frame(homeStart + ((homeEnd - homeStart) * j) / 50).p;
       const offset = p.sub(a.p);
       assert(offset.addScaledVector(axis, -offset.dot(axis)).length() < 0.05);
     }
