@@ -9,6 +9,8 @@ const interval = 1 / 36;
 function sample(s, time, lap = 1) {
   const frame = track.frame(s);
   return {
+    state: "race",
+    countdown: 0,
     time,
     frameTimestamp: time * 1000,
     lap,
@@ -35,6 +37,8 @@ test("motion rejects missing frames, wrong-level snaps and distant checkpoint or
   const [x, y, z] = next.worldPosition;
   for (const [changes, error] of [
     [{ time: 1.68, frameTimestamp: 1680 }, /skipped a driven frame/],
+    [{ time: 0 }, /simulation did not track/],
+    [{ lap: 2 }, /Lap increment did not cross/],
     [{ worldPosition: [x, y + 39, z] }, /Vertical snap/],
     [{ worldPosition: [x + 80, y, z] }, /World-plane snap/],
     [{ progress: next.progress + 0.25 }, /Station advance/],

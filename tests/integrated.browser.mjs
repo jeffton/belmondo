@@ -646,6 +646,7 @@ async function drive() {
       const current = {
         state: frame.state,
         frameTimestamp: frame.frameTimestamp,
+        countdown: frame.countdown,
         time: frame.time,
         lap: frame.lap,
         progress: frame.progress,

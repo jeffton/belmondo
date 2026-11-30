@@ -12,10 +12,36 @@ export function validateMotion(previous, current, track, frameInterval) {
       dt <= frameDt + simulationStep + epsilon,
     `Telemetry skipped a driven frame: clock ${frameDt}s, simulation ${dt}s`,
   );
+  if (
+    previous.state === "race" &&
+    current.state === "race" &&
+    previous.countdown === 0 &&
+    current.countdown === 0
+  )
+    assert(
+      Math.abs(dt - frameDt) <= simulationStep + epsilon,
+      `Active simulation did not track its driven frame: clock ${frameDt}s, simulation ${dt}s`,
+    );
   assert(
     current.lap >= previous.lap && current.lap <= previous.lap + 1,
     "Lap progress cannot jump during the driven route",
   );
+  if (current.lap > previous.lap) {
+    const finish = track.frame(track.finishS);
+    const sideOfPlane = (position) => {
+      const [x, y, z] = position;
+      return (
+        (x - finish.p.x) * finish.tangent.x +
+        (y - finish.p.y) * finish.tangent.y +
+        (z - finish.p.z) * finish.tangent.z
+      );
+    };
+    assert(
+      sideOfPlane(previous.worldPosition) <= epsilon &&
+        sideOfPlane(current.worldPosition) >= -epsilon,
+      "Lap increment did not cross the physical timing plane",
+    );
+  }
 
   const before = previous.progress * track.length;
   const canonicalDelta = (current.progress - previous.progress) * track.length;
