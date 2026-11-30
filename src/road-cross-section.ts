@@ -169,19 +169,24 @@ export function* roadDeckStrips(
   }
   for (const side of [-1, 1]) {
     const stages = (frame: RoadSurfaceFrame) => {
-      const x = side < 0 ? frame.clipMin : frame.clipMax;
-      const rise = railHeight(frame, side);
+      const clip = side < 0 ? frame.clipMin : frame.clipMax;
+      const height = railHeight(frame, side);
+      const levels = [0, 0.38, RAIL_PROFILE.height - 0.25, RAIL_PROFILE.height];
       return [
-        { x, rise: 0 },
-        {
-          x: x + (side * rise * RAIL_PROFILE.topOutset) / RAIL_PROFILE.height,
-          rise,
-        },
+        ...levels.map((level) => {
+          const rise = Math.min(level, height);
+          return {
+            x:
+              clip +
+              (side * rise * RAIL_PROFILE.topOutset) / RAIL_PROFILE.height,
+            rise,
+          };
+        }),
         roadEdgeProfile(frame, side),
       ];
     };
     const rows = [stages(a), stages(b)];
-    for (const tier of [0, 1]) {
+    for (let tier = 0; tier < 4; tier++) {
       if (rows.every((r) => r[tier].x === r[tier + 1].x)) continue;
       const left = side < 0 ? tier + 1 : tier,
         right = side < 0 ? tier : tier + 1;
@@ -203,9 +208,9 @@ export function* roadDeckStrips(
         p,
         uv,
         ends,
-        indices: [0, 2, 1, 0, 3, 2],
+        indices: side < 0 && tier < 3 ? [0, 3, 1, 1, 3, 2] : [0, 2, 1, 0, 3, 2],
         bankSide: side,
-        normalPlane: side * (tier + 1),
+        normalPlane: side * (tier === 3 ? 2 : 1),
       };
     }
   }

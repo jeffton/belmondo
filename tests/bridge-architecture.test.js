@@ -39,23 +39,37 @@ function verifyOldFace(track, a, b, start, end, branch) {
     branch,
   );
   for (const side of [-1, 1]) {
-    const shape = sections.find((strip) => strip.normalPlane === side);
+    const faces = sections.filter((strip) => strip.normalPlane === side);
     if (railHeight(oldA, side) + railHeight(oldB, side) === 0) {
       assert(
-        !shape,
+        faces.length === 0,
         "shared fork seams must not acquire a new physical divider",
       );
       continue;
     }
-    assert(shape, `legacy contact face omitted at ${start}/${branch}/${side}`);
-    for (const f of [oldA, oldB])
-      for (const height of [0, RAIL_PROFILE.height]) {
-        const point = rail(f, side, height);
+    const levels = [0, 0.38, RAIL_PROFILE.height - 0.25, RAIL_PROFILE.height];
+    for (let k = 1; k < levels.length; k++) {
+      const al = rail(oldA, side, levels[k - 1]),
+        ah = rail(oldA, side, levels[k]);
+      const bl = rail(oldB, side, levels[k - 1]),
+        bh = rail(oldB, side, levels[k]);
+      if (al.distanceToSquared(ah) < 1e-18 && bl.distanceToSquared(bh) < 1e-18)
+        continue;
+      const face = faces.find(({ p }) =>
+        [al, ah, bl, bh].every((v) => p.some((q) => q.distanceTo(v) < 1e-7)),
+      );
+      assert(
+        face,
+        `old contact-band corners at ${start}/${branch}/${side}/${levels[k]}`,
+      );
+      for (let i = 0; i < 6; i += 3) {
+        const tri = face.indices.slice(i, i + 3).map((index) => face.p[index]);
         assert(
-          shape.p.some((p) => p.distanceTo(point) < 1e-7),
-          `visual face differs from old guard datum at ${start}/${branch}/${side}, height ${height}`,
+          [al, bh].every((v) => tri.some((q) => q.distanceTo(v) < 1e-7)),
+          "both triangles use the legacy contact diagonal through a twisting span",
         );
       }
+    }
   }
 }
 
