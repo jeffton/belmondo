@@ -31,6 +31,7 @@ Five clean scripted single laps finished at 100 shield: Coast C1/C3 and Solar C2
 The following are diagnostic commands, not a passing-case matrix. Browser/GPU runs require a coordinator grant. The synthetic driver uses keyboard events, CDP multitouch or simulated gamepad input without modifying Race state or adding steering assistance:
 
 ```sh
+export INTEGRATED_DRIVE_WALL_MS=${DRIVE_BUDGET_MS:?set the wall budget from a short pilot}
 INTEGRATED_SCOPE=drive INTEGRATED_COURSE=0 INTEGRATED_CLASS=0 INTEGRATED_INPUT=keyboard INTEGRATED_LAPS=1 node tests/integrated.browser.mjs
 INTEGRATED_SCOPE=drive INTEGRATED_COURSE=1 INTEGRATED_CLASS=1 INTEGRATED_INPUT=touch INTEGRATED_LAPS=1 node tests/integrated.browser.mjs
 INTEGRATED_SCOPE=drive INTEGRATED_COURSE=0 INTEGRATED_CLASS=2 INTEGRATED_INPUT=keyboard INTEGRATED_LAPS=1 node tests/integrated.browser.mjs
@@ -38,4 +39,4 @@ INTEGRATED_SCOPE=drive INTEGRATED_COURSE=1 INTEGRATED_CLASS=2 INTEGRATED_INPUT=t
 INTEGRATED_SCOPE=drive INTEGRATED_COURSE=2 INTEGRATED_CLASS=2 INTEGRATED_INPUT=controller INTEGRATED_LAPS=1 node tests/integrated.browser.mjs
 ```
 
-Set `GAME_URL` to the isolated approved snapshot. Each run has a seven-minute wall-clock bound. Reports retain actual control samples, both steering directions through each new sequence, braking, shield changes, chosen fork routes, flight/landing samples and consecutive-frame continuity checks. Inspect approach visibility, tunnel and waterfront clearances, deliberate braking before committed corners and both fork choices in chase/first-person views. Five-lap/result/record checks remain available with `INTEGRATED_LAPS=5`.
+Set `GAME_URL` to the isolated approved snapshot. Use `INTEGRATED_DRIVE_SECONDS` for a short throughput pilot, then set the wall budget for the complete trial on that renderer and host. Desktop drives use the game's LOW-RES setting at 480 × 300 unless `INTEGRATED_DRIVE_VIEWPORT` overrides it. On expiry the report includes elapsed wall time, draw and memory samples, and the completed motion trace. Use separate full-size renders for visual acceptance. Omit `INTEGRATED_LAPS` to drive the selected class to its real results screen and verify the saved record.

@@ -553,9 +553,13 @@ async function drive() {
     }
   }
 
-  // Complete the first GPU/asset paint before handing the app's animation
-  // callbacks to the test clock. Start still comes from the real button.
-  await page.waitForLoadState("networkidle");
+  // Media can keep downloading after the actual circuit is ready.
+  await page.waitForFunction(
+    (index) =>
+      !window.nullVector.telemetry.trackLoading &&
+      window.nullVector.telemetry.loadedTrack === index,
+    course,
+  );
   await capture("ready-menu");
   await page.evaluate(
     (ms) => window.qaDriveClock.takeControl(ms),
