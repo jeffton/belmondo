@@ -6,6 +6,12 @@ import {
   courseArchitecture,
 } from "./course-architecture.ts";
 import { buildWhiteoutOpticalWing } from "./whiteout-optical-wing.ts";
+import {
+  roadFrame,
+  roadSurfaceEdge,
+  type RoadSurfaceFrame,
+} from "./road-cross-section.ts";
+import { horizontalRoadRight } from "./roadside-placement.ts";
 
 /** One optical installation: an incoming dome and a continuous vaulted rim lab. */
 export function buildWhiteoutObservatory(
@@ -56,17 +62,20 @@ export function buildWhiteoutObservatory(
   const start = 0.29,
     end = 0.449;
   const count = Math.ceil(((end - start) * track.length) / 12);
-  const frames = Array.from({ length: count + 1 }, (_, i) =>
-    track.frame((start + ((end - start) * i) / count) * track.length),
-  );
-  const centers = frames.map((f) =>
-    f.p
+  const atRim = (f: RoadSurfaceFrame, setback: number, radius: number) => {
+    const right = horizontalRoadRight(f);
+    const edge = roadSurfaceEdge(f, 1);
+    return f.p
       .clone()
       .addScaledVector(
-        new THREE.Vector3(f.tangent.z, 0, -f.tangent.x).normalize(),
-        44,
-      ),
+        right,
+        Math.max(setback, edge.sub(f.p).dot(right) + radius),
+      );
+  };
+  const frames = Array.from({ length: count + 1 }, (_, i) =>
+    roadFrame(track, (start + ((end - start) * i) / count) * track.length),
   );
+  const centers = frames.map((f) => atRim(f, 44, 20));
   const roof: number[] = [];
   const triangle = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) =>
     roof.push(...a.toArray(), ...b.toArray(), ...c.toArray());
@@ -134,8 +143,8 @@ export function buildWhiteoutObservatory(
   site.add("shell", vault, new THREE.Matrix4());
   // Enclosed radial service galleries join the rim lab to the common core.
   for (const u of [0.34, 0.41]) {
-    const f = track.frame(u * track.length),
-      outer = f.p.clone().addScaledVector(f.right, 44);
+    const f = roadFrame(track, u * track.length);
+    const outer = atRim(f, 44, 20);
     const d = outer.clone().sub(center).setY(0),
       p = outer.clone().lerp(center, 0.5);
     const yaw = Math.atan2(d.x, d.z);
@@ -151,13 +160,8 @@ export function buildWhiteoutObservatory(
   }
   // One optical dome occupies the incoming rim, not the always-sideways basin
   // centre. The dome and the continuous laboratory vault share their roof form.
-  const f = track.frame(0.33 * track.length);
-  const optical = f.p
-    .clone()
-    .addScaledVector(
-      new THREE.Vector3(f.tangent.z, 0, -f.tangent.x).normalize(),
-      66,
-    );
+  const f = roadFrame(track, 0.33 * track.length);
+  const optical = atRim(f, 66, 43);
   const opticalDeck = f.p.y - 4;
   const opticalFoot = architecturalFooting(environment, optical, 80, 80);
   const at = (height: number) =>

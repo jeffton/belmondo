@@ -8,6 +8,7 @@ import {
   getFinishDistrictLayout,
 } from "../src/finish-district.ts";
 import { getWaterfrontDistricts } from "../src/course-geography.ts";
+import { roadFrame, roadSurfaceEdge } from "../src/road-cross-section.ts";
 
 for (const [index, config] of TRACKS.entries()) {
   test(`${config.name}: finish district is grounded, clears the racing corridor and culminates at the real line`, () => {
@@ -21,7 +22,7 @@ for (const [index, config] of TRACKS.entries()) {
       ]),
     );
     const district = buildFinishDistrict(scene, track, textures, {
-      heightAt: terrain.heightAt,
+      terrain,
     });
     const samples = Array.from({ length: 1800 }, (_, i) =>
       track.frame((i / 1800) * track.length),
@@ -53,7 +54,11 @@ for (const [index, config] of TRACKS.entries()) {
               foundation.forward,
               (iz / nz - 0.5) * foundation.length,
             );
-          const ground = terrain.heightAt(p.x, p.z);
+          const ground = terrain.cameraHeightAt(
+            p.x,
+            p.z,
+            foundation.center.y + 8,
+          );
           assert(
             ground >= foundation.bottom,
             "footing must intersect visible land, not hover",
@@ -62,6 +67,11 @@ for (const [index, config] of TRACKS.entries()) {
             ground <= foundation.deck,
             "land must not penetrate the spectator deck",
           );
+          if (config.name === "VESPER CIRCUIT")
+            assert(
+              ground > terrain.heightAt(p.x, p.z),
+              "spectator foundation is seated on the occupied podium roof",
+            );
           const { frame, distance } = nearest(p);
           assert(
             distance > frame.width + 4,
@@ -98,6 +108,33 @@ for (const [index, config] of TRACKS.entries()) {
               "finish architecture must leave the fast racing sightline clear",
             );
         }
+    }
+    for (const distance of [300, 160, 60]) {
+      const frame = roadFrame(track, track.finishS - distance);
+      const crest = roadSurfaceEdge(frame, -1);
+      const group = scene.getObjectByName(`finish-approach-${distance}`);
+      const crestLocal = group.worldToLocal(crest.clone());
+      const approach = district.bodies.filter((body) => body.group === group);
+      assert(
+        approach.length > 5,
+        "distance board, footing and lettering remain",
+      );
+      for (const { matrix } of approach)
+        for (const x of [-0.5, 0.5]) {
+          const point = new THREE.Vector3(x, -0.5, 0).applyMatrix4(matrix);
+          assert(
+            point.x < crestLocal.x,
+            "entire distance board is beyond the bank",
+          );
+        }
+      const [foot] = approach;
+      const bottom = group.localToWorld(
+        new THREE.Vector3(0, -0.5, 0).applyMatrix4(foot.matrix),
+      );
+      assert(
+        bottom.y < terrain.cameraHeightAt(bottom.x, bottom.z, crest.y + 8),
+        "the distance board's footing reaches visible ground",
+      );
     }
     assert.equal(
       scene.getObjectByName("finish-line-portal"),

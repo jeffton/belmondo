@@ -1,4 +1,6 @@
 import type { Track, TrackFrame } from "./track.ts";
+import { roadFrame, roadSurfaceEdge } from "./road-cross-section.ts";
+import { horizontalRoadRight, roadsideOffset } from "./roadside-placement.ts";
 import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
@@ -39,19 +41,18 @@ export function getFinishDistrictLayout(track: Track) {
       });
     }
   return stands.map((spec) => {
-    const frame = track.frame(spec.u * track.length);
+    const frame = roadFrame(track, spec.u * track.length);
+    const right = horizontalRoadRight(frame);
+    const forward = new THREE.Vector3(-right.z, 0, right.x);
+    const edge = roadSurfaceEdge(frame, spec.side);
+    const offset = roadsideOffset(track, frame, spec.side, spec.length);
     const center = frame.p
       .clone()
       .addScaledVector(
-        frame.right,
-        spec.side * (frame.width + spec.shoulder + spec.width / 2),
+        right,
+        spec.side * (offset + spec.shoulder + spec.width / 2),
       );
-    const forward = new THREE.Vector3(
-      frame.tangent.x,
-      0,
-      frame.tangent.z,
-    ).normalize();
-    const right = new THREE.Vector3(forward.z, 0, -forward.x);
+    center.y = edge.y;
     const point = (x: number, z: number) =>
       center.clone().addScaledVector(right, x).addScaledVector(forward, z);
     return {
@@ -250,10 +251,11 @@ export function buildFinishDistrict(
   scene: THREE.Object3D,
   track: Track,
   textures: CircuitTextures,
-  environment: EnvironmentSurface,
+  environment: Pick<EnvironmentSurface, "terrain">,
   projectorWash?: ProjectorWash | null,
 ) {
   const recipe = newCourseRecipe(track);
+  const heightAt = environment.terrain.cameraHeightAt;
   const root = new THREE.Group();
   root.name = "finish-district";
   scene.add(root);
@@ -427,18 +429,18 @@ export function buildFinishDistrict(
     const group = place(spec.frame, spec.kind);
     group.position.copy(spec.center);
     const heights = [];
-    const nx = Math.ceil(spec.width / 4),
-      nz = Math.ceil(spec.length / 4);
+    const nx = Math.ceil(spec.width / 2),
+      nz = Math.ceil(spec.length / 2);
     for (let ix = 0; ix <= nx; ix++)
       for (let iz = 0; iz <= nz; iz++) {
         const point = spec.center
           .clone()
           .addScaledVector(spec.right, (ix / nx - 0.5) * spec.width)
           .addScaledVector(spec.forward, (iz / nz - 0.5) * spec.length);
-        heights.push(environment.heightAt(point.x, point.z));
+        heights.push(heightAt(point.x, point.z, spec.center.y + 8));
       }
     const bottom = Math.min(...heights) - 0.7;
-    const deck = Math.max(...heights, spec.frame.p.y - 1) + 0.45;
+    const deck = Math.max(...heights, spec.center.y - 1) + 0.45;
     group.position.y = deck;
     box(
       group,
@@ -672,11 +674,18 @@ export function buildFinishDistrict(
   buildTimingStripe(root, track);
 
   for (const distance of [300, 160, 60]) {
-    const frame = track.frame(track.finishS - distance);
+    const frame = roadFrame(track, track.finishS - distance);
     const group = place(frame, `finish-approach-${distance}`);
-    const x = -(frame.width + 5);
-    const foot = frame.p.clone().addScaledVector(frame.right, x);
-    const base = environment.heightAt(foot.x, foot.z) - frame.p.y - 0.7;
+    const x = -(roadsideOffset(track, frame, -1, 1.8) + 5);
+    const crest = roadSurfaceEdge(frame, -1);
+    const ground = [-0.7, 0, 0.7].flatMap((dx) =>
+      [-0.9, 0, 0.9].map((z) => {
+        const foot = group.localToWorld(new THREE.Vector3(x + dx, 0, z));
+        return heightAt(foot.x, foot.z, crest.y + 8);
+      }),
+    );
+    group.position.y = Math.max(crest.y, ...ground);
+    const base = Math.min(...ground) - group.position.y - 0.7;
     box(group, materials.foundation, x, base / 2, 0, 1.4, -base, 1.8);
     box(group, materials.dark, x, 2.6, 0, 0.55, 5.2, 0.9);
     box(group, materials.dark, x, 4.8, 0, 6, 3.7, 0.8);

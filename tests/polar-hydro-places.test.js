@@ -5,6 +5,13 @@ import { makeTrack, TRACK_INDEX, TRACKS } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { buildWhiteoutObservatory } from "../src/whiteout-observatory.ts";
 import { buildMonsoonPumpChamber } from "../src/monsoon-pump-chamber.ts";
+import { buildDamRaceway } from "../src/dam-raceway.ts";
+import {
+  roadBankRise,
+  roadEdgeProfile,
+  roadFrame,
+  roadPoint,
+} from "../src/road-cross-section.ts";
 
 test("WHITEOUT inner-basin rewrite retains introduction, valley and both ridge centrelines exactly", () => {
   const index = TRACK_INDEX.WHITEOUT;
@@ -60,11 +67,49 @@ function dispose(root, terrain) {
   terrain.geometries.forEach((g) => g.dispose());
 }
 
+function bankHits(track, root, start, end, side) {
+  const up = new THREE.Vector3(0, 1, 0);
+  const ray = new THREE.Raycaster(undefined, undefined, 0, 7);
+  const hits = [];
+  for (
+    let station = start * track.length;
+    station < end * track.length;
+    station += 3
+  ) {
+    const frame = roadFrame(track, station);
+    const inner = side < 0 ? frame.clipMin : frame.clipMax;
+    const { x: outer } = roadEdgeProfile(frame, side);
+    if (inner === outer) continue;
+    for (const fraction of [0.2, 0.5, 0.8, 0.94]) {
+      const x = THREE.MathUtils.lerp(inner, outer, fraction);
+      const surface = roadPoint(frame, x, roadBankRise(frame, x));
+      ray.set(surface.addScaledVector(up, 0.15), up);
+      const hit = ray.intersectObject(root, true)[0];
+      if (hit)
+        hits.push({
+          u: frame.u,
+          x,
+          mesh: hit.object.name,
+          height: hit.distance,
+        });
+    }
+  }
+  return hits;
+}
+
+test("Monsoon's sluice machinery clears both full-width drivable banks", () => {
+  const { terrain, track, root } = site(TRACK_INDEX.MONSOON, buildDamRaceway);
+  for (const side of [-1, 1])
+    assert.deepEqual(bankHits(track, root, 0.1, 0.55, side), []);
+  dispose(root, terrain);
+});
+
 test("WHITEOUT observatory is grounded as one basin installation and clears the complete spiral", () => {
   const { track, terrain, root } = site(
     TRACK_INDEX.WHITEOUT,
     buildWhiteoutObservatory,
   );
+  assert.deepEqual(bankHits(track, root, 0.275, 0.49, 1), []);
   const ray = new THREE.Raycaster();
   const meshes = root.children;
   assert.equal(

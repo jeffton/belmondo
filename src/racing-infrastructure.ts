@@ -3,6 +3,12 @@ import type { EnvironmentSurface } from "./environment.ts";
 import type { circuitTextures } from "./materials.ts";
 import * as THREE from "three";
 import { getTrackAdvertisingLayout } from "./advertising.ts";
+import {
+  roadFrame,
+  roadSurfaceEdge,
+  type RoadSurfaceFrame,
+} from "./road-cross-section.ts";
+import { horizontalRoadRight, roadsideOffset } from "./roadside-placement.ts";
 
 // Only these approach landmarks receive relief. The running barrier is untouched.
 const SERVICE_SITES: Record<string, [number, number][]> = {
@@ -37,15 +43,37 @@ function basis(frame: TrackFrame) {
 
 /** Dense branch-complete spatial index; includes the upper route over Night's tunnel. */
 export function infrastructureCorridors(track: Track) {
-  const cells = new Map<string, TrackFrame[]>();
+  const cells = new Map<
+    string,
+    {
+      frame: RoadSurfaceFrame;
+      right: THREE.Vector3;
+      left: number;
+      rightEdge: number;
+    }[]
+  >();
   const cellSize = 64;
-  for (const branch of [-1, 0, 1]) {
-    const count = Math.ceil(track.length / 3);
-    for (let i = 0; i < count; i++) {
-      const frame = track.frame((i / count) * track.length, branch);
+  const count = Math.ceil(track.length / 3);
+  for (let i = 0; i < count; i++) {
+    const u = i / count;
+    const split = u > track.config.split[0] && u < track.config.split[1];
+    for (const branch of split ? [-1, 1] : [0]) {
+      const frame = roadFrame(track, u * track.length, branch);
+      const right = horizontalRoadRight(frame);
       const key = `${Math.floor(frame.p.x / cellSize)}:${Math.floor(frame.p.z / cellSize)}`;
       if (!cells.has(key)) cells.set(key, []);
-      cells.get(key)!.push(frame);
+      cells.get(key)!.push({
+        frame,
+        right,
+        left: Math.min(
+          -frame.width - 6,
+          roadSurfaceEdge(frame, -1).sub(frame.p).dot(right) - 1,
+        ),
+        rightEdge: Math.max(
+          frame.width + 6,
+          roadSurfaceEdge(frame, 1).sub(frame.p).dot(right) + 1,
+        ),
+      });
     }
   }
   return (p: THREE.Vector3) => {
@@ -53,10 +81,16 @@ export function infrastructureCorridors(track: Track) {
       z = Math.floor(p.z / cellSize);
     for (let dx = -1; dx <= 1; dx++)
       for (let dz = -1; dz <= 1; dz++)
-        for (const frame of cells.get(`${x + dx}:${z + dz}`) || []) {
-          // A 6 m shoulder includes physical rails, sampling error and banking.
+        for (const { frame, right, left, rightEdge } of cells.get(
+          `${x + dx}:${z + dz}`,
+        ) || []) {
+          const px = p.x - frame.p.x;
+          const pz = p.z - frame.p.z;
+          const lateral = px * right.x + pz * right.z;
           if (
-            Math.hypot(p.x - frame.p.x, p.z - frame.p.z) < frame.width + 6 &&
+            lateral > left &&
+            lateral < rightEdge &&
+            Math.abs(pz * right.x - px * right.z) < 2 &&
             p.y > frame.p.y - 9 &&
             p.y < frame.p.y + 17
           )
@@ -280,9 +314,10 @@ export function buildRacingInfrastructure(
   }
 
   for (const [u, side] of SERVICE_SITES[track.config.name]) {
-    const frame = track.frame(u * track.length);
+    const frame = roadFrame(track, u * track.length);
     assembly("recessed-service-abutment", frame, side, (part) => {
-      const x = side * (frame.width + 14);
+      const edge = roadsideOffset(track, frame, side, 27);
+      const x = side * Math.max(frame.width + 14, edge + 8.5);
       const p = frame.p.clone().addScaledVector(basis(frame).right, x);
       const ground = environment.heightAt(p.x, p.z) - frame.p.y;
       const bottom = Math.min(-7, ground - 1);

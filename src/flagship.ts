@@ -7,6 +7,7 @@ import { getWaterfrontDistricts } from "./course-geography.ts";
 import { retainsCoastGallery } from "./coast-solar-landform.ts";
 import { vegetationGeometry } from "./vegetation.ts";
 import { buildCoastSkywayQuay } from "./coast-skyway-quay.ts";
+import { frontageAnchor } from "./waterfront-frontage.ts";
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -232,6 +233,13 @@ export function buildFlagship(
       const f = frame(u, branch);
       const w = f.width;
       const half = a.p.distanceTo(b.p) * 0.45;
+      for (const section of [a, f, b])
+        section.p = frontageAnchor(
+          track,
+          section.u * track.length,
+          branch,
+          side,
+        );
       const workshop = variant === 2;
       const tall = workshop
         ? 15 + (i % 2) * 3

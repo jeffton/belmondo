@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { buildStartGantry } from "../src/start-gantry.ts";
 import { makeTrack, TRACKS, TRACK_INDEX } from "../src/track.ts";
 import { Race, LAPS_BY_CLASS } from "../src/race.ts";
+import { createTerrain } from "../src/terrain.ts";
+import { roadFrame, roadSurfaceEdge } from "../src/road-cross-section.ts";
 
 const LAPS = LAPS_BY_CLASS[2];
 
@@ -47,7 +49,12 @@ test("physical start signal stays dark and legible across real countdown boundar
   };
   try {
     const scene = new THREE.Scene();
-    const signal = buildStartGantry(scene, makeTrack(TRACK_INDEX.COAST));
+    const coast = makeTrack(TRACK_INDEX.COAST);
+    const signal = buildStartGantry(
+      scene,
+      coast,
+      createTerrain(coast).cameraHeightAt,
+    );
     await Promise.resolve();
     await Promise.resolve();
     const display = signal.assembly.getObjectByName("grid-signal-display");
@@ -124,7 +131,52 @@ test("physical start signal stays dark and legible across real countdown boundar
       race.countdown = 0;
       race.time = 10;
       const player = race.player;
-      const courseSignal = buildStartGantry(scene, race.track);
+      const terrain = createTerrain(race.track);
+      const courseSignal = buildStartGantry(
+        scene,
+        race.track,
+        terrain.cameraHeightAt,
+      );
+      const { assembly } = courseSignal;
+      assembly.updateMatrixWorld(true);
+      const frame = roadFrame(race.track, race.track.finishS);
+      const footings = assembly.children.filter(
+        (mesh) => mesh.name === "grid-signal-footing",
+      );
+      assert.equal(footings.length, 2);
+      for (const footing of footings) {
+        const side = Math.sign(footing.position.x);
+        const crest = assembly.worldToLocal(roadSurfaceEdge(frame, side));
+        assert(
+          side * (footing.position.x - crest.x) > footing.scale.x / 2,
+          "the actual gantry footing clears the full racing bank",
+        );
+        for (const dx of [-0.5, 0, 0.5])
+          for (const z of [-0.5, 0, 0.5]) {
+            const bottom = footing.localToWorld(new THREE.Vector3(dx, -0.5, z));
+            const top = footing.localToWorld(new THREE.Vector3(dx, 0.5, z));
+            const ground = terrain.cameraHeightAt(
+              bottom.x,
+              bottom.z,
+              frame.p.y + 13.8,
+            );
+            assert(
+              bottom.y < ground && ground < top.y,
+              `${race.track.config.name}: footing ${[bottom.y, ground, top.y]} reaches visible ground`,
+            );
+            if (race.track.config.name === "VESPER CIRCUIT")
+              assert(
+                ground > terrain.heightAt(bottom.x, bottom.z),
+                "gantry is anchored to the occupied podium roof",
+              );
+          }
+      }
+      assert(
+        assembly.children
+          .filter((mesh) => mesh.name === "grid-signal-post")
+          .every((mesh) => mesh.scale.y > 0),
+      );
+      terrain.geometries.forEach((geometry) => geometry.dispose());
       let painted = [];
       const draw = (expected, demo = false) => {
         operations.length = 0;

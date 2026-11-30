@@ -8,6 +8,13 @@ import { buildFinishDistrict } from "../src/finish-district.ts";
 import { buildFlagship } from "../src/flagship.ts";
 import { getWaterfrontDistricts } from "../src/course-geography.ts";
 import { retainsCoastGallery } from "../src/coast-solar-landform.ts";
+import { frontageAnchor } from "../src/waterfront-frontage.ts";
+import {
+  roadBankRise,
+  roadEdgeProfile,
+  roadFrame,
+  roadPoint,
+} from "../src/road-cross-section.ts";
 
 for (const [legacyIndex, index] of [
   TRACK_INDEX.COAST,
@@ -51,9 +58,35 @@ for (const [legacyIndex, index] of [
       const basementRay = new THREE.Raycaster();
       basementRay.far = 0.1;
       const down = new THREE.Vector3(0, -1, 0);
+      const up = new THREE.Vector3(0, 1, 0);
+      const bankRay = new THREE.Raycaster(undefined, undefined, 0, 7);
       for (const [start, end, branch, side] of getWaterfrontDistricts(
         track,
       ).filter(([start]) => retainsCoastGallery(start))) {
+        for (
+          let station = start * track.length;
+          station < end * track.length;
+          station += 2
+        ) {
+          const frame = roadFrame(track, station, branch);
+          const base = side < 0 ? frame.clipMin : frame.clipMax;
+          const { x: crest } = roadEdgeProfile(frame, side);
+          if (crest === base) continue;
+          for (const fraction of [0.25, 0.5, 0.75, 0.95]) {
+            const x = THREE.MathUtils.lerp(base, crest, fraction);
+            const p = roadPoint(
+              frame,
+              x,
+              roadBankRise(frame, x),
+            ).addScaledVector(up, 0.15);
+            bankRay.set(p, up);
+            assert.equal(
+              bankRay.intersectObject(frontage, true).length,
+              0,
+              `full bank clears the occupied frontage at ${frame.u}`,
+            );
+          }
+        }
         const bays = Math.ceil(((end - start) * track.length) / 25);
         for (let bay = 0; bay < bays; bay++) {
           const a = track.frame(
@@ -76,8 +109,7 @@ for (const [legacyIndex, index] of [
           const half = a.p.distanceTo(b.p) * 0.45;
           for (const x of [8, 20, 30])
             for (const z of [-0.8, 0, 0.8]) {
-              const p = f.p
-                .clone()
+              const p = frontageAnchor(track, f.u * track.length, branch, side)
                 .addScaledVector(f.right, side * (f.width + x))
                 .addScaledVector(forward, z * half);
               p.y -= 5;

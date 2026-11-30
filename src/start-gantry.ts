@@ -1,5 +1,7 @@
 import { LEAGUE_TEAMS, paintTeamEmblem } from "./league-teams.ts";
-import type { Track, TrackFrame } from "./track.ts";
+import type { Track } from "./track.ts";
+import { roadFrame } from "./road-cross-section.ts";
+import { roadsideOffset } from "./roadside-placement.ts";
 import * as THREE from "three";
 
 // Shared by the physical signal and its voice; the race owns the only clock.
@@ -117,8 +119,12 @@ function drawPip(ctx: CanvasRenderingContext2D, stage: string | number) {
 }
 
 // The display, stripe and timing plane share the authored straight endpoint.
-export function buildStartGantry(scene: THREE.Object3D, track: Track) {
-  const signal = track.frame(track.finishS);
+export function buildStartGantry(
+  scene: THREE.Object3D,
+  track: Track,
+  heightAt: (x: number, z: number, ceiling: number) => number,
+) {
+  const signal = roadFrame(track, track.finishS);
   const assembly = new THREE.Group();
   assembly.name = "grid-signal";
   assembly.position.copy(signal.p);
@@ -152,15 +158,38 @@ export function buildStartGantry(scene: THREE.Object3D, track: Track) {
     assembly.add(mesh);
     return mesh;
   };
-  const halfSpan = signal.width + 3.5;
-  for (const side of [-1, 1]) {
-    box(shell, side * halfSpan, 5.9, 0, 1.1, 15.8, 1.8);
-    box(ceramic, side * halfSpan, 0, 0, 2.5, 4, 3.8);
-    box(coral, side * halfSpan, 6.5, -0.93, 0.55, 4, 0.08);
-    box(mint, side * halfSpan, 11, -0.95, 0.55, 2, 0.08);
-    box(ceramic, side * (halfSpan - 2), 13.3, 0, 4.4, 0.7, 1.8);
+  assembly.updateMatrix();
+  const posts = [-1, 1].map(
+    (side) => side * (roadsideOffset(track, signal, side, 3.8) + 3.5),
+  );
+  for (const [index, x] of posts.entries()) {
+    const footHeights = [-1.25, 0, 1.25].flatMap((dx) =>
+      [-1.9, 0, 1.9].map((z) => {
+        const foot = new THREE.Vector3(x + dx, 0, z).applyMatrix4(
+          assembly.matrix,
+        );
+        return heightAt(foot.x, foot.z, signal.p.y + 13.8) - signal.p.y;
+      }),
+    );
+    const foot = Math.min(...footHeights) - 0.7;
+    const base = Math.max(...footHeights) + 1;
+    box(shell, x, (base + 13.8) / 2, 0, 1.1, 13.8 - base, 1.8).name =
+      "grid-signal-post";
+    box(ceramic, x, (foot + base) / 2, 0, 2.5, base - foot, 3.8).name =
+      "grid-signal-footing";
+    box(coral, x, 6.5, -0.93, 0.55, 4, 0.08);
+    box(mint, x, 11, -0.95, 0.55, 2, 0.08);
+    box(ceramic, x - (index * 2 - 1) * 2, 13.3, 0, 4.4, 0.7, 1.8);
   }
-  box(shell, 0, 13.8, 0, halfSpan * 2 + 1.1, 0.75, 2);
+  box(
+    shell,
+    (posts[0] + posts[1]) / 2,
+    13.8,
+    0,
+    posts[1] - posts[0] + 1.1,
+    0.75,
+    2,
+  );
   box(shell, 0, 10.5, 0, 23.5, 6.3, 1.3);
   box(coral, 0, 7.43, -0.12, 23.5, 0.25, 1.5);
   box(shell, 0, 10.5, -0.75, 22.9, 5.7, 0.3);

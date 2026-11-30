@@ -2,6 +2,8 @@ import type { Track, TrackFrame } from "./track.ts";
 import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
+import { roadFrame } from "./road-cross-section.ts";
+import { horizontalRoadRight, roadsideOffset } from "./roadside-placement.ts";
 
 /** Visible water beside the racing plunge, not an invisible reservoir above it. */
 export function buildDamRaceway(
@@ -55,17 +57,29 @@ export function buildDamRaceway(
     [0.405, 24],
     [0.535, 22],
   ]) {
-    const f = track.frame(u * track.length);
-    for (const side of [-1, 1]) {
-      const offset = side * (f.width + 10);
-      const p = f.p.clone().addScaledVector(f.right, offset);
+    const f = roadFrame(track, u * track.length);
+    const offsets = [-1, 1].map(
+      (side) =>
+        side * Math.max(f.width + 10, roadsideOffset(track, f, side, 11) + 4.5),
+    );
+    for (const offset of offsets) {
+      const p = f.p.clone().addScaledVector(horizontalRoadRight(f), offset);
       const floor = environment.heightAt(p.x, p.z) - 2;
       const top = f.p.y + height;
       block("concrete", f, offset, (floor + top) / 2, 0, 7, top - floor, 11);
       block("warning", f, offset, f.p.y + 9, -6, 7.4, 3, 1);
       block("dark", f, offset, top + 3, 0, 12, 6, 16);
     }
-    block("concrete", f, 0, f.p.y + height, 0, f.width * 2 + 27, 4, 10);
+    block(
+      "concrete",
+      f,
+      (offsets[0] + offsets[1]) / 2,
+      f.p.y + height,
+      0,
+      offsets[1] - offsets[0] + 7,
+      4,
+      10,
+    );
     block(
       "warning",
       f,

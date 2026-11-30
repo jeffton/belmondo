@@ -19,7 +19,7 @@ for (const [index, config] of TRACKS.entries()) {
           new THREE.Texture(),
         ]),
       ),
-      { heightAt: terrain.heightAt },
+      { terrain },
     );
     const [start, end] = config.sections.finishStraight;
     const gains = [];
