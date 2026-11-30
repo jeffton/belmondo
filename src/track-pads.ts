@@ -1,7 +1,12 @@
 import type { Track, TrackFrame } from "./track.ts";
 import type { circuitTextures } from "./materials.ts";
 import * as THREE from "three";
-import { getTrackPickups, pickupOutline, pickupPoint } from "./pickups.ts";
+import {
+  boostGuidePolygons,
+  getTrackPickups,
+  pickupOutline,
+  pickupPoint,
+} from "./pickups.ts";
 
 // Opaque road inserts and side-mounted approach marks share spatial batches.
 export function buildTrackPads(
@@ -95,31 +100,13 @@ export function buildTrackPads(
           new THREE.Color(color),
         );
     };
-    for (const side of [-1, 1]) {
-      const x = side * (pad.width / 2 + 0.8);
-      if (pad.type === "boost") {
-        // Two continuous icy guide rails lead only to the long induction lane.
-        mark(
-          [
-            [x - 0.18, -32],
-            [x + 0.18, -32],
-            [x + 0.18, -14],
-            [x - 0.18, -14],
-          ],
-          0x74faff,
-        );
-        mark(
-          [
-            [x - 0.35, -15],
-            [x + 0.35, -15],
-            [x + 0.35, -12],
-            [x - 0.35, -12],
-          ],
-          0xdcffff,
-        );
-      } else {
-        // Short amber lane dashes bracket the approach to the socket.
-        // Keep these quieter than the pad, not separate collectible-like symbols.
+    if (pad.type === "boost") {
+      boostGuidePolygons(pad.width).forEach((polygon, i) =>
+        mark(polygon, i % 2 ? 0xdcffff : 0x74faff),
+      );
+    } else {
+      for (const side of [-1, 1]) {
+        const x = side * (pad.width / 2 + 0.8);
         for (const z of [-28, -21, -14])
           mark(
             [
