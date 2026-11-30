@@ -7,7 +7,6 @@ import { buildEnvironment } from "../src/environment.ts";
 import { buildCity } from "../src/city.ts";
 import { buildFinishDistrict } from "../src/finish-district.ts";
 import { buildTrackAdvertising } from "../src/advertising.ts";
-import { roadFrame, roadSurfaceEdge } from "../src/road-cross-section.ts";
 
 // Independent triangle-level acceptance: no heightAt, raycast, foundation
 // contacts, or production terrainFootprint extrema are used as the oracle.
@@ -76,6 +75,8 @@ function spatialIndex(items) {
   return (box) => new Set(keys(box).flatMap((key) => buckets.get(key) || []));
 }
 
+const FLIGHT_END = 0.65;
+
 function flightHeadroom(track, terrain) {
   let headroom = 4.4;
   for (const speedClass of [0, 2]) {
@@ -95,7 +96,7 @@ function flightHeadroom(track, terrain) {
       let samples = 0;
       for (
         let step = 0;
-        step < 14400 && r.contactS / track.length <= 0.65;
+        step < 14400 && r.contactS / track.length <= FLIGHT_END;
         step++
       ) {
         if (!fired && r.contactS > 0.512 * track.length) {
@@ -109,7 +110,7 @@ function flightHeadroom(track, terrain) {
           "flight envelope is measured without recovery",
         );
         const u = r.contactS / track.length;
-        if (u >= track.config.jump && u <= 0.65) {
+        if (u >= track.config.jump && u <= FLIGHT_END) {
           const frame = track.frame(r.contactS);
           // Keep the requested world-height bound and also measure in the
           // corridor's local-up coordinate so a slope cannot shrink coverage.
@@ -122,7 +123,7 @@ function flightHeadroom(track, terrain) {
         }
       }
       assert(
-        fired && samples > 0 && r.contactS / track.length > 0.65,
+        fired && samples > 0 && r.contactS / track.length > FLIGHT_END,
         `class ${speedClass + 1}/craft ${craft} completes measured flight sector`,
       );
     }
@@ -136,12 +137,22 @@ function corridorTiles(track, flightTop) {
   // its actual banked frame and full local deck width, including delayed fork.
   const boundaries = [
     0,
-    ...track.config.split.map((u) => u * track.length),
-    track.length,
-  ];
-  for (let sector = 0; sector < 3; sector++) {
-    const count = Math.ceil((boundaries[sector + 1] - boundaries[sector]) / 4);
-    for (const branch of sector === 1 ? [-1, 1] : [0]) {
+    track.config.jump,
+    FLIGHT_END,
+    ...track.config.split,
+    1,
+  ]
+    .sort((a, b) => a - b)
+    .map((u) => u * track.length);
+  for (let sector = 0; sector + 1 < boundaries.length; sector++) {
+    const sectorStart = boundaries[sector];
+    const sectorEnd = boundaries[sector + 1];
+    const midpoint = (sectorStart + sectorEnd) / (2 * track.length);
+    const [forkStart, forkEnd] = track.config.split;
+    const count = Math.ceil((sectorEnd - sectorStart) / 4);
+    for (const branch of midpoint > forkStart && midpoint < forkEnd
+      ? [-1, 1]
+      : [0]) {
       for (let i = 0; i < count; i++) {
         const start =
           boundaries[sector] +
@@ -156,7 +167,7 @@ function corridorTiles(track, flightTop) {
           .makeBasis(f.right, f.up, along)
           .setPosition(f.p);
         let top = 4.4;
-        if (f.u >= track.config.jump && f.u <= 0.65) {
+        if (f.u >= track.config.jump && f.u <= FLIGHT_END) {
           // Measured stock-AI C1/C3 finite-TURBO ballistic envelope plus visual
           // craft headroom, conservatively extended across the landing sector.
           top = flightTop;
@@ -187,16 +198,16 @@ function corridorTiles(track, flightTop) {
   return tiles;
 }
 
-function launchPlane(track) {
-  const frame = roadFrame(track, track.config.jump * track.length - 1e-6);
-  const edge = roadSurfaceEdge(frame, -1);
-  const across = roadSurfaceEdge(frame, 1).sub(edge);
-  const forward = new THREE.Vector3(-across.z, 0, across.x).normalize();
+function flightPlane(frame, direction) {
+  const forward = new THREE.Vector3(
+    -frame.right.z,
+    0,
+    frame.right.x,
+  ).normalize();
   if (forward.dot(frame.tangent) < 0) forward.negate();
-  return {
-    forward,
-    distance: (point) => point.clone().sub(edge).dot(forward) - 0.001,
-  };
+  const inward = forward.multiplyScalar(direction);
+  const distance = (point) => point.clone().sub(frame.p).dot(inward) - 0.001;
+  return { frame, inward, distance };
 }
 
 function clipFlight(vertices, distance) {
@@ -333,9 +344,14 @@ test("CINDERLINE emitted world triangles clear the banked hull and elevated flig
     );
     const failures = [];
     let comparisons = 0;
-    let launchWitness = false;
     const triangle = new THREE.Triangle();
-    const launch = launchPlane(track);
+    const launch = flightPlane(
+      track.frame(track.config.jump * track.length - 1e-6),
+      1,
+    );
+    const end = flightPlane(track.frame(FLIGHT_END * track.length), -1);
+    const clipToFlight = (vertices) =>
+      clipFlight(clipFlight(vertices, launch.distance), end.distance);
     function intersects(polygon, tile) {
       const local = polygon.map((v) => v.clone().applyMatrix4(tile.inverse));
       for (let i = 1; i + 1 < local.length; i++) {
@@ -352,26 +368,9 @@ test("CINDERLINE emitted world triangles clear the banked hull and elevated flig
       for (const actual of query(tile.box)) {
         if (!actual.box.intersectsBox(tile.box)) continue;
         comparisons++;
-        // At takeoff, the overlapped flight tile uses the lower gap datum.
-        // Its rear overhang must not recheck the raised ramp in that frame.
         const polygon = tile.flight
-          ? clipFlight(actual.vertices, launch.distance)
+          ? clipToFlight(actual.vertices)
           : actual.vertices;
-        if (
-          !launchWitness &&
-          tile.flight &&
-          !polygon.length &&
-          actual.mesh.parent?.name === "terrain-surface" &&
-          intersects(actual.vertices, tile)
-        ) {
-          const intrusion = actual.vertices.map((v) =>
-            v.clone().addScaledVector(launch.forward, 2),
-          );
-          launchWitness = intersects(
-            clipFlight(intrusion, launch.distance),
-            tile,
-          );
-        }
         if (intersects(polygon, tile)) {
           failures.push(
             `${actual.mesh.name || actual.mesh.parent?.name || actual.mesh.type} instance=${actual.instance} triangle=${actual.triangle} u=${tile.u.toFixed(6)} branch=${tile.branch}${tile.flight ? " flight" : ""}`,
@@ -444,10 +443,37 @@ test("CINDERLINE emitted world triangles clear the banked hull and elevated flig
     t.diagnostic(
       `${footprints.length} emitted foundations; ${clippedTriangles} full clipped terrain triangles`,
     );
-    assert(
-      launchWitness,
-      "the flight boundary rejects the welded lip but detects the same face across the gap",
-    );
+    const flightTiles = tiles.filter((tile) => tile.flight);
+    for (const [plane, tile] of [
+      [launch, flightTiles[0]],
+      [end, flightTiles.at(-1)],
+    ]) {
+      const { frame, inward } = plane;
+      const center = frame.p
+        .clone()
+        .addScaledVector(frame.up, 5.5)
+        .addScaledVector(inward, -0.9);
+      const probe = [
+        center.clone().addScaledVector(frame.right, -0.4),
+        center.clone().addScaledVector(frame.right, 0.4),
+        center.clone().addScaledVector(frame.up, 0.5),
+      ];
+      assert(
+        intersects(probe, tile),
+        "the overlapped tile reaches beyond the flight plane",
+      );
+      assert(
+        !intersects(clipToFlight(probe), tile),
+        "flight height stops precisely at its physical boundary",
+      );
+      const intruding = probe.map((p) =>
+        p.clone().addScaledVector(inward, 1.8),
+      );
+      assert(
+        intersects(clipToFlight(intruding), tile),
+        "the same obstacle is still detected just inside the flight volume",
+      );
+    }
     assert.equal(failures.length, 0, corridorFailure);
   } finally {
     dispose(scene);
