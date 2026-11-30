@@ -49,6 +49,23 @@ test("course insertion keeps existing records attached to their course and never
   );
 });
 
+test("shorter run-ins start a fresh record without replacing the former layout time", () => {
+  const layoutId = "coast-4-finish-end";
+  const oldKey = `${layoutId}-0-trial-c1-3laps-pace1.2`;
+  const records = { [oldKey]: 1 };
+  const key = localRecordKey(
+    layoutId,
+    0,
+    "trial",
+    SPEED_CLASSES[0],
+    LAPS_BY_CLASS[0],
+  );
+  assert.equal(records[key], undefined);
+  records[key] = 100;
+  assert.equal(records[oldKey], 1);
+  assert.equal(records[key], 100);
+});
+
 test("changed physical pace cannot reuse a class record or collide with another tier", () => {
   const keys = new Set();
   for (const spec of SPEED_CLASSES) {

@@ -375,10 +375,10 @@ test("class identity and record scopes survive the field-tech naming", () => {
     assert.equal(
       localRecordKey("layout", 2, "trial", SPEED_CLASSES[i], 5),
       [
-        "layout-2-trial-c1-5laps-pace1.2",
-        "layout-2-trial-c2-5laps-pace1.4",
-        "layout-2-trial-c3-5laps-pace1.6",
-        "layout-2-trial-c4-5laps-pace1.8",
+        "layout-2-trial-c1-5laps-pace1.2-short-run-ins-v1",
+        "layout-2-trial-c2-5laps-pace1.4-short-run-ins-v1",
+        "layout-2-trial-c3-5laps-pace1.6-short-run-ins-v1",
+        "layout-2-trial-c4-5laps-pace1.8-short-run-ins-v1",
       ][i],
     );
   }

@@ -3,11 +3,18 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { makeTrack, TRACKS } from "../src/track.ts";
 import { SPEED_CLASSES } from "../src/speed-classes.ts";
 import { LAPS_BY_CLASS } from "../src/race.ts";
+import { localRecordKey } from "../src/records.ts";
 import { goToSetupStage } from "./helpers/setup-menu.mjs";
 
 const recordKey = (layoutId, classId, craft = 0) => {
   const classIndex = SPEED_CLASSES.findIndex((spec) => spec.id === classId);
-  return `${layoutId}-${craft}-trial-${classId}-${LAPS_BY_CLASS[classIndex]}laps-pace${SPEED_CLASSES[classIndex].pace}`;
+  return localRecordKey(
+    layoutId,
+    craft,
+    "trial",
+    SPEED_CLASSES[classIndex],
+    LAPS_BY_CLASS[classIndex],
+  );
 };
 const preservedRecords = {
   "0-0-trial": 0.1,
@@ -19,6 +26,12 @@ const preservedRecords = {
   "solar-2-0-trial-c1-5laps": 444.44,
   "noctilucent-2-0-trial-c1-5laps": 555.55,
 };
+function recordsFromOlderLayouts(layoutId, classId) {
+  const index = SPEED_CLASSES.findIndex((spec) => spec.id === classId);
+  const formerKey = `${layoutId}-0-trial-${classId}-${LAPS_BY_CLASS[index]}laps-pace${SPEED_CLASSES[index].pace}`;
+  return { ...preservedRecords, [formerKey]: 0.01 };
+}
+
 function validateLayout(t, track) {
   expect(t.layoutId).toBe(track.config.layoutId);
   expect(t.trackLength).toBeCloseTo(track.length, 4);
@@ -97,14 +110,8 @@ async function open(
   });
   if (recordMode !== "none")
     await context.addInitScript(
-      ({ records, activeKey }) => {
-        delete records[activeKey];
-        localStorage.setItem("nv-records", JSON.stringify(records));
-      },
-      {
-        records: preservedRecords,
-        activeKey: recordKey(activeLayout, activeClass),
-      },
+      (records) => localStorage.setItem("nv-records", JSON.stringify(records)),
+      recordsFromOlderLayouts(activeLayout, activeClass),
     );
   if (device === "controller")
     await context.addInitScript(() => {
@@ -947,9 +954,12 @@ async function drive() {
     );
     const activeKey = recordKey(track.config.layoutId, classSpec.id);
     expect(records[activeKey]).toBeCloseTo(t.time, 4);
-    for (const [key, value] of Object.entries(preservedRecords))
-      if (key !== activeKey)
-        expect(records[key], `Preserve unrelated record ${key}`).toBe(value);
+    const oldRecords = recordsFromOlderLayouts(
+      track.config.layoutId,
+      classSpec.id,
+    );
+    for (const [key, value] of Object.entries(oldRecords))
+      expect(records[key], `Preserve historical record ${key}`).toBe(value);
     await page.locator("#result-quit").click();
     await goToSetupStage(page, "track");
     await page.locator("#tracks button").first().click();
