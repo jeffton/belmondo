@@ -15,12 +15,13 @@ const track = makeTrack(TRACK_INDEX.COAST);
 const terrain = createTerrain(track);
 const step = 1 / 120;
 const canal = 0.215 * track.length;
-// Per-tick traces captured independently from immutable 965fb5b (live release 3dbdaf7).
+// Exact pre-respawn replays from ee73f8b; its complete traces also match
+// 965fb5b. The terminal overflight tick is asserted separately at the grid.
 const baseline = [
-  "1328f8ce441036f84f1f09c4277c57c71967813d57aaf5cb779e65c9b6c5b3fc",
-  "d74196ae6978e8ccdd6bb509ed22b5d43fb6c0d0fec2271533a97c3595a30313",
-  "264c2c56c82fee63f03fef42f76f5a1e81c067110f9b8f3e579d927d751b1fb7",
-  "b1cae8818f4dc11d1b84db7b0205b9f8b2d7a639eab2d26d2f35c2c2cec580c3",
+  "97aeee5b504e3b02c94ba883825ec75a0d3ba65cb5b8e60d05870df34b4a63f8",
+  "b08d12816472c633b76746e080ed6e5017245f6e253b98c0594904832210d7df",
+  "f6dc545909336b4cb0361e55af74118ab78092473827ece8f9f9bd7f2797c57b",
+  "d868b65e14175c31d343592351dcc4dabf168811c3ad27abebee10f1be93f07e",
 ];
 
 function replay(speedClass, direction, side, speed, offset, altitude = 2.2) {
@@ -106,12 +107,40 @@ function compareClass(speedClass) {
     }
   }
   const airborne = replay(speedClass, 1, 1, 130, 0, 8.2);
-  hash.update(JSON.stringify(airborne));
   assert(
     airborne.offDeck && airborne.recovered,
     "a high crest overflight still reaches real terrain",
   );
   assert(!airborne.contact, "an already-airborne ship clears the finite guard");
+  const [x, y, z, vx, vy, vz, yaw, ...state] = airborne.trace.pop();
+  hash.update(JSON.stringify(airborne));
+
+  const grid = track.frame(track.finishS - 18);
+  const position = grid.p.toArray();
+  position[1] += 2.2;
+  assert.deepEqual(
+    [x, y, z],
+    position.map((value) => value.toFixed(6)),
+  );
+  assert.equal(yaw, Math.atan2(grid.tangent.x, grid.tangent.z).toFixed(6));
+  assert.deepEqual(
+    [vx, vy, vz, ...state],
+    [
+      "0.000000",
+      "0.000000",
+      "0.000000",
+      "-0.014499",
+      "485.385802",
+      "485.385802",
+      "76.000000",
+      true,
+      false,
+      true,
+      false,
+      1,
+      [["hit", "GROUND IMPACT"]],
+    ],
+  );
   return hash.digest("hex");
 }
 

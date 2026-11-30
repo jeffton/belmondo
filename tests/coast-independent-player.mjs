@@ -38,7 +38,10 @@ function drive(track, r, branch, speedClass) {
       : 0;
   const speed = Math.hypot(r.velocity.x, r.velocity.z),
     look = 18 + (speed / pace) * 0.12;
-  const targetPoint = track.frame(s + look, selected).p;
+  const road = track.frame(s, r.branch);
+  const ahead = track.frame(s + look, selected);
+  const lateralDrift = r.velocity.dot(road.right) * 0.2;
+  const targetPoint = ahead.p.addScaledVector(ahead.right, -lateralDrift);
   const yaw = Math.atan2(
     targetPoint.x - r.position.x,
     targetPoint.z - r.position.z,
@@ -207,7 +210,7 @@ await writeFile(
       pairMetric:
         "pairDisplacementSteps is contactMoved without wallTouched, a solver displacement proxy, not distinct collision events",
       method:
-        "Grid start; player id remains 0, legal throttle/steer/analog airbrakes only. No NPC control or position/velocity/gate assignments. Pickup-free. Pilot uses conservative 145*pace speed cap and curvature-aware slowing; not human timing or physical device benchmark.",
+        "Grid start; player id remains 0, legal throttle/steer/analog airbrakes only. No NPC control or position/velocity/gate assignments. Pickup-free. Pilot counters lateral drift, with a conservative 145*pace speed cap and curvature-aware slowing; not human timing or physical device benchmark.",
       rows,
     },
     null,
