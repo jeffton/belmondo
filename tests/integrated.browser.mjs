@@ -579,10 +579,11 @@ async function drive() {
     track.config.layoutId,
     classSpec.id,
   );
+  await goToSetupStage(page, "mode");
+  await page.locator('input[name="mode"][value="trial"]').check();
+  await chooseClass(page, speedClass, device);
   await goToSetupStage(page, "track");
   await page.locator("#tracks button").nth(course).click();
-  await chooseClass(page, speedClass, device);
-  await page.locator('input[name="mode"][value="trial"]').check();
   await goToSetupStage(page, "craft");
   await page
     .locator(`#crafts button[data-craft-index="${driveCraft}"]`)

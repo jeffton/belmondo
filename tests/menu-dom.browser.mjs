@@ -48,7 +48,7 @@ async function installMenuHarness(page) {
       contentType: "text/javascript",
       body: `import { PerspectiveCamera, Vector3 } from '/node_modules/.vite/deps/three.js';
       export class World {
-        environment = { terrain: undefined };
+        environment = { terrain: { simulation: null } };
         view = 'chase';
         renderer = { info: { memory: { geometries: 0, textures: 0 }, render: { calls: 0, triangles: 0 } } };
         camera = new PerspectiveCamera();
@@ -112,16 +112,12 @@ async function installMenuHarness(page) {
             pressed: pressed.includes(index), value: pressed.includes(index) ? 1 : 0
           }))
         };
-        window.__menuGamepadTime = (window.__menuGamepadTime || performance.now()) + 200;
-        window.menuPadQA = pad;
-        return readMenuGamepad(pad, window.__menuGamepadTime);
-      };
-      window.menuInputQA = () => {
         Object.defineProperty(navigator, 'getGamepads', {
-          configurable: true, value: () => [window.menuPadQA]
+          configurable: true, value: () => [pad]
         });
-        return input();
+        pollMenuGamepad();
       };
+      window.menuInputQA = () => input();
       window.menuCursorQA = (selector) => {
         const element = document.querySelector(selector);
         menuNavigator.cursor = element.closest('label') || element;
@@ -211,6 +207,30 @@ async function assertTrackGeometry(page) {
     ).toBeLessThan(1);
 }
 
+async function directionTo(from, to) {
+  const a = await from.boundingBox();
+  const b = await to.boundingBox();
+  const dx = b.x + b.width / 2 - a.x - a.width / 2;
+  const dy = b.y + b.height / 2 - a.y - a.height / 2;
+  return Math.abs(dx) > Math.abs(dy)
+    ? dx > 0
+      ? "ArrowRight"
+      : "ArrowLeft"
+    : dy > 0
+      ? "ArrowDown"
+      : "ArrowUp";
+}
+
+async function moveFromFooterToChoice(page, command, choices) {
+  await page.evaluate((selector) => window.menuCursorQA(selector), command);
+  const links = await page.locator("#menu footer .menu-links > *").count();
+  for (let i = 0; i <= links; i++) {
+    await page.keyboard.press("ArrowUp");
+    if (await choices.count()) return;
+    await page.keyboard.press("ArrowRight");
+  }
+}
+
 async function checkNavigation(page, viewport) {
   await expect(page.locator("#menu")).toHaveAttribute("data-stage", "mode");
   await page.keyboard.press("Enter");
@@ -231,7 +251,11 @@ async function checkNavigation(page, viewport) {
   await page.keyboard.press("Enter");
   await expect(page.locator("#menu")).toHaveAttribute("data-stage", "track");
   await expect(page.locator("#tracks .active")).toHaveClass(/menu-cursor/);
-  await page.keyboard.press("ArrowRight");
+  const coastButton = trackButton(page, TRACK_INDEX.COAST);
+  const monsoonButton = trackButton(page, TRACK_INDEX.MONSOON);
+  const whiteoutButton = trackButton(page, TRACK_INDEX.WHITEOUT);
+  const toMonsoon = await directionTo(coastButton, monsoonButton);
+  await page.keyboard.press(toMonsoon);
   expect(await page.evaluate(() => window.menuQA().selectedTrack)).toBe(
     TRACK_INDEX.MONSOON,
   );
@@ -242,34 +266,22 @@ async function checkNavigation(page, viewport) {
   await expect(page.locator("#model-name")).toHaveText(
     TRACKS[TRACK_INDEX.MONSOON].name,
   );
-  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press(await directionTo(monsoonButton, coastButton));
   expect(await page.evaluate(() => window.menuQA().selectedTrack)).toBe(
     TRACK_INDEX.COAST,
   );
-  const tracksInOneRow = await page
-    .locator("#tracks button")
-    .evaluateAll(
-      (buttons) =>
-        Math.abs(
-          buttons[0].getBoundingClientRect().top -
-            buttons[2].getBoundingClientRect().top,
-        ) < 2,
-    );
-  if (tracksInOneRow) {
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
-  } else await page.keyboard.press("ArrowDown");
+  const toWhiteout = await directionTo(coastButton, whiteoutButton);
+  if (toMonsoon === toWhiteout) await page.keyboard.press(toMonsoon);
+  await page.keyboard.press(toWhiteout);
   expect(await page.evaluate(() => window.menuQA().selectedTrack)).toBe(
     TRACK_INDEX.WHITEOUT,
   );
   await expect(page.locator("#model-name")).toHaveText(
     TRACKS[TRACK_INDEX.WHITEOUT].name,
   );
-  await page.evaluate(() => window.menuCursorQA("#setup-next"));
-  await page.keyboard.press("ArrowUp");
-  await expect(page.locator("#tracks .menu-cursor:not(:disabled)")).toHaveCount(
-    1,
-  );
+  const trackCursor = page.locator("#tracks .menu-cursor:not(:disabled)");
+  await moveFromFooterToChoice(page, "#setup-next", trackCursor);
+  await expect(trackCursor).toHaveCount(1);
   await page.evaluate(() => window.menuCursorQA("#tracks .active"));
   await page.keyboard.press("Enter");
   await expect(page.locator("#menu")).toHaveAttribute("data-stage", "craft");
@@ -297,9 +309,9 @@ async function checkNavigation(page, viewport) {
   expect(await page.evaluate(() => window.menuQA().selectedCraft)).toBe(1);
   await expect(page.locator("#model-name")).toHaveText("RAPTOR");
   await page.evaluate(() => window.menuGamepadQA());
-  await page.evaluate(() => window.menuCursorQA("#start"));
-  await page.keyboard.press("ArrowUp");
-  await expect(page.locator("#crafts .menu-cursor")).toHaveCount(1);
+  const craftCursor = page.locator("#crafts .menu-cursor");
+  await moveFromFooterToChoice(page, "#start", craftCursor);
+  await expect(craftCursor).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(page.locator("#menu")).toHaveAttribute("data-stage", "track");
   await assertTrackGeometry(page);
