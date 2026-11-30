@@ -223,12 +223,27 @@ async function directionTo(from, to) {
 
 async function moveFromFooterToChoice(page, command, choices) {
   await page.evaluate((selector) => window.menuCursorQA(selector), command);
-  const links = await page.locator("#menu footer .menu-links > *").count();
-  for (let i = 0; i <= links; i++) {
-    await page.keyboard.press("ArrowUp");
-    if (await choices.count()) return;
+  const choiceColumns = await choices.evaluateAll((items) =>
+    items.map((item) => {
+      const { left, right } = item.getBoundingClientRect();
+      return { left, right };
+    }),
+  );
+  const footerCursor = page.locator("#menu footer .menu-cursor");
+  let from = await footerCursor.boundingBox();
+  while (
+    !choiceColumns.some(
+      ({ left, right }) => from.x < right && left < from.x + from.width,
+    )
+  ) {
     await page.keyboard.press("ArrowRight");
+    await expect(footerCursor).toHaveCount(1);
+    const next = await footerCursor.boundingBox();
+    expect(next.x + next.width / 2).toBeGreaterThan(from.x + from.width / 2);
+    from = next;
   }
+  await page.keyboard.press("ArrowUp");
+  await expect(choices.and(page.locator(".menu-cursor"))).toHaveCount(1);
 }
 
 async function checkNavigation(page, viewport) {
@@ -279,9 +294,11 @@ async function checkNavigation(page, viewport) {
   await expect(page.locator("#model-name")).toHaveText(
     TRACKS[TRACK_INDEX.WHITEOUT].name,
   );
-  const trackCursor = page.locator("#tracks .menu-cursor:not(:disabled)");
-  await moveFromFooterToChoice(page, "#setup-next", trackCursor);
-  await expect(trackCursor).toHaveCount(1);
+  await moveFromFooterToChoice(
+    page,
+    "#setup-next",
+    page.locator("#tracks button:not(:disabled)"),
+  );
   await page.evaluate(() => window.menuCursorQA("#tracks .active"));
   await page.keyboard.press("Enter");
   await expect(page.locator("#menu")).toHaveAttribute("data-stage", "craft");
@@ -309,9 +326,7 @@ async function checkNavigation(page, viewport) {
   expect(await page.evaluate(() => window.menuQA().selectedCraft)).toBe(1);
   await expect(page.locator("#model-name")).toHaveText("RAPTOR");
   await page.evaluate(() => window.menuGamepadQA());
-  const craftCursor = page.locator("#crafts .menu-cursor");
-  await moveFromFooterToChoice(page, "#start", craftCursor);
-  await expect(craftCursor).toHaveCount(1);
+  await moveFromFooterToChoice(page, "#start", page.locator("#crafts button"));
   await page.keyboard.press("Escape");
   await expect(page.locator("#menu")).toHaveAttribute("data-stage", "track");
   await assertTrackGeometry(page);
