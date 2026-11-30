@@ -17,7 +17,7 @@ const result = { source, mode: "unarmed eight-NPC pack", dt, rows: [] };
 
 function gridCheck(race) {
   assert.equal(race.position, 8);
-  assert.equal(race.lapCount, race.speedClass + 3);
+  assert.equal(race.lapCount, [3, 4, 5, 5][race.speedClass]);
   assert.equal(new Set(race.racers.map((racer) => racer.s)).size, 8);
   assert(
     race.racers.every(
