@@ -292,8 +292,19 @@ test("critical shield entry is inclusive, persistent, player-only and resets aft
 });
 
 for (const speedClass of [0, 2]) {
-  test(`C${speedClass + 1}: bounded real armed pack keeps every combat casualty permanently eliminated`, () => {
+  test(`C${speedClass + 1}: bounded real armed pack keeps every combat casualty permanently eliminated`, (t) => {
     const race = setup(speedClass);
+    const player = race.player;
+    const midfieldNpc = race.racers[4];
+    for (const [racer, station] of [
+      [player, midfieldNpc.s],
+      [midfieldNpc, player.s],
+    ]) {
+      place(race, racer, station, 0, racer.x);
+      racer.pitch = -Math.asin(race.track.frame(station).tangent.y);
+      racer.checkpoint.s = station;
+    }
+    const damage = t.mock.method(race, "damage");
     for (const r of race.racers) {
       r.shield = 20;
       r.weapon = "PULSE";
@@ -323,6 +334,13 @@ for (const speedClass of [0, 2]) {
     assert(
       casualties.has(race.player),
       "the NPC's real PULSE also eliminates the player",
+    );
+    assert.deepEqual(
+      damage.mock.calls
+        .filter(({ arguments: [target] }) => target === player)
+        .map(({ arguments: [, , weapon] }) => weapon),
+      ["PULSE", "PULSE"],
+      "the player dies to NPC PULSE hits, not track or hull contact",
     );
     assert.equal(finishEvents(race).length, 1);
     assert.equal(race.player.shield, 0);
