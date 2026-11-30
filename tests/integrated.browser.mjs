@@ -1,10 +1,13 @@
 import { chromium, expect } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { makeTrack, TRACKS } from "../src/track.ts";
 import { SPEED_CLASSES } from "../src/speed-classes.ts";
 import { LAPS_BY_CLASS } from "../src/race.ts";
 import { localRecordKey } from "../src/records.ts";
 import { goToSetupStage } from "./helpers/setup-menu.mjs";
+import { installDriveClock } from "./helpers/drive-clock.mjs";
+import { validateMotion } from "./helpers/drive-motion.mjs";
 
 const driveCraft = 2;
 const recordKey = (layoutId, classId) => {
@@ -37,43 +40,6 @@ function validateLayout(t, track) {
   expect(t.layoutId).toBe(track.config.layoutId);
   expect(t.trackLength).toBeCloseTo(track.length, 4);
 }
-function validateMotion(previous, current, track) {
-  const before = (previous.lap - 1 + previous.progress) * track.length;
-  const after = (current.lap - 1 + current.progress) * track.length;
-  const dt = current.time - previous.time;
-  expect(dt).toBeGreaterThanOrEqual(0);
-  const speed = Math.max(
-    Math.hypot(...previous.velocity),
-    Math.hypot(...current.velocity),
-  );
-  const movement = Math.hypot(
-    ...current.worldPosition.map((v, i) => v - previous.worldPosition[i]),
-  );
-  const metric = Math.min(
-    ...[before, (before + after) / 2, after].map(
-      (s) => track.frame(s, current.branch).metric,
-    ),
-  );
-  // Race's road-contact window permits a local correction of up to three metres.
-  // A station may not jump to a remote crossing segment or recover backwards.
-  expect(
-    after - before,
-    "Station advance must match physical movement/time",
-  ).toBeLessThanOrEqual(Math.max(movement, speed * dt) / metric + 3);
-  expect(
-    before - after,
-    "No backwards checkpoint teleport during the driven route",
-  ).toBeLessThanOrEqual((speed * dt) / metric + 3);
-  const verticalSpeed = Math.max(
-    Math.abs(previous.velocity[1]),
-    Math.abs(current.velocity[1]),
-  );
-  expect(
-    Math.abs(current.worldPosition[1] - previous.worldPosition[1]),
-    "No vertical snap between crossing decks or across a landing",
-  ).toBeLessThanOrEqual(verticalSpeed * dt + 3);
-}
-
 // Real driving, rendered finish/HUD and menu traffic contracts.
 // Record fixtures use a fresh browser profile, never the user\'s storage.
 const url = process.env.GAME_URL || "http://127.0.0.1:5189";
@@ -129,40 +95,7 @@ async function open(
         ],
       });
     });
-  if (scope === "drive")
-    await context.addInitScript(() => {
-      window.qaMotion = [];
-      let previous;
-      const trace = () => {
-        const t = window.nullVector?.telemetry;
-        if (t && (t.state === "race" || t.state === "results")) {
-          const frame = {
-            state: t.state,
-            time: t.time,
-            lap: t.lap,
-            progress: t.progress,
-            branch: t.branch,
-            grounded: t.grounded,
-            height: t.height,
-            shield: t.shield,
-            worldPosition: t.worldPosition,
-            velocity: t.velocity,
-            lateralPosition: t.lateralPosition,
-          };
-          if (
-            !previous ||
-            frame.time !== previous.time ||
-            frame.state !== previous.state ||
-            frame.worldPosition.some((v, i) => v !== previous.worldPosition[i])
-          ) {
-            window.qaMotion.push(frame);
-            previous = frame;
-          }
-        }
-        requestAnimationFrame(trace);
-      };
-      requestAnimationFrame(trace);
-    });
+  if (scope === "drive") await context.addInitScript(installDriveClock);
   const page = await context.newPage();
   page.on("pageerror", (e) => report.errors.push(e.message));
   await page.goto(url);
@@ -190,11 +123,6 @@ async function chooseClass(page, value, device) {
     await page.keyboard.press("Tab");
   } else await target.check();
   await expect(target).toBeChecked();
-}
-async function start(page) {
-  await goToSetupStage(page, "craft");
-  await page.locator("#start").click();
-  await page.waitForFunction(() => window.nullVector.telemetry.time > 0.1);
 }
 async function menuSplit() {
   const { context, page } = await open("keyboard");
@@ -573,6 +501,10 @@ async function drive() {
   const track = makeTrack(course),
     classSpec = SPEED_CLASSES[speedClass];
   const fullRun = targetLaps === LAPS_BY_CLASS[speedClass];
+  const previewTime = process.env.INTEGRATED_DRIVE_SECONDS
+    ? Number(process.env.INTEGRATED_DRIVE_SECONDS)
+    : null;
+  const frameInterval = 1 / (30 * classSpec.pace);
   const { context, page } = await open(
     device,
     fullRun ? "drive" : "none",
@@ -588,19 +520,34 @@ async function drive() {
   await page
     .locator(`#crafts button[data-craft-index="${driveCraft}"]`)
     .click();
-  // Complete the first GPU/asset paint on the menu, before the race clock starts.
+  const tag = `${track.config.layoutId}-${classSpec.id}-${device}`;
+  const imageErrors = [];
+  async function capture(label) {
+    const path = join("test-artifacts", `integrated-${tag}-${label}.png`);
+    try {
+      await page.screenshot({ path });
+    } catch (error) {
+      imageErrors.push(error);
+      report.errors.push(`${path}: ${error}`);
+    }
+  }
+
+  // Complete the first GPU/asset paint before handing the app's animation
+  // callbacks to the test clock. Start still comes from the real button.
   await page.waitForLoadState("networkidle");
-  await page.screenshot({
-    path: `test-artifacts/integrated-${track.config.layoutId}-${classSpec.id}-${device}-ready-menu.png`,
-  });
-  await start(page);
-  validateLayout(await telemetry(page), track);
+  await capture("ready-menu");
+  await page.evaluate(
+    (ms) => window.qaDriveClock.takeControl(ms),
+    frameInterval * 1000,
+  );
+  await page.locator("#start").click();
+  await page.waitForFunction(
+    () => window.nullVector.telemetry.state === "race",
+  );
   const held = new Set(),
     samples = [],
     captured = new Set(),
-    motionImages = [];
-  let motionCursor = 0;
-  const tag = `${track.config.layoutId}-${classSpec.id}-${device}`;
+    motionTrace = [];
   let touchSession,
     touchPad,
     airPad,
@@ -692,34 +639,29 @@ async function drive() {
     braking = false,
     capturedLap = 0;
   while (Date.now() - began < 420000) {
-    const observation = await page.evaluate(
-      (cursor) => ({
-        t: window.nullVector.telemetry,
-        frames: window.qaMotion.slice(cursor),
-        cursor: window.qaMotion.length,
-      }),
-      motionCursor,
-    );
-    t = observation.t;
+    const frames = await page.evaluate(() => window.qaDriveClock.advance(2));
+    t = frames.at(-1);
     validateLayout(t, track);
-    motionCursor = observation.cursor;
-    // Validate actual consecutive render/simulation updates, not a sparse Node
-    // bracket that can contain an entire ballistic arc and landing impulse.
-    const frames = observation.frames;
-    const latest = frames.at(-1);
-    if (
-      !latest ||
-      latest.time !== t.time ||
-      latest.state !== t.state ||
-      latest.worldPosition.some((v, i) => v !== t.worldPosition[i])
-    )
-      frames.push(t);
     for (const frame of frames) {
+      const current = {
+        state: frame.state,
+        frameTimestamp: frame.frameTimestamp,
+        time: frame.time,
+        lap: frame.lap,
+        progress: frame.progress,
+        branch: frame.branch,
+        grounded: frame.grounded,
+        height: frame.height,
+        shield: frame.shield,
+        worldPosition: frame.worldPosition,
+        velocity: frame.velocity,
+        lateralPosition: frame.lateralPosition,
+      };
+      motionTrace.push(current);
       if (previousMotion) {
         try {
-          validateMotion(previousMotion, frame, track);
+          validateMotion(previousMotion, current, track, frameInterval);
         } catch (error) {
-          const trace = await page.evaluate(() => window.qaMotion);
           report.cases.push({
             failure: "motion continuity",
             error: String(error),
@@ -727,26 +669,25 @@ async function drive() {
             device,
             speedClass,
             previous: previousMotion,
-            current: frame,
-            bracketFrames: trace.filter(
-              (f) => f.time >= previousMotion.time && f.time <= frame.time,
-            ),
-            traceFrames: trace.length,
+            current,
+            motionTrace,
             samples,
           });
           throw error;
         }
       }
-      previousMotion = frame;
+      previousMotion = current;
     }
-    if (t.state === "results" || (!fullRun && t.lap > targetLaps)) break;
+    if (
+      t.state === "results" ||
+      (!fullRun && t.lap > targetLaps) ||
+      (previewTime !== null && t.time >= previewTime)
+    )
+      break;
+    if (t.time <= 0.1) continue;
     if (t.lap > capturedLap) {
       capturedLap = t.lap;
-      motionImages.push(
-        page.screenshot({
-          path: `test-artifacts/integrated-${tag}-lap${t.lap}.png`,
-        }),
-      );
+      await capture(`lap${t.lap}`);
     }
     const s = (t.lap - 1 + t.progress) * track.length;
     const pace = classSpec.pace,
@@ -813,20 +754,33 @@ async function drive() {
       !captured.has(`jump-${t.lap}`)
     ) {
       captured.add(`jump-${t.lap}`);
-      motionImages.push(
-        page.screenshot({
-          path: `test-artifacts/integrated-${tag}-jump-lap${t.lap}.png`,
-        }),
-      );
+      await capture(`jump-lap${t.lap}`);
     }
     if (samples.length % 100 === 0)
       console.log("INTEGRATED DRIVE", JSON.stringify(samples.at(-1)));
-    await page.waitForTimeout(65 / pace);
   }
   await release();
-  const images = await Promise.allSettled(motionImages);
-  for (const image of images)
-    if (image.status === "rejected") throw image.reason;
+  if (previewTime !== null) {
+    expect(t.time).toBeGreaterThanOrEqual(previewTime);
+    expect(
+      t.speed,
+      "Actually drive through the preview interval",
+    ).toBeGreaterThan(0);
+    report.cases.push({
+      method:
+        "Actual app launch and bounded driving with fixed frame timestamps",
+      layoutId: track.config.layoutId,
+      device,
+      speedClass,
+      result: t,
+      samples,
+      motionTrace,
+    });
+    if (imageErrors.length)
+      throw new AggregateError(imageErrors, "Drive screenshots failed");
+    await context.close();
+    return;
+  }
   expect(t.lapTimes).toHaveLength(targetLaps);
   expect(t.lapTimes.every((v) => v > 0)).toBe(true);
   if (fullRun) {
@@ -934,9 +888,7 @@ async function drive() {
     await expect(page.locator("#result-data")).toContainText(
       `${classSpec.name} / ${targetLaps} LAPS`,
     );
-    await page.screenshot({
-      path: `test-artifacts/integrated-${tag}-${targetLaps}-lap-results.png`,
-    });
+    await capture(`${targetLaps}-lap-results`);
     for (const [label, viewport] of [
       ["landscape", { width: 844, height: 390 }],
       ["portrait", { width: 390, height: 844 }],
@@ -947,9 +899,7 @@ async function drive() {
       expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width);
       expect(panel.y).toBeGreaterThanOrEqual(0);
       expect(panel.y + panel.height).toBeLessThanOrEqual(viewport.height);
-      await page.screenshot({
-        path: `test-artifacts/integrated-${tag}-results-${label}-resize.png`,
-      });
+      await capture(`results-${label}-resize`);
       await page.locator("#result-quit").scrollIntoViewIfNeeded();
       const quit = await page.locator("#result-quit").boundingBox();
       expect(quit.y).toBeGreaterThanOrEqual(0);
@@ -966,6 +916,7 @@ async function drive() {
     );
     for (const [key, value] of Object.entries(oldRecords))
       expect(records[key], `Preserve historical record ${key}`).toBe(value);
+    await page.evaluate(() => window.qaDriveClock.resume());
     await page.locator("#result-quit").click();
     await goToSetupStage(page, "track");
     await page.locator("#tracks button").first().click();
@@ -973,10 +924,7 @@ async function drive() {
     expect(
       await page.evaluate(() => JSON.parse(localStorage.getItem("nv-records"))),
     ).toEqual(records);
-  } else
-    await page.screenshot({
-      path: `test-artifacts/integrated-${tag}-one-lap.png`,
-    });
+  } else await capture("one-lap");
   report.cases.push({
     course,
     device,
@@ -989,15 +937,18 @@ async function drive() {
     result: t,
     records,
     samples,
-    motionTrace: await page.evaluate(() => window.qaMotion),
+    motionTrace,
     jumps,
     crossings,
     cornerSequences,
     drop,
-    method: `Synthetic test driver using actual ${device} input; ${targetLaps} natural laps, read-only telemetry; no Race state injection or production steering assistance`,
+    method: `Fixed test frame timestamps, actual ${device} input; ${targetLaps} natural laps through production animation, read-only telemetry and no Race injection`,
   });
+  if (imageErrors.length)
+    throw new AggregateError(imageErrors, "Drive screenshots failed");
   await context.close();
 }
+let testFailure;
 try {
   if (scope === "menu") await menuSplit();
   else if (scope === "drive") await drive();
@@ -1006,10 +957,25 @@ try {
   else throw new Error(`Unknown integrated scope: ${scope}`);
   expect(report.errors).toEqual([]);
   console.log(`Integrated ${scope}: ${report.cases.length} cases passed.`);
+} catch (error) {
+  testFailure = error;
+  throw error;
 } finally {
-  await writeFile(
-    `test-artifacts/${process.env.INTEGRATED_REPORT || `integrated-${scope}-report.json`}`,
-    JSON.stringify(report, null, 2),
-  );
-  await browser.close();
+  const cleanup = await Promise.allSettled([
+    writeFile(
+      join(
+        "test-artifacts",
+        process.env.INTEGRATED_REPORT || `integrated-${scope}-report.json`,
+      ),
+      JSON.stringify(report, null, 2),
+    ),
+    browser.close(),
+  ]);
+  const errors = cleanup
+    .filter((result) => result.status === "rejected")
+    .map((result) => result.reason);
+  if (errors.length) {
+    if (testFailure) console.error("Integrated cleanup also failed:", errors);
+    else throw new AggregateError(errors, "Integrated cleanup failed");
+  }
 }
