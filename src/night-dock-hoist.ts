@@ -3,21 +3,29 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { industrialMeshes, industrialSite } from "./industrial-site.ts";
 
 const trolleyX = -19;
-const dockStop = -153;
-const berthStop = -50;
+const dockStop = -65;
+const berthStop = -118;
 const cableTop = -21;
-const lift = -120;
+const lift = -99;
+const landed = -195;
 const cassetteEye = 70;
 const poses = [
-  [-1, dockStop, lift],
-  [5, berthStop, lift],
-  [6.5, berthStop, lift],
-  [12.5, dockStop, lift],
-  [19, dockStop, null],
-  [21, dockStop, null],
-  [27, dockStop, lift],
-  [28, dockStop, lift],
+  [0, dockStop, landed],
+  [0.08, dockStop, landed],
+  [2.2, dockStop, lift],
+  [3.16, berthStop, lift],
+  [4.12, dockStop, lift],
+  [6.25, dockStop, landed],
+  [6.4, dockStop, landed],
 ] as const;
+
+function transferProgress(progress: number) {
+  const ramp = 0.15;
+  const cruise = 1 - ramp;
+  if (progress < ramp) return progress ** 2 / (2 * ramp * cruise);
+  if (progress > cruise) return 1 - (1 - progress) ** 2 / (2 * ramp * cruise);
+  return (progress - ramp / 2) / cruise;
+}
 
 type Part = [
   x: number,
@@ -86,16 +94,27 @@ export function addNightDockHoist(
   crown: number,
   haze: THREE.Color,
 ) {
-  const saddle = quay.deck + 15;
+  const saddle = crown + landed;
+  crane.box(
+    "cassette-transfer-crosshead",
+    "workingSteel",
+    quay,
+    0,
+    saddle - 24,
+    z - 23,
+    136,
+    12,
+    24,
+  );
   crane.box(
     "cassette-transfer-dock",
     "frame",
     quay,
     trolleyX,
-    quay.deck + 0.8,
+    saddle - 11,
     z + dockStop,
-    72,
-    9.2,
+    74,
+    6,
     62,
   );
   for (const dx of [-10, 10]) {
@@ -143,6 +162,17 @@ export function addNightDockHoist(
       6,
       16,
       178,
+    );
+    crane.box(
+      "cassette-transfer-outreach",
+      "workingSteel",
+      quay,
+      trolleyX + dx * 2.3,
+      saddle - 24,
+      z - 51,
+      9,
+      14,
+      88,
     );
     crane.box(
       "cassette-landing-saddle",
@@ -208,18 +238,16 @@ export function addNightDockHoist(
   portal.add(trolley, cables, cargo);
   hoists.add(portal);
 
-  const landed = saddle - crown;
-  const startTime = poses[0][0];
-  const period = poses[poses.length - 1][0] - startTime;
+  const period = poses[poses.length - 1][0];
   function animate(time: number) {
-    const phase = THREE.MathUtils.euclideanModulo(time + 2, period) + startTime;
+    const phase = THREE.MathUtils.euclideanModulo(time, period);
     for (let i = 1; i < poses.length; i++) {
       const [end, toZ, toY] = poses[i];
       if (phase > end) continue;
       const [start, fromZ, fromY] = poses[i - 1];
-      const eased = THREE.MathUtils.smootherstep(phase, start, end);
+      const eased = transferProgress((phase - start) / (end - start));
       const z = THREE.MathUtils.lerp(fromZ, toZ, eased);
-      const y = THREE.MathUtils.lerp(fromY ?? landed, toY ?? landed, eased);
+      const y = THREE.MathUtils.lerp(fromY, toY, eased);
       trolley.position.z = z;
       cargo.position.set(0, y, z);
       cables.position.set(0, cableTop, z);

@@ -484,7 +484,7 @@ export function buildNightHarbor(
   const quay = sites[2];
   for (const [z, height] of [
     [-500, 490],
-    [290, 580],
+    [290, 610],
   ]) {
     const crown = quay.deck + height;
     const working = z === 290;

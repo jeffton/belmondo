@@ -45,9 +45,18 @@ function verifyWorkingHoist(root, animate, frames) {
       ),
       "the entire trolley guide is bedded into a supporting chord",
     );
-  const saddles = staticBodies
-    .filter((body) => body.name === "cassette-landing-saddle")
-    .map(bodyBounds);
+  const named = (name) =>
+    staticBodies.filter((body) => body.name === name).map(bodyBounds);
+  const [crosshead] = named("cassette-transfer-crosshead");
+  const [dock] = named("cassette-transfer-dock");
+  assert.equal(
+    named("hoist-leg").filter((leg) => leg.intersectsBox(crosshead)).length,
+    2,
+    "both already rooted portal legs carry the elevated cradle",
+  );
+  for (const support of named("cassette-transfer-outreach"))
+    assert(support.intersectsBox(dock) && support.intersectsBox(crosshead));
+  const saddles = named("cassette-landing-saddle");
   const obstacles = staticBodies
     .filter((body) => body.name !== "cassette-landing-saddle")
     .map((body) => [body.name, bodyBounds(body)]);
@@ -60,9 +69,12 @@ function verifyWorkingHoist(root, animate, frames) {
   const swept = new THREE.Box3();
   const stops = new Set();
   const local = new THREE.Vector3();
+  const positions = [];
+  const samplingHz = 20;
+  const stepsPerCycle = 128;
   let previous;
-  for (let step = 0; step <= 29 * 16; step++) {
-    const time = step / 16;
+  for (let step = 0; step <= stepsPerCycle * 2; step++) {
+    const time = step / samplingHz;
     animate(time);
     const cargo = bounds(cassette);
     const carrier = bounds(trolley);
@@ -86,21 +98,34 @@ function verifyWorkingHoist(root, animate, frames) {
         cassette.position.distanceTo(previous) < 9,
         "hoist never jumps between poses",
       );
-      if (Math.abs(cassette.position.y - previous.y) > 0.0001)
-        assert(
-          Math.abs(cassette.position.z - previous.z) < 0.0001,
-          "vertical transfer stays parked over the dock",
-        );
     } else previous = new THREE.Vector3();
     previous.copy(cassette.position);
+    positions.push(cassette.position.clone());
     swept.union(carrier).union(reeving).union(cargo);
   }
-  assert(stops.size > 16, "cassette settles on the transfer dock");
-  assert(swept.max.z - swept.min.z > 140, "trolley crosses a monumental span");
+  assert(stops.size > 6, "cassette settles on the transfer dock each cycle");
+  assert(swept.max.z - swept.min.z > 100, "the cassette traverses the boom");
+  const peak = Math.max(...positions.map((p) => p.y));
   assert(
-    swept.max.y - swept.min.y > 500,
-    "cassette travels from crown to quay",
+    peak - positions[0].y > 90,
+    "cassette has a substantial lift next to the fixed columns",
   );
+  for (const p of positions)
+    if (p.y < peak - 0.0001)
+      assert(
+        Math.abs(p.z - positions[0].z) < 0.0001,
+        "vertical transfer stays parked over the dock",
+      );
+  const approachSpan = 2 * samplingHz;
+  for (let i = 0; i < stepsPerCycle; i++) {
+    const window = new THREE.Box3().setFromPoints(
+      positions.slice(i, i + approachSpan + 1),
+    );
+    assert(
+      window.getSize(local).length() > 35,
+      "any two-second approach catches active transfer across the cycle",
+    );
+  }
   animate(0);
   assert(
     cassette.position.distanceTo(previous) < 0.0001,
