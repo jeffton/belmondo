@@ -6,11 +6,12 @@ import { LAPS_BY_CLASS } from "../src/race.ts";
 import { localRecordKey } from "../src/records.ts";
 import { goToSetupStage } from "./helpers/setup-menu.mjs";
 
-const recordKey = (layoutId, classId, craft = 0) => {
+const driveCraft = 2;
+const recordKey = (layoutId, classId) => {
   const classIndex = SPEED_CLASSES.findIndex((spec) => spec.id === classId);
   return localRecordKey(
     layoutId,
-    craft,
+    driveCraft,
     "trial",
     SPEED_CLASSES[classIndex],
     LAPS_BY_CLASS[classIndex],
@@ -28,7 +29,7 @@ const preservedRecords = {
 };
 function recordsFromOlderLayouts(layoutId, classId) {
   const index = SPEED_CLASSES.findIndex((spec) => spec.id === classId);
-  const formerKey = `${layoutId}-0-trial-${classId}-${LAPS_BY_CLASS[index]}laps-pace${SPEED_CLASSES[index].pace}`;
+  const formerKey = `${layoutId}-${driveCraft}-trial-${classId}-${LAPS_BY_CLASS[index]}laps-pace${SPEED_CLASSES[index].pace}`;
   return { ...preservedRecords, [formerKey]: 0.01 };
 }
 
@@ -582,6 +583,10 @@ async function drive() {
   await page.locator("#tracks button").nth(course).click();
   await chooseClass(page, speedClass, device);
   await page.locator('input[name="mode"][value="trial"]').check();
+  await goToSetupStage(page, "craft");
+  await page
+    .locator(`#crafts button[data-craft-index="${driveCraft}"]`)
+    .click();
   // Complete the first GPU/asset paint on the menu, before the race clock starts.
   await page.waitForLoadState("networkidle");
   await page.screenshot({
