@@ -201,8 +201,10 @@ export function buildRouteDistricts(
       const stone = district.style === "strata";
       if (!stone && i % 5 === 3 && i !== bays - 1) continue;
       const rhythm = (i + course + districts.indexOf(district)) % 4;
-      const u =
-        district.start + ((i + 0.5) / bays) * (district.end - district.start);
+      const crestWorkshop = district.name === "FERRY WORKS" && i === bays - 1;
+      const u = crestWorkshop
+        ? 0.125
+        : district.start + ((i + 0.5) / bays) * (district.end - district.start);
       const f = track.frame(u * track.length, district.branch || 0);
       const forward = new THREE.Vector3(
         f.tangent.x,
@@ -211,16 +213,26 @@ export function buildRouteDistricts(
       ).normalize();
       const right = new THREE.Vector3(forward.z, 0, -forward.x);
       const yaw = Math.atan2(forward.x, forward.z);
-      const width = stone ? 44 : 34;
+      const upperFerry = district.name === "FERRY WORKS" && u >= 0.099;
+      const width = upperFerry ? 16 : stone ? 44 : 34;
       const depth = Math.min(
-        stone || district.style === "silos" ? 44 : [42, 30, 36, 26][rhythm],
+        upperFerry
+          ? crestWorkshop
+            ? 24
+            : 30
+          : stone || district.style === "silos"
+            ? 44
+            : [42, 30, 36, 26][rhythm],
         (length / bays) * 0.84,
       );
       // Setbacks open and close around each district's central landmark.
       const middle = 1 - Math.abs(((i + 0.5) / bays) * 2 - 1);
-      const setback =
-        (district.style === "terraces" ? 17 : 12 + (1 - middle) * 14) +
-        (stone ? 0 : [0, 12, 5, 18][rhythm]);
+      const setback = upperFerry
+        ? crestWorkshop
+          ? 14
+          : 15 + [0, 4, 1, 3][rhythm]
+        : (district.style === "terraces" ? 17 : 12 + (1 - middle) * 14) +
+          (stone ? 0 : [0, 12, 5, 18][rhythm]);
       const center = f.p
         .clone()
         .addScaledVector(
@@ -352,6 +364,65 @@ export function buildRouteDistricts(
           1,
           depth * 0.64,
           palette.ground,
+        );
+      } else if (crestWorkshop) {
+        box(2, 5.5, 3, width - 4, 11, depth - 6, palette.wall);
+        box(2, 4.3, -depth / 2 + 2.9, width - 6, 8.6, 0.5, palette.dark);
+        for (const x of [-2, 2, 6])
+          box(x, 6.3, -depth / 2 + 2.55, 2.6, 1.4, 0.4, 0xe0bb8c, unit, true);
+        for (const z of [-depth / 2 + 1, depth / 2 - 1])
+          box(face + 1.1, 5, z, 1.5, 10, 1.5, palette.wall);
+        box(0, 10.5, 0, width + 2, 1.6, depth + 2, palette.accent);
+        box(face, 9.4, 0, 0.5, 0.7, depth - 2, palette.light, unit, true);
+        box(
+          1,
+          9.4,
+          -depth / 2 - 0.1,
+          width - 4,
+          0.7,
+          0.6,
+          0xe0bb8c,
+          unit,
+          true,
+        );
+      } else if (upperFerry) {
+        box(0, 5.5, 0, width, 11, depth, palette.wall);
+        facade(4.5, 7, palette.dark, 0, depth - 4);
+        for (const z of [-12, -4, 4, 12])
+          box(
+            face,
+            (bottom - floor) / 2,
+            z,
+            0.7,
+            floor - bottom,
+            0.9,
+            palette.dark,
+          );
+        for (const z of [-8, 0, 8]) {
+          box(
+            face - district.side * 0.25,
+            6.8,
+            z,
+            0.55,
+            2.3,
+            6,
+            0xe0bb8c,
+            unit,
+            true,
+          );
+          box(face - district.side * 0.25, 3.5, z, 0.65, 3.3, 6, palette.glass);
+        }
+        box(0, 11.3, 0, width + 2, 1, depth + 2, palette.dark);
+        box(
+          0,
+          8.9,
+          -depth / 2 - 0.15,
+          width - 3,
+          0.6,
+          0.4,
+          palette.light,
+          unit,
+          true,
         );
       } else if (district.style === "hangar" && (i === 0 || i === bays - 1)) {
         // Open service courts introduce the hall and release its far end.
