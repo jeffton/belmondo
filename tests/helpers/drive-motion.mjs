@@ -2,6 +2,39 @@ import assert from "node:assert/strict";
 
 export const simulationStep = 1 / 120;
 
+export function motionSample(frame) {
+  const {
+    state,
+    frameTimestamp,
+    countdown,
+    time,
+    lap,
+    progress,
+    branch,
+    grounded,
+    height,
+    shield,
+    worldPosition,
+    velocity,
+    lateralPosition,
+  } = frame;
+  return {
+    state,
+    frameTimestamp,
+    countdown,
+    time,
+    lap,
+    progress,
+    branch,
+    grounded,
+    height,
+    shield,
+    worldPosition,
+    velocity,
+    lateralPosition,
+  };
+}
+
 export function validateMotion(previous, current, track, frameInterval) {
   const dt = current.time - previous.time;
   const frameDt = (current.frameTimestamp - previous.frameTimestamp) / 1000;

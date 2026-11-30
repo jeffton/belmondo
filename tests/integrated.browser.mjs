@@ -1,13 +1,19 @@
 import { chromium, expect } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { makeTrack, TRACKS } from "../src/track.ts";
 import { SPEED_CLASSES } from "../src/speed-classes.ts";
 import { LAPS_BY_CLASS } from "../src/race.ts";
 import { localRecordKey } from "../src/records.ts";
 import { goToSetupStage } from "./helpers/setup-menu.mjs";
 import { installDriveClock } from "./helpers/drive-clock.mjs";
-import { validateMotion } from "./helpers/drive-motion.mjs";
+import { motionSample, validateMotion } from "./helpers/drive-motion.mjs";
+import {
+  driveProfile,
+  driveViewport,
+  driveWallBudget,
+  inspectDriveCanvas,
+} from "./helpers/drive-budget.mjs";
 
 const driveCraft = 2;
 const recordKey = (layoutId, classId) => {
@@ -51,7 +57,15 @@ const report = {
   cases: [],
   errors: [],
 };
-await mkdir("test-artifacts", { recursive: true });
+const artifactDir = resolve(
+  process.env.INTEGRATED_ARTIFACT_DIR || "test-artifacts",
+);
+const reportPath = resolve(
+  artifactDir,
+  process.env.INTEGRATED_REPORT || `integrated-${scope}-report.json`,
+);
+await mkdir(artifactDir, { recursive: true });
+await mkdir(dirname(reportPath), { recursive: true });
 const browser = await chromium.launch({
   headless: true,
   args: [
@@ -68,10 +82,14 @@ async function open(
   activeClass = "c1",
 ) {
   const mobile = device === "touch";
+  const viewport =
+    scope === "drive"
+      ? driveViewport(mobile, process.env.INTEGRATED_DRIVE_VIEWPORT)
+      : mobile
+        ? { width: 844, height: 390 }
+        : { width: 1000, height: 625 };
   const context = await browser.newContext({
-    viewport: mobile
-      ? { width: 844, height: 390 }
-      : { width: 1000, height: 625 },
+    viewport,
     isMobile: mobile,
     hasTouch: mobile,
   });
@@ -188,7 +206,7 @@ async function menuSplit() {
     if (!captured && t.progress > start + 0.03) {
       captured = true;
       await page.screenshot({
-        path: "test-artifacts/integrated-actual-menu-split.png",
+        path: join(artifactDir, "integrated-actual-menu-split.png"),
       });
     }
     if (t.menuRacers.every((r) => r.s / track.length > end + 0.02)) break;
@@ -201,7 +219,7 @@ async function menuSplit() {
       `Menu racer ${id} must traverse entry, route and rejoin`,
     ).toEqual({ before: true, inside: true, after: true });
   await page.screenshot({
-    path: "test-artifacts/integrated-actual-menu-rejoin.png",
+    path: join(artifactDir, "integrated-actual-menu-rejoin.png"),
   });
   report.cases.push({ menuRacers: [...visited], samples });
   await context.close();
@@ -325,7 +343,10 @@ async function finishFixture() {
         { pose, ratio },
       );
       await page.screenshot({
-        path: `test-artifacts/integrated-finish-fixture-${state.layoutId}-${pose}.png`,
+        path: join(
+          artifactDir,
+          `integrated-finish-fixture-${state.layoutId}-${pose}.png`,
+        ),
       });
     }
     const features = await page.evaluate(() => {
@@ -390,7 +411,7 @@ async function finishFixture() {
         }
       }, feature);
       await page.screenshot({
-        path: `test-artifacts/expansion-feature-${feature.name}.png`,
+        path: join(artifactDir, `expansion-feature-${feature.name}.png`),
       });
     }
     report.cases.push({
@@ -483,7 +504,7 @@ async function hudFourDigits() {
   }
   expect(bounds["#speed"].right).toBeLessThanOrEqual(bounds[".velocity"].right);
   await page.screenshot({
-    path: "test-artifacts/expansion-hud4-landscape-fixture.png",
+    path: join(artifactDir, "expansion-hud4-landscape-fixture.png"),
   });
   report.cases.push({
     method: "UI-only frozen production HTML/CSS fixture, not actual driving",
@@ -523,7 +544,7 @@ async function drive() {
   const tag = `${track.config.layoutId}-${classSpec.id}-${device}`;
   const imageErrors = [];
   async function capture(label) {
-    const path = join("test-artifacts", `integrated-${tag}-${label}.png`);
+    const path = join(artifactDir, `integrated-${tag}-${label}.png`);
     try {
       await page.screenshot({ path });
     } catch (error) {
@@ -633,134 +654,132 @@ async function drive() {
         touchPoints: [],
       });
   }
-  const began = Date.now();
-  let t,
-    previousMotion,
-    braking = false,
-    capturedLap = 0;
-  while (Date.now() - began < 420000) {
-    const frames = await page.evaluate(() => window.qaDriveClock.advance(2));
-    t = frames.at(-1);
-    validateLayout(t, track);
-    for (const frame of frames) {
-      const current = {
-        state: frame.state,
-        frameTimestamp: frame.frameTimestamp,
-        countdown: frame.countdown,
-        time: frame.time,
-        lap: frame.lap,
-        progress: frame.progress,
-        branch: frame.branch,
-        grounded: frame.grounded,
-        height: frame.height,
-        shield: frame.shield,
-        worldPosition: frame.worldPosition,
-        velocity: frame.velocity,
-        lateralPosition: frame.lateralPosition,
-      };
-      motionTrace.push(current);
-      if (previousMotion) {
-        try {
-          validateMotion(previousMotion, current, track, frameInterval);
-        } catch (error) {
-          report.cases.push({
-            failure: "motion continuity",
-            error: String(error),
-            layoutId: track.config.layoutId,
-            device,
-            speedClass,
-            previous: previousMotion,
-            current,
-            motionTrace,
-            samples,
-          });
-          throw error;
-        }
+  const canvas = await page.evaluate(inspectDriveCanvas);
+  const budget = driveWallBudget(process.env.INTEGRATED_DRIVE_WALL_MS);
+  let t = await telemetry(page);
+  let braking = false,
+    capturedLap = 0,
+    jsHeapBytes = canvas.jsHeapBytes;
+  const profile = () =>
+    driveProfile(canvas, budget, t, motionTrace.length, jsHeapBytes);
+  try {
+    while (true) {
+      const { frames, usedHeap } = await budget.run("render step", () =>
+        page.evaluate(() => ({
+          frames: window.qaDriveClock.advance(2),
+          usedHeap: performance.memory?.usedJSHeapSize,
+        })),
+      );
+      jsHeapBytes = usedHeap;
+      t = frames.at(-1);
+      validateLayout(t, track);
+      for (const frame of frames) {
+        const previous = motionTrace.at(-1);
+        const current = motionSample(frame);
+        motionTrace.push(current);
+        if (previous) validateMotion(previous, current, track, frameInterval);
       }
-      previousMotion = current;
+      if (
+        t.state === "results" ||
+        (!fullRun && t.lap > targetLaps) ||
+        (previewTime !== null && t.time >= previewTime)
+      )
+        break;
+      if (t.time <= 0.1) continue;
+      if (t.lap > capturedLap) {
+        capturedLap = t.lap;
+        await budget.run("capture", () => capture(`lap${t.lap}`));
+      }
+      const s = (t.lap - 1 + t.progress) * track.length;
+      const pace = classSpec.pace,
+        baseSpeed = t.speed / pace;
+      const plannedBranch = t.lap % 2 ? -1 : 1;
+      const [splitStart, splitEnd] = track.config.split;
+      const approaching =
+        t.progress > splitStart - 0.04 && t.progress < splitStart + 0.035;
+      const branch = approaching
+        ? plannedBranch
+        : t.branch ||
+          (t.progress > splitStart - 0.04 && t.progress < splitEnd + 0.02
+            ? plannedBranch
+            : 0);
+      const look = track.frame(s + Math.max(14, baseSpeed * 0.48), branch);
+      // Choose an approach lane with actual input while the joined deck is open.
+      if (approaching) look.p.addScaledVector(look.right, plannedBranch * 6);
+      const delta =
+        Math.atan2(
+          look.p.x - t.worldPosition[0],
+          look.p.z - t.worldPosition[2],
+        ) - t.yaw;
+      const error = Math.atan2(Math.sin(delta), Math.cos(delta));
+      const demand = error * 2.8 - (t.yawRate / pace) * 0.32;
+      const curve = Math.max(
+        ...[0.25, 0.6, 0.95].map((ahead) =>
+          Math.abs(track.curvature(s + baseSpeed * ahead, branch)),
+        ),
+      );
+      const target =
+        Math.min(150, Math.sqrt(80 / Math.max(curve, 0.0001))) * pace;
+      if (t.speed > target + 4 * pace || Math.abs(error) > 0.7) braking = true;
+      if (t.speed < target && Math.abs(error) < 0.4) braking = false;
+      const steer =
+        device === "touch"
+          ? Math.max(-1, Math.min(1, demand * 4))
+          : demand > 0.055
+            ? 1
+            : demand < -0.055
+              ? -1
+              : 0;
+      await budget.run("input dispatch", () =>
+        command(
+          steer,
+          braking,
+          Math.abs(error) > 0.38 ? (error > 0 ? 1 : -1) : 0,
+        ),
+      );
+      samples.push({
+        time: t.time,
+        lap: t.lap,
+        progress: t.progress,
+        branch: t.branch,
+        grounded: t.grounded,
+        shield: t.shield,
+        roll: t.roll,
+        yawRate: t.yawRate,
+        speed: t.speed,
+        worldPosition: t.worldPosition,
+        velocity: t.velocity,
+        lateralPosition: t.lateralPosition,
+        controls: t.controls,
+        commanded: { steer, braking },
+      });
+      if (
+        !t.grounded &&
+        track.gap(t.progress) &&
+        !captured.has(`jump-${t.lap}`)
+      ) {
+        captured.add(`jump-${t.lap}`);
+        await budget.run("capture", () => capture(`jump-lap${t.lap}`));
+      }
+      if (samples.length % 100 === 0)
+        console.log("INTEGRATED DRIVE", JSON.stringify(samples.at(-1)));
     }
-    if (
-      t.state === "results" ||
-      (!fullRun && t.lap > targetLaps) ||
-      (previewTime !== null && t.time >= previewTime)
-    )
-      break;
-    if (t.time <= 0.1) continue;
-    if (t.lap > capturedLap) {
-      capturedLap = t.lap;
-      await capture(`lap${t.lap}`);
-    }
-    const s = (t.lap - 1 + t.progress) * track.length;
-    const pace = classSpec.pace,
-      baseSpeed = t.speed / pace;
-    const plannedBranch = t.lap % 2 ? -1 : 1;
-    const [splitStart, splitEnd] = track.config.split;
-    const approaching =
-      t.progress > splitStart - 0.04 && t.progress < splitStart + 0.035;
-    const branch = approaching
-      ? plannedBranch
-      : t.branch ||
-        (t.progress > splitStart - 0.04 && t.progress < splitEnd + 0.02
-          ? plannedBranch
-          : 0);
-    const look = track.frame(s + Math.max(14, baseSpeed * 0.48), branch);
-    // Choose an approach lane with actual input while the joined deck is open.
-    if (approaching) look.p.addScaledVector(look.right, plannedBranch * 6);
-    const delta =
-      Math.atan2(look.p.x - t.worldPosition[0], look.p.z - t.worldPosition[2]) -
-      t.yaw;
-    const error = Math.atan2(Math.sin(delta), Math.cos(delta));
-    const demand = error * 2.8 - (t.yawRate / pace) * 0.32;
-    const curve = Math.max(
-      ...[0.25, 0.6, 0.95].map((ahead) =>
-        Math.abs(track.curvature(s + baseSpeed * ahead, branch)),
-      ),
-    );
-    const target =
-      Math.min(150, Math.sqrt(80 / Math.max(curve, 0.0001))) * pace;
-    if (t.speed > target + 4 * pace || Math.abs(error) > 0.7) braking = true;
-    if (t.speed < target && Math.abs(error) < 0.4) braking = false;
-    const steer =
-      device === "touch"
-        ? Math.max(-1, Math.min(1, demand * 4))
-        : demand > 0.055
-          ? 1
-          : demand < -0.055
-            ? -1
-            : 0;
-    await command(
-      steer,
-      braking,
-      Math.abs(error) > 0.38 ? (error > 0 ? 1 : -1) : 0,
-    );
-    samples.push({
-      time: t.time,
-      lap: t.lap,
-      progress: t.progress,
-      branch: t.branch,
-      grounded: t.grounded,
-      shield: t.shield,
-      roll: t.roll,
-      yawRate: t.yawRate,
-      speed: t.speed,
-      worldPosition: t.worldPosition,
-      velocity: t.velocity,
-      lateralPosition: t.lateralPosition,
-      controls: t.controls,
-      commanded: { steer, braking },
+    await budget.run("input release", release);
+  } catch (error) {
+    report.cases.push({
+      failure: error.name,
+      error: String(error),
+      layoutId: track.config.layoutId,
+      device,
+      speedClass,
+      profile: profile(),
+      result: t,
+      samples,
+      motionTrace,
     });
-    if (
-      !t.grounded &&
-      track.gap(t.progress) &&
-      !captured.has(`jump-${t.lap}`)
-    ) {
-      captured.add(`jump-${t.lap}`);
-      await capture(`jump-lap${t.lap}`);
-    }
-    if (samples.length % 100 === 0)
-      console.log("INTEGRATED DRIVE", JSON.stringify(samples.at(-1)));
+    throw error;
   }
-  await release();
+  const measurements = profile();
   if (previewTime !== null) {
     expect(t.time).toBeGreaterThanOrEqual(previewTime);
     expect(
@@ -774,6 +793,7 @@ async function drive() {
       device,
       speedClass,
       result: t,
+      profile: measurements,
       samples,
       motionTrace,
     });
@@ -936,6 +956,7 @@ async function drive() {
     physicalLength: track.physicalLength,
     physicalLengths: track.physicalLengths,
     result: t,
+    profile: measurements,
     records,
     samples,
     motionTrace,
@@ -963,13 +984,7 @@ try {
   throw error;
 } finally {
   const cleanup = await Promise.allSettled([
-    writeFile(
-      join(
-        "test-artifacts",
-        process.env.INTEGRATED_REPORT || `integrated-${scope}-report.json`,
-      ),
-      JSON.stringify(report, null, 2),
-    ),
+    writeFile(reportPath, JSON.stringify(report, null, 2)),
     browser.close(),
   ]);
   const errors = cleanup
