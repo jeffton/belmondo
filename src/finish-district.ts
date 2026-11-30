@@ -3,6 +3,7 @@ import { roadFrame, roadSurfaceEdge } from "./road-cross-section.ts";
 import { horizontalRoadRight, roadsideOffset } from "./roadside-placement.ts";
 import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
+import { terrainFooting } from "./terrain-footprint.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
@@ -122,6 +123,47 @@ function spectatorTexture() {
   texture.magFilter = THREE.NearestFilter;
   texture.needsUpdate = true;
   return texture;
+}
+
+function standGround(
+  terrain: EnvironmentSurface["terrain"],
+  spec: ReturnType<typeof getFinishDistrictLayout>[number],
+  exactEarth: boolean,
+) {
+  const { center, right, forward, width, length } = spec;
+  if (exactEarth) {
+    const { substrate, surface } = terrainFooting(
+      terrain,
+      center,
+      right,
+      forward,
+      width,
+      length,
+    );
+    const seam = terrain.formationFootprint(
+      center,
+      right,
+      forward,
+      width,
+      length,
+    );
+    return {
+      substrate: Math.min(substrate, ...seam.map((point) => point.y)),
+      surface,
+    };
+  }
+  const heights = [];
+  const nx = Math.ceil(width / 2),
+    nz = Math.ceil(length / 2);
+  for (let ix = 0; ix <= nx; ix++)
+    for (let iz = 0; iz <= nz; iz++) {
+      const point = center
+        .clone()
+        .addScaledVector(right, (ix / nx - 0.5) * width)
+        .addScaledVector(forward, (iz / nz - 0.5) * length);
+      heights.push(terrain.cameraHeightAt(point.x, point.z, center.y + 8));
+    }
+  return { substrate: Math.min(...heights), surface: Math.max(...heights) };
 }
 
 type ProjectorWash = (point: THREE.Vector3, color: THREE.Color) => void;
@@ -255,7 +297,8 @@ export function buildFinishDistrict(
   projectorWash?: ProjectorWash | null,
 ) {
   const recipe = newCourseRecipe(track);
-  const heightAt = environment.terrain.cameraHeightAt;
+  const { terrain } = environment;
+  const heightAt = terrain.cameraHeightAt;
   const root = new THREE.Group();
   root.name = "finish-district";
   scene.add(root);
@@ -428,19 +471,13 @@ export function buildFinishDistrict(
   for (const spec of layout) {
     const group = place(spec.frame, spec.kind);
     group.position.copy(spec.center);
-    const heights = [];
-    const nx = Math.ceil(spec.width / 2),
-      nz = Math.ceil(spec.length / 2);
-    for (let ix = 0; ix <= nx; ix++)
-      for (let iz = 0; iz <= nz; iz++) {
-        const point = spec.center
-          .clone()
-          .addScaledVector(spec.right, (ix / nx - 0.5) * spec.width)
-          .addScaledVector(spec.forward, (iz / nz - 0.5) * spec.length);
-        heights.push(heightAt(point.x, point.z, spec.center.y + 8));
-      }
-    const bottom = Math.min(...heights) - 0.7;
-    const deck = Math.max(...heights, spec.center.y - 1) + 0.45;
+    const { substrate, surface } = standGround(
+      terrain,
+      spec,
+      track.config.name === "CINDERLINE",
+    );
+    const bottom = substrate - 0.7;
+    const deck = Math.max(surface, spec.center.y - 1) + 0.45;
     group.position.y = deck;
     box(
       group,

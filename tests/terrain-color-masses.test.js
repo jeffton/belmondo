@@ -10,10 +10,25 @@ function terrainSamples(t, name) {
   const stride = (terrain.extent * 2) / terrain.step + 1;
   const heights = terrain.prepared.heights;
   const samples = new Map();
-  for (const geometry of terrain.geometries) {
+  const colorsAt = new Map();
+  const gridChunks = terrain.geometries.length - terrain.prepared.roadbedChunks;
+  const shared = { grid: 0, verge: 0 };
+  for (const [chunk, geometry] of terrain.geometries.entries()) {
     const positions = geometry.attributes.position;
     const colors = geometry.attributes.color;
     for (let i = 0; i < positions.count; i++) {
+      const position = `${positions.getX(i)}:${positions.getY(i)}:${positions.getZ(i)}`;
+      const color = new THREE.Color().fromBufferAttribute(colors, i);
+      const previous = colorsAt.get(position);
+      if (previous) {
+        assert(
+          previous.color.equals(color),
+          `baked terrain colour differs at shared vertex ${position}`,
+        );
+        if (previous.chunk !== chunk)
+          shared[chunk < gridChunks ? "grid" : "verge"]++;
+      } else colorsAt.set(position, { color, chunk });
+      if (chunk >= gridChunks) continue;
       const ix = Math.round(
         (positions.getX(i) + terrain.extent) / terrain.step,
       );
@@ -26,7 +41,6 @@ function terrainSamples(t, name) {
       const dz =
         heights[Math.min(stride - 1, iz + 1) * stride + ix] -
         heights[Math.max(0, iz - 1) * stride + ix];
-      const color = new THREE.Color().fromBufferAttribute(colors, i);
       const sample = {
         ix,
         iz,
@@ -35,15 +49,18 @@ function terrainSamples(t, name) {
         luminance: color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722,
         slope: Math.hypot(dx, dz) / (terrain.step * 2),
       };
-      const key = `${ix}:${iz}`;
-      if (samples.has(key))
-        assert(
-          samples.get(key).color.equals(color),
-          "shared chunk boundaries retain identical baked terrain colours",
-        );
-      samples.set(key, sample);
+      samples.set(`${ix}:${iz}`, sample);
     }
   }
+  assert(
+    shared.grid > 0 && shared.verge > 0,
+    "compare actual joins between both types of terrain chunks",
+  );
+  assert.equal(
+    samples.size,
+    stride * stride,
+    "biome colour masses use the complete regular heightfield",
+  );
   return { samples: [...samples.values()], stride, step: terrain.step };
 }
 

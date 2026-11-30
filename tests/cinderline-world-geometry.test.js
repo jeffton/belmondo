@@ -7,6 +7,7 @@ import { buildEnvironment } from "../src/environment.ts";
 import { buildCity } from "../src/city.ts";
 import { buildFinishDistrict } from "../src/finish-district.ts";
 import { buildTrackAdvertising } from "../src/advertising.ts";
+import { roadFrame, roadSurfaceEdge } from "../src/road-cross-section.ts";
 
 // Independent triangle-level acceptance: no heightAt, raycast, foundation
 // contacts, or production terrainFootprint extrema are used as the oracle.
@@ -180,6 +181,31 @@ function corridorTiles(track, flightTop) {
   return tiles;
 }
 
+function launchPlane(track) {
+  const frame = roadFrame(track, track.config.jump * track.length - 1e-6);
+  const edge = roadSurfaceEdge(frame, -1);
+  const across = roadSurfaceEdge(frame, 1).sub(edge);
+  const forward = new THREE.Vector3(-across.z, 0, across.x).normalize();
+  if (forward.dot(frame.tangent) < 0) forward.negate();
+  return {
+    forward,
+    distance: (point) => point.clone().sub(edge).dot(forward) - 0.001,
+  };
+}
+
+function clipFlight(vertices, distance) {
+  const clipped = [];
+  for (let i = 0; i < vertices.length; i++) {
+    const a = vertices[i],
+      b = vertices[(i + 1) % vertices.length];
+    const da = distance(a),
+      db = distance(b);
+    if (da >= 0) clipped.push(a);
+    if (da >= 0 !== db >= 0) clipped.push(a.clone().lerp(b, da / (da - db)));
+  }
+  return clipped;
+}
+
 function clipRectangle(vertices, footprint) {
   let polygon = vertices.map((p) => {
     const d = p.clone().sub(footprint.center);
@@ -301,15 +327,46 @@ test("CINDERLINE emitted world triangles clear the banked hull and elevated flig
     );
     const failures = [];
     let comparisons = 0;
+    let launchWitness = false;
     const triangle = new THREE.Triangle();
+    const launch = launchPlane(track);
+    function intersects(polygon, tile) {
+      const local = polygon.map((v) => v.clone().applyMatrix4(tile.inverse));
+      for (let i = 1; i + 1 < local.length; i++) {
+        if (
+          tile.local.intersectsTriangle(
+            triangle.set(local[0], local[i], local[i + 1]),
+          )
+        )
+          return true;
+      }
+      return false;
+    }
     for (const tile of tiles) {
       for (const actual of query(tile.box)) {
         if (!actual.box.intersectsBox(tile.box)) continue;
         comparisons++;
-        triangle.set(
-          ...actual.vertices.map((v) => v.clone().applyMatrix4(tile.inverse)),
-        );
-        if (tile.local.intersectsTriangle(triangle)) {
+        // At takeoff, the overlapped flight tile uses the lower gap datum.
+        // Its rear overhang must not recheck the raised ramp in that frame.
+        const polygon = tile.flight
+          ? clipFlight(actual.vertices, launch.distance)
+          : actual.vertices;
+        if (
+          !launchWitness &&
+          tile.flight &&
+          !polygon.length &&
+          actual.mesh.parent?.name === "terrain-surface" &&
+          intersects(actual.vertices, tile)
+        ) {
+          const intrusion = actual.vertices.map((v) =>
+            v.clone().addScaledVector(launch.forward, 2),
+          );
+          launchWitness = intersects(
+            clipFlight(intrusion, launch.distance),
+            tile,
+          );
+        }
+        if (intersects(polygon, tile)) {
           failures.push(
             `${actual.mesh.name || actual.mesh.parent?.name || actual.mesh.type} instance=${actual.instance} triangle=${actual.triangle} u=${tile.u.toFixed(6)} branch=${tile.branch}${tile.flight ? " flight" : ""}`,
           );
@@ -380,6 +437,10 @@ test("CINDERLINE emitted world triangles clear the banked hull and elevated flig
     }
     t.diagnostic(
       `${footprints.length} emitted foundations; ${clippedTriangles} full clipped terrain triangles`,
+    );
+    assert(
+      launchWitness,
+      "the flight boundary rejects the welded lip but detects the same face across the gap",
     );
     assert.equal(failures.length, 0, corridorFailure);
   } finally {

@@ -4,6 +4,15 @@ import * as THREE from "three";
 import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { projectRoad } from "../src/road-projection.ts";
+import { getRoadSurface } from "../src/road-surface.ts";
+import {
+  hasRoadBarrier,
+  roadDeckStrips,
+  roadFrame,
+  roadStations,
+  roadSurfaceEdge,
+} from "../src/road-cross-section.ts";
+import { elevatedDesign } from "../src/elevated-structures.ts";
 import { Race } from "../src/race.ts";
 
 const track = makeTrack(TRACK_INDEX.COAST);
@@ -68,17 +77,97 @@ test("Coast has separate headland-bore and inlet-flyover itineraries, not neighb
 test("Coast's real sea inlet, full road envelopes and broad merge apron stay unobstructed", () => {
   const terrain = createTerrain(track);
   try {
-    for (let u = 0.285; u <= 0.47; u += 0.0005) {
-      for (const branch of u < 0.445 ? [-1, 1] : [0]) {
-        const f = track.frame(u * track.length, branch);
-        for (const x of [-f.width, 0, f.width]) {
-          const p = f.p.clone().addScaledVector(f.right, x);
-          assert(
-            terrain.heightAt(p.x, p.z) < p.y - 1,
-            "land clears each actual banked deck edge",
-          );
+    const stations = roadStations(track);
+    const surface = getRoadSurface(track);
+    let rideable = 0,
+      guarded = 0;
+    for (let i = 1; i < stations.length; i++) {
+      const start = stations[i - 1],
+        end = stations[i],
+        u = (start + end) / 2;
+      if (u < track.config.split[0] || u > 0.47) continue;
+      for (const branch of u < track.config.split[1] ? [-1, 1] : [0]) {
+        const a = roadFrame(track, start * track.length, branch);
+        const b = roadFrame(track, end * track.length, branch);
+        const inGuard = hasRoadBarrier(track, u, branch);
+        const insideStructure =
+          inGuard &&
+          hasRoadBarrier(track, (stations[i - 2] + start) / 2, branch) &&
+          hasRoadBarrier(track, (end + stations[i + 1]) / 2, branch);
+        for (const strip of roadDeckStrips(track, a, b)) {
+          for (let j = 0; j < strip.indices.length; j += 3) {
+            const [p, q, r] = strip.indices
+              .slice(j, j + 3)
+              .map((k) => strip.p[k]);
+            const midpoint = p
+              .clone()
+              .add(q)
+              .add(r)
+              .multiplyScalar(1 / 3);
+            const points = [
+              p,
+              q,
+              r,
+              p.clone().lerp(q, 0.5),
+              q.clone().lerp(r, 0.5),
+              r.clone().lerp(p, 0.5),
+              midpoint,
+            ];
+            for (const point of points) {
+              const clearance = point.y - terrain.heightAt(point.x, point.z);
+              assert(
+                clearance >= -0.001,
+                `land penetrates the actual fork/merge deck at ${u}/${branch}: ${clearance}`,
+              );
+              if (insideStructure) {
+                assert(
+                  clearance > 1,
+                  `land must stay away from the unwelded guard span at ${u}/${branch}: ${clearance}`,
+                );
+                guarded++;
+              }
+            }
+            if (!strip.bankSide) {
+              assert(
+                midpoint.y - terrain.heightAt(midpoint.x, midpoint.z) > 1,
+                "the lane interior stays clear of land",
+              );
+            } else if (!inGuard && new THREE.Triangle(p, q, r).getArea() > 0) {
+              const contact = surface.beneath(
+                midpoint.clone().setY(midpoint.y + 2),
+                3,
+                (s, b) =>
+                  b === branch &&
+                  s >= start * track.length &&
+                  s <= end * track.length,
+              );
+              assert(
+                contact && Math.abs(contact.point.y - midpoint.y) < 0.001,
+                "the open bank is a rideable suspension surface",
+              );
+              rideable++;
+            }
+          }
         }
       }
+    }
+    assert(
+      guarded > 0 && rideable > 0,
+      "exercise both unwelded spans and open drivable banks",
+    );
+    for (const [u, branch, side] of [
+      [track.config.split[0], 0, 1],
+      [elevatedDesign(track).range[0], 1, 1],
+      [track.config.sections.headlandBore[0], -1, -1],
+    ]) {
+      const crown = roadSurfaceEdge(
+        roadFrame(track, u * track.length, branch),
+        side,
+      );
+      assert(
+        Math.abs(crown.y - terrain.heightAt(crown.x, crown.z)) < 0.001,
+        `the fork or structure entrance meets its earth weld at ${u}/${branch}`,
+      );
     }
     const flyover = track.frame(0.37 * track.length, 1);
     assert(terrain.heightAt(flyover.p.x, flyover.p.z) < -16);
