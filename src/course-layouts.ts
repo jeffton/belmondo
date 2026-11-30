@@ -255,9 +255,8 @@ export const NEW_COURSES: TrackConfig[] = [
     tunnel: null,
     homeStraight: {
       approach: 0.955,
-      departure: 0.112,
+      departure: null,
       runIn: 170,
-      heading: -13,
       venueLength: 245,
     },
     sections: {

@@ -1,13 +1,11 @@
 import { MathUtils, Vector3 } from "three";
 import { mod } from "./track-math.ts";
 
-export interface HomeStraightPlan {
+export type HomeStraightPlan = {
   approach: number;
-  departure: number;
   runIn: number;
-  heading: number;
   venueLength: number;
-}
+} & ({ departure: number; heading: number } | { departure: null });
 
 const vertical = new Vector3(0, 1, 0);
 
@@ -68,15 +66,19 @@ export function shapeHomeStraight(
       .addScaledVector(position(s), -2)
       .multiplyScalar(1 / radius ** 2);
 
-  const firstGridS = finishS - plan.runIn;
   const approachS = (plan.approach - 1) * length;
-  const departureS = plan.departure * length;
   const line = position(finishS);
-  const forward = velocity(finishS - 10 * pitch)
-    .normalize()
-    .applyAxisAngle(vertical, MathUtils.degToRad(plan.heading));
+  const forward = velocity(finishS - 10 * pitch);
+  if (plan.departure !== null)
+    forward
+      .normalize()
+      .applyAxisAngle(vertical, MathUtils.degToRad(plan.heading));
+  const gridMetric = plan.departure === null ? forward.length() : 1;
+  const firstGridS = finishS - plan.runIn / gridMetric;
   const grid = (s: number) =>
-    line.clone().addScaledVector(forward, s - finishS);
+    plan.departure === null
+      ? position(s)
+      : line.clone().addScaledVector(forward, s - finishS);
 
   // The actual timing plane lies inside a sampled road cell. Use the same
   // grid tangent for both vertices of that cell so interpolation keeps its
@@ -93,25 +95,29 @@ export function shapeHomeStraight(
     straight,
     gridIn - approachS,
   );
-  const exit = transition(
-    grid(gridOut),
-    position(departureS),
-    forward,
-    velocity(departureS),
-    straight,
-    acceleration(departureS),
-    departureS - gridOut,
-  );
-  for (
-    let i = Math.ceil(approachS / pitch);
-    i <= Math.floor(departureS / pitch);
-    i++
-  ) {
+  const departureS = plan.departure === null ? gridIn : plan.departure * length;
+  const last =
+    plan.departure === null
+      ? Math.round(gridIn / pitch) - 1
+      : Math.floor(departureS / pitch);
+  const exit =
+    plan.departure === null
+      ? null
+      : transition(
+          grid(gridOut),
+          position(departureS),
+          forward,
+          velocity(departureS),
+          straight,
+          acceleration(departureS),
+          departureS - gridOut,
+        );
+  for (let i = Math.ceil(approachS / pitch); i <= last; i++) {
     const s = i * pitch;
     const p =
       s < gridIn
         ? entry((s - approachS) / (gridIn - approachS))
-        : s > gridOut
+        : exit && s > gridOut
           ? exit((s - gridOut) / (departureS - gridOut))
           : grid(s);
     base[mod(i, count)].p.copy(p);

@@ -310,14 +310,26 @@ export function makeTrack(index: number): Track {
   // The chequered grid identifies the starting field; the asphalt run-in and
   // spectator architecture can continue beyond it in different ways.
   const gridPaintDepth = 108;
+  const retainedExit = plan?.departure === null;
+  const runInMetric = retainedExit
+    ? frame(finishS - gridPaintDepth / 2).metric
+    : 1;
+  const nominalGridStart = finishS - gridPaintDepth / runInMetric;
+  const gridAlignment = retainedExit
+    ? frame(nominalGridStart).p.distanceTo(frame(finishS).p) - gridPaintDepth
+    : 0;
   const track = {
     config,
     length,
     finishS,
-    finishStraightStartS: plan ? finishS - plan.runIn : previousStraightStartS,
-    finishGridStartS: plan ? finishS - gridPaintDepth : previousStraightStartS,
+    finishStraightStartS: plan
+      ? finishS - plan.runIn / runInMetric
+      : previousStraightStartS,
+    finishGridStartS: plan
+      ? nominalGridStart + gridAlignment / runInMetric
+      : previousStraightStartS,
     finishVenueStartS: plan
-      ? finishS - plan.venueLength
+      ? finishS - plan.venueLength / runInMetric
       : previousStraightStartS,
     physicalLengths,
     physicalLength: physicalLengths[0],

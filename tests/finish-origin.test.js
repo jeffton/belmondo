@@ -90,9 +90,11 @@ for (let course = 0; course < TRACKS.length; course++) {
       newLength < previousLength * 0.7,
       `physical tangent: ${newLength.toFixed(1)} m vs ${previousLength.toFixed(1)} m`,
     );
+    const departure =
+      homeStraight.departure ?? track.finishStraightStartS / track.length;
     for (let i = 1; i < before.count; i += 13) {
       const u = i / before.count;
-      if (u <= homeStraight.departure || u >= homeStraight.approach) continue;
+      if (u <= departure || u >= homeStraight.approach) continue;
       for (const branch of [-1, 0, 1]) {
         const s = u * before.length;
         assert(
@@ -116,7 +118,10 @@ for (let course = 0; course < TRACKS.length; course++) {
       stripeBefore ||= distance < -1;
       stripeAfter ||= distance > 1;
     }
-    assert(stripeBefore && stripeAfter, "crisp stripe straddles the real crossing plane");
+    assert(
+      stripeBefore && stripeAfter,
+      "crisp stripe straddles the real crossing plane",
+    );
     stripe.geometry.dispose();
     stripe.material.dispose();
     assert(track.config.layoutId.endsWith("-finish-end"));
@@ -126,6 +131,10 @@ for (let course = 0; course < TRACKS.length; course++) {
     const track = makeTrack(course);
     for (let speedClass = 0; speedClass < SPEED_CLASSES.length; speedClass++) {
       const line = track.frame(track.finishS);
+      const rear = track
+        .frame(track.finishGridStartS)
+        .p.sub(line.p)
+        .dot(line.tangent);
       for (let craft = 0; craft < 3; craft++) {
         const grid = new Race(track, craft, "race", speedClass);
         for (const racer of grid.racers) {
@@ -136,9 +145,7 @@ for (let course = 0; course < TRACKS.length; course++) {
           for (const point of hull) {
             point.add(racer.position).sub(line.p);
             assert(point.dot(line.tangent) < 0);
-            assert(
-              point.dot(line.tangent) > track.finishGridStartS - track.finishS,
-            );
+            assert(point.dot(line.tangent) > rear);
             assert(Math.abs(point.dot(line.right)) < line.width);
           }
         }
