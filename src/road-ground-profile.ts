@@ -76,7 +76,7 @@ export function monsoonWaterEdgeStations(track: Track, side: number) {
 export function tunnelShoulderRoom(track: Track, u: number, branch: number) {
   let distance = Infinity;
   for (const [start, end, route] of roadGroundProfile(track).enclosed) {
-    if (route !== undefined && route !== branch) continue;
+    if (route !== undefined && route !== 0 && route !== branch) continue;
     distance = Math.min(
       distance,
       Math.max(start - u, 0, u - end) * track.length,

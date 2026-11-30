@@ -155,6 +155,30 @@ for (const [index, config] of TRACKS.entries()) {
   });
 }
 
+test("the outer slopes stay welded at both ends of every split, including the Solar tunnel exit", () => {
+  for (const [index] of TRACKS.entries()) {
+    const track = makeTrack(index);
+    for (const u of track.config.split) {
+      const single = roadFrame(track, u * track.length, 0);
+      for (const branch of [-1, 1]) {
+        const fork = roadFrame(track, u * track.length, branch);
+        const outer = -fork.innerSide;
+        assert(
+          roadSurfaceEdge(fork, outer).distanceTo(
+            roadSurfaceEdge(single, outer),
+          ) < 0.001,
+          `${track.config.name} ${u} crown on fork ${branch}`,
+        );
+        const toe = (f) => roadPoint(f, roadEdgeProfile(f, outer).toe, 0);
+        assert(
+          toe(fork).distanceTo(toe(single)) < 0.001,
+          `${track.config.name} ${u} toe on fork ${branch}`,
+        );
+      }
+    }
+  }
+});
+
 test("Vesper plazas reach the precise paved crown on the ground side of the fork bridges", () => {
   const track = makeTrack(TRACK_INDEX.VESPER);
   const stations = roadStations(track);
