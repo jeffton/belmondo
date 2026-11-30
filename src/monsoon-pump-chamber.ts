@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Track } from "./track.ts";
-import { buildSpillGate } from "./monsoon-spill-gate.ts";
+import { buildSpillGate, SPILL_GATE_STATION } from "./monsoon-spill-gate.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import {
   architecturalFooting,
@@ -117,7 +117,7 @@ export function buildMonsoonPumpChamber(
   // Controlled overflow faces expose the head difference from the raceway.
   // The water runs down the retained wall into the low race, with concrete
   // cheeks tying it to the reservoir rather than floating coloured panels.
-  for (const u of [0.342, 0.414, 0.491]) {
+  for (const u of [0.342, SPILL_GATE_STATION, 0.491]) {
     const f = track.frame(u * track.length);
     const yaw = Math.atan2(f.tangent.x, f.tangent.z);
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -129,8 +129,8 @@ export function buildMonsoonPumpChamber(
       [0.5, 42 - f.p.y + 7, 24],
       yaw,
     );
-    if (u === 0.414) {
-      buildSpillGate(site, f, environment);
+    if (u === SPILL_GATE_STATION) {
+      buildSpillGate(site, track, environment);
       continue;
     }
     for (const side of [-1, 1])

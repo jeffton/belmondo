@@ -4,6 +4,10 @@ import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
 import { terrainFootprint } from "./terrain-footprint.ts";
 import { buildDamRaceway } from "./dam-raceway.ts";
+import {
+  SPILL_GATE_STATION,
+  spillParapetHeight,
+} from "./monsoon-spill-gate.ts";
 import { buildMonsoonFork } from "./monsoon-fork.ts";
 import { buildMonsoonPumpChamber } from "./monsoon-pump-chamber.ts";
 
@@ -76,10 +80,15 @@ export function buildHydraulicLock(
       const waterA = point(120, waterLevel),
         waterB = point(190, waterLevel);
       waterContacts.push(waterA, waterB);
+      const crest = spillParapetHeight(
+        (u - SPILL_GATE_STATION) * track.length,
+        waterLevel,
+        wallTop,
+      );
       profiles.push([
         inner,
-        point(112, wallTop),
-        point(120, wallTop),
+        point(112, crest),
+        point(120, crest),
         waterA,
         waterB,
         point(190, wallTop),

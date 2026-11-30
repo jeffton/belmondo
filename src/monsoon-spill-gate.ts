@@ -1,7 +1,26 @@
 import * as THREE from "three";
 import type { courseArchitecture } from "./course-architecture.ts";
 import type { EnvironmentSurface } from "./environment.ts";
-import type { TrackFrame } from "./track.ts";
+import type { Track } from "./track.ts";
+
+export const SPILL_GATE_STATION = 0.414;
+const mouthWidth = 68;
+
+export function spillParapetHeight(
+  distance: number,
+  water: number,
+  parapet: number,
+) {
+  return THREE.MathUtils.lerp(
+    water - 1,
+    parapet,
+    THREE.MathUtils.smoothstep(
+      Math.abs(distance),
+      mouthWidth / 2,
+      mouthWidth / 2 + 9,
+    ),
+  );
+}
 
 function spillTexture() {
   const width = 64,
@@ -40,9 +59,11 @@ function spillTexture() {
 
 export function buildSpillGate(
   site: ReturnType<typeof courseArchitecture>,
-  f: TrackFrame,
+  track: Track,
   environment: EnvironmentSurface,
 ) {
+  const station = SPILL_GATE_STATION * track.length;
+  const f = track.frame(station);
   const forward = new THREE.Vector3(f.tangent.x, 0, f.tangent.z).normalize();
   const right = new THREE.Vector3(forward.z, 0, -forward.x);
   const center = f.p.clone().addScaledVector(right, f.width + 95);
@@ -79,7 +100,8 @@ export function buildSpillGate(
   box("gate", 0, 54, 1.5, 52, 17, 4.8);
   box("machinery", 0, 47.6, 4.1, 51, 3.4, 1.5);
   for (const x of [-21, 0, 21]) box("gate", x, 55, 4.7, 2.6, 12, 3.8);
-  box("wet", 0, (pool + deck) / 2, -22, 52, deck - pool, 40);
+  const sill = deck - 1;
+  box("wet", 0, (pool + sill) / 2, -22, 52, sill - pool, 40);
 
   const profile = [
     [-28, deck, 0.7],
@@ -107,13 +129,24 @@ export function buildSpillGate(
       const spread = i > 5 ? (i - 5) * 0.85 : 0;
       const ripple = i > 1 && i < 7 ? Math.sin(((i - 1) * Math.PI) / 6) : 0;
       const serration = i === profile.length - 1 ? 3.1 * curl : 0;
-      position.push(
-        ...point(
-          (u - 0.5) * (52 + spread),
-          y,
-          z + curl * ripple + serration,
-        ).toArray(),
+      let vertex = point(
+        (u - 0.5) * (52 + spread),
+        y,
+        z + curl * ripple + serration,
       );
+      if (i === 0) {
+        const inlet = track.frame(station + (u - 0.5) * mouthWidth);
+        const bank = new THREE.Vector3(
+          inlet.tangent.z,
+          0,
+          -inlet.tangent.x,
+        ).normalize();
+        vertex = inlet.p
+          .clone()
+          .addScaledVector(bank, inlet.width + 121)
+          .setY(deck + 0.07);
+      }
+      position.push(...vertex.toArray());
       uv.push(u * 1.4, -length / 37);
       colors.push(brightness * 0.93, brightness, brightness);
       if (i && j) {
