@@ -177,9 +177,20 @@ export function buildStartGantry(
       "grid-signal-post";
     box(ceramic, x, (foot + base) / 2, 0, 2.5, base - foot, 3.8).name =
       "grid-signal-footing";
-    box(coral, x, 6.5, -0.93, 0.55, 4, 0.08);
-    box(mint, x, 11, -0.95, 0.55, 2, 0.08);
-    box(ceramic, x - (index * 2 - 1) * 2, 13.3, 0, 4.4, 0.7, 1.8);
+    const side = index * 2 - 1;
+    const coralY = Math.max(6.5, base + 2.15);
+    const besideCoral = coralY + 2 > 10;
+    box(coral, x, coralY, -0.93, 0.55, 4, 0.08).name = "grid-signal-post-coral";
+    box(
+      mint,
+      x + (besideCoral ? side * 0.4 : 0),
+      11,
+      -0.95,
+      besideCoral ? 0.25 : 0.55,
+      2,
+      0.08,
+    ).name = "grid-signal-post-mint";
+    box(ceramic, x - side * 2, 13.3, 0, 4.4, 0.7, 1.8);
   }
   box(
     shell,

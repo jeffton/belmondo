@@ -6,11 +6,12 @@ import { createTerrain } from "../src/terrain.ts";
 import { buildWhiteoutObservatory } from "../src/whiteout-observatory.ts";
 import { buildMonsoonPumpChamber } from "../src/monsoon-pump-chamber.ts";
 import { buildDamRaceway } from "../src/dam-raceway.ts";
+import { withDoubleSidedMeshes } from "./mesh-raycast.js";
 import {
-  roadBankRise,
   roadEdgeProfile,
   roadFrame,
   roadPoint,
+  roadSurfaceEdge,
 } from "../src/road-cross-section.ts";
 
 test("WHITEOUT inner-basin rewrite retains introduction, valley and both ridge centrelines exactly", () => {
@@ -68,6 +69,12 @@ function dispose(root, terrain) {
 }
 
 function bankHits(track, root, start, end, side) {
+  return withDoubleSidedMeshes(root, () =>
+    bankIntersections(track, root, start, end, side),
+  );
+}
+
+function bankIntersections(track, root, start, end, side) {
   const up = new THREE.Vector3(0, 1, 0);
   const ray = new THREE.Raycaster(undefined, undefined, 0, 7);
   const hits = [];
@@ -82,7 +89,10 @@ function bankHits(track, root, start, end, side) {
     if (inner === outer) continue;
     for (const fraction of [0.2, 0.5, 0.8, 0.94]) {
       const x = THREE.MathUtils.lerp(inner, outer, fraction);
-      const surface = roadPoint(frame, x, roadBankRise(frame, x));
+      const surface = roadPoint(frame, inner, 0).lerp(
+        roadSurfaceEdge(frame, side),
+        fraction,
+      );
       ray.set(surface.addScaledVector(up, 0.15), up);
       const hit = ray.intersectObject(root, true)[0];
       if (hit)

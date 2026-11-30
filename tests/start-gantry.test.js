@@ -9,6 +9,35 @@ import { roadFrame, roadSurfaceEdge } from "../src/road-cross-section.ts";
 
 const LAPS = LAPS_BY_CLASS[2];
 
+function assertPostLightingVisible(assembly, courseName) {
+  const approach = new THREE.Vector3(0, 0, 1).transformDirection(
+    assembly.matrixWorld,
+  );
+  const ray = new THREE.Raycaster(undefined, approach, 0, 4);
+  for (const [name, height] of [
+    ["coral", 4],
+    ["mint", 2],
+  ]) {
+    const inlays = assembly.children.filter(
+      (mesh) => mesh.name === `grid-signal-post-${name}`,
+    );
+    assert.equal(inlays.length, 2);
+    for (const inlay of inlays) {
+      assert.equal(inlay.scale.y, height, "light keeps its authored length");
+      for (const y of [-0.48, 0, 0.48]) {
+        ray.ray.origin
+          .copy(inlay.localToWorld(new THREE.Vector3(0, y, 0)))
+          .addScaledVector(approach, -3);
+        const [hit] = ray.intersectObjects(assembly.children);
+        assert(
+          hit?.object === inlay,
+          `${courseName}: full ${name} inlay is visible on approach`,
+        );
+      }
+    }
+  }
+}
+
 function luminance(hex) {
   const channels = hex.match(/[a-f\d]{2}/gi).map((part) => {
     const channel = parseInt(part, 16) / 255;
@@ -144,6 +173,11 @@ test("physical start signal stays dark and legible across real countdown boundar
         (mesh) => mesh.name === "grid-signal-footing",
       );
       assert.equal(footings.length, 2);
+      if (race.track.config.name === "CINDERLINE")
+        assert(
+          footings[0].position.y + footings[0].scale.y / 2 > 6.5,
+          "test exercises the raised footing",
+        );
       for (const footing of footings) {
         const side = Math.sign(footing.position.x);
         const crest = assembly.worldToLocal(roadSurfaceEdge(frame, side));
@@ -176,6 +210,7 @@ test("physical start signal stays dark and legible across real countdown boundar
           .filter((mesh) => mesh.name === "grid-signal-post")
           .every((mesh) => mesh.scale.y > 0),
       );
+      assertPostLightingVisible(assembly, race.track.config.name);
       terrain.geometries.forEach((geometry) => geometry.dispose());
       let painted = [];
       const draw = (expected, demo = false) => {

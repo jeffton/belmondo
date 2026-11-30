@@ -9,11 +9,12 @@ import { buildFlagship } from "../src/flagship.ts";
 import { getWaterfrontDistricts } from "../src/course-geography.ts";
 import { retainsCoastGallery } from "../src/coast-solar-landform.ts";
 import { frontageAnchor } from "../src/waterfront-frontage.ts";
+import { withDoubleSidedMeshes } from "./mesh-raycast.js";
 import {
-  roadBankRise,
   roadEdgeProfile,
   roadFrame,
   roadPoint,
+  roadSurfaceEdge,
 } from "../src/road-cross-section.ts";
 
 for (const [legacyIndex, index] of [
@@ -73,15 +74,15 @@ for (const [legacyIndex, index] of [
           const { x: crest } = roadEdgeProfile(frame, side);
           if (crest === base) continue;
           for (const fraction of [0.25, 0.5, 0.75, 0.95]) {
-            const x = THREE.MathUtils.lerp(base, crest, fraction);
-            const p = roadPoint(
-              frame,
-              x,
-              roadBankRise(frame, x),
-            ).addScaledVector(up, 0.15);
+            const p = roadPoint(frame, base, 0)
+              .lerp(roadSurfaceEdge(frame, side), fraction)
+              .addScaledVector(up, 0.15);
             bankRay.set(p, up);
+            const hits = withDoubleSidedMeshes(frontage, () =>
+              bankRay.intersectObject(frontage, true),
+            );
             assert.equal(
-              bankRay.intersectObject(frontage, true).length,
+              hits.length,
               0,
               `full bank clears the occupied frontage at ${frame.u}`,
             );
