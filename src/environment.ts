@@ -28,6 +28,7 @@ export interface EnvironmentSurface {
   bridgeAt: TerrainSurface["bridgeAt"];
   supportClearAt: TerrainSurface["supportClearAt"];
   naturalMap?: THREE.Texture;
+  animateLandmark?: (time: number) => void;
   buildingPosition?: (point: THREE.Vector3) => THREE.Vector3;
 }
 

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Track } from "./track.ts";
+import { buildSpillGate } from "./monsoon-spill-gate.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import {
   architecturalFooting,
@@ -128,6 +129,10 @@ export function buildMonsoonPumpChamber(
       [0.5, 42 - f.p.y + 7, 24],
       yaw,
     );
+    if (u === 0.414) {
+      buildSpillGate(site, f, environment);
+      continue;
+    }
     for (const side of [-1, 1])
       site.box(
         "cap",

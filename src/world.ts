@@ -419,6 +419,7 @@ export class World {
     }
     this.city.update(this.time);
     this.scenery.update(this.time);
+    this.environment.animateLandmark?.(this.time);
     this.startGantry.update(race, demo);
     this.finishDistrict.update(this.time);
     const player = race.player,
