@@ -9,7 +9,7 @@ function pigmentWear() {
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const rub = (x: number, y: number, rx: number, ry: number, loss: number) => {
     const skew = (random() - 0.5) * 0.7;
-    for (let j = -Math.ceil(ry); j <= Math.ceil(ry); j++) {
+    for (let j = -Math.floor(ry); j <= Math.floor(ry); j++) {
       const span = rx * Math.sqrt(Math.max(0, 1 - (j / ry) ** 2));
       for (let i = -Math.floor(span); i <= Math.floor(span); i++) {
         const d = (i / rx) ** 2 + (j / ry) ** 2;
