@@ -7,6 +7,7 @@ import {
   roadDeckStrips,
   roadEdgeProfile,
   roadFrame,
+  roadShoulderToe,
   type RoadSurfaceFrame,
 } from "./road-cross-section.ts";
 import {
@@ -87,7 +88,7 @@ function bankPaint(
   const { bankSide, ends, uv } = strip;
   if (!bankSide) return;
   const at = (f: RoadSurfaceFrame) => {
-    const toe = bankSide < 0 ? f.clipMin : f.clipMax;
+    const toe = roadShoulderToe(f, bankSide);
     return {
       toe,
       run: roadEdgeProfile(f, bankSide).x - toe,
