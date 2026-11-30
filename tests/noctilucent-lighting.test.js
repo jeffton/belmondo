@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Color, Group, Light, Texture } from "three";
+import { Color, Group, Light, Texture, Vector3 } from "three";
 import { buildFinishMarkings } from "../src/finish-district.ts";
 import {
   buildNoctilucentLighting,
   noctilucentLightingPlan,
 } from "../src/noctilucent-lighting.ts";
 import { makeTrack, mod, TRACK_INDEX } from "../src/track.ts";
-import { roadEdgeProfile } from "../src/road-cross-section.ts";
+import { roadSurfaceEdge } from "../src/road-cross-section.ts";
 
 const track = makeTrack(TRACK_INDEX.NOCTILUCENT);
 
@@ -16,11 +16,11 @@ test("projectors mount outside the full racing surface, including the bank", () 
     const { frame, base, branch, side, at, station, district } = mount;
     assert.equal(track.gap(at), false, district);
     assert.equal(track.isTunnel(station, branch), false, district);
-    const run = base.clone().sub(frame.p);
-    assert.ok(
-      side * (run.dot(frame.right) - roadEdgeProfile(frame, side).x) > 0,
-      district,
-    );
+    const crown = roadSurfaceEdge(frame, side);
+    const run = base.clone().sub(crown);
+    assert.ok(side * run.dot(frame.right) > 0.5, district);
+    assert.ok(Math.abs(run.dot(frame.up)) < 1e-8, district);
+    assert.ok(Math.abs(run.dot(frame.tangent)) < 1e-8, district);
     for (const head of mount.heads) {
       assert.ok(head.apex.y > head.aimPoint.y, district);
       assert.ok(head.axis.dot(frame.up) < -0.12, district);
@@ -68,6 +68,31 @@ test("local light uses batched meshes and does not illuminate vertically separat
     );
     for (const mesh of group.children)
       assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+    if (mount.bridge) {
+      const { frame, side } = mount;
+      const crown = roadSurfaceEdge(frame, side);
+      const points = group.children[0].geometry.attributes.position;
+      const offset = new Vector3();
+      let behindWall = false;
+      let outsideWall = false;
+      for (let i = 0; i < points.count; i++) {
+        offset.fromBufferAttribute(points, i).sub(crown);
+        const below = offset.dot(frame.up);
+        if (
+          below < -0.04 &&
+          below > -1 &&
+          Math.abs(offset.dot(frame.tangent)) < 0.5
+        ) {
+          const across = side * offset.dot(frame.right);
+          behindWall ||= across < -0.1;
+          outsideWall ||= across > 0.5;
+        }
+      }
+      assert(
+        behindWall && outsideWall,
+        `${mount.district} fixture spans the bridge wall below the crown`,
+      );
+    }
     for (const head of mount.heads) {
       const lit = shade(head.aimPoint, unlit.clone());
       const edge = shade(head.deck(0, 0.6), unlit.clone());

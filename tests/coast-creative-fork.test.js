@@ -9,11 +9,13 @@ import {
   hasRoadBarrier,
   roadDeckStrips,
   roadFrame,
+  roadPoint,
   roadStations,
   roadSurfaceEdge,
 } from "../src/road-cross-section.ts";
 import { elevatedDesign } from "../src/elevated-structures.ts";
 import { Race } from "../src/race.ts";
+import { buildRoadMesh } from "../src/world-road.ts";
 
 const track = makeTrack(TRACK_INDEX.COAST);
 
@@ -78,8 +80,7 @@ test("Coast's real sea inlet, full road envelopes and broad merge apron stay uno
   const terrain = createTerrain(track);
   try {
     const stations = roadStations(track);
-    const surface = getRoadSurface(track);
-    let rideable = 0,
+    let banks = 0,
       guarded = 0;
     for (let i = 1; i < stations.length; i++) {
       const start = stations[i - 1],
@@ -133,27 +134,15 @@ test("Coast's real sea inlet, full road envelopes and broad merge apron stay uno
                 "the lane interior stays clear of land",
               );
             } else if (!inGuard && new THREE.Triangle(p, q, r).getArea() > 0) {
-              const contact = surface.beneath(
-                midpoint.clone().setY(midpoint.y + 2),
-                3,
-                (s, b) =>
-                  b === branch &&
-                  s >= start * track.length &&
-                  s <= end * track.length,
-              );
-              assert(
-                contact && Math.abs(contact.point.y - midpoint.y) < 0.001,
-                "the open bank is a rideable suspension surface",
-              );
-              rideable++;
+              banks++;
             }
           }
         }
       }
     }
     assert(
-      guarded > 0 && rideable > 0,
-      "exercise both unwelded spans and open drivable banks",
+      guarded > 0 && banks > 0,
+      "exercise separate bridge spans and open visual banks",
     );
     for (const [u, branch, side] of [
       [track.config.split[0], 0, 1],
@@ -164,9 +153,16 @@ test("Coast's real sea inlet, full road envelopes and broad merge apron stay uno
         roadFrame(track, u * track.length, branch),
         side,
       );
+      const emitted = new THREE.Vector3();
       assert(
-        Math.abs(crown.y - terrain.heightAt(crown.x, crown.z)) < 0.001,
-        `the fork or structure entrance meets its earth weld at ${u}/${branch}`,
+        terrain.geometries.some(({ attributes: { position }, index }) => {
+          for (let i = 0; i < index.count; i++) {
+            emitted.fromBufferAttribute(position, index.getX(i));
+            if (emitted.distanceToSquared(crown) < 0.001 ** 2) return true;
+          }
+          return false;
+        }),
+        `a rendered terrain triangle shares the visual crown at ${u}/${branch}`,
       );
     }
     const flyover = track.frame(0.37 * track.length, 1);
@@ -178,6 +174,70 @@ test("Coast's real sea inlet, full road envelopes and broad merge apron stay uno
     );
   } finally {
     terrain.geometries.forEach((geometry) => geometry.dispose());
+  }
+});
+
+test("Coast's emitted shoulders rise outside the original suspension edge", () => {
+  const scene = new THREE.Scene();
+  const textures = { road: null, edge: null, concrete: null };
+  const lighting = { shade: (_point, color) => color };
+  const builder = buildRoadMesh(
+    scene,
+    track,
+    roadStations(track),
+    textures,
+    lighting,
+    performance.now(),
+  );
+  while (!builder.next().done) {}
+  try {
+    const frame = roadFrame(track, 0.46 * track.length);
+    const surface = getRoadSurface(track);
+    const meshes = scene.children.filter(
+      (mesh) => mesh.name === "road-surface",
+    );
+    for (const side of [-1, 1]) {
+      const edge = side < 0 ? frame.clipMin : frame.clipMax;
+      const height = (x) => roadPoint(frame, x, 0);
+      const inside = height(edge - side * 0.2);
+      const outside = height(edge + side * 0.2);
+      const suspension = (point) =>
+        surface.beneath(point.clone().add(new THREE.Vector3(0, 8, 0)), 10);
+      const rises = [0.2, 1.2, 2.2].map((outward) => {
+        const point = height(edge + side * outward);
+        const caster = new THREE.Raycaster(
+          point.clone().add(new THREE.Vector3(0, 8, 0)),
+          new THREE.Vector3(0, -1, 0),
+          0,
+          10,
+        );
+        const hit = caster.intersectObjects(meshes, false)[0];
+        assert(hit, "emitted road triangles extend beyond the old edge");
+        return hit.point.y - point.y;
+      });
+      assert(rises[0] > 0.5 && rises[1] > rises[0]);
+      assert(
+        Math.abs(rises[0] + rises[2] - 2 * rises[1]) < 0.01,
+        "the emitted shoulder rises at one constant slope",
+      );
+      const contact = suspension(inside);
+      assert(
+        contact && Math.abs(contact.point.y - inside.y) < 0.03,
+        "original suspension stays flat immediately inside the old edge",
+      );
+      assert.equal(
+        suspension(outside),
+        null,
+        "the visible bank does not extend suspension past the old edge",
+      );
+    }
+  } finally {
+    const materials = new Set();
+    scene.traverse((mesh) => {
+      mesh.geometry?.dispose();
+      if (mesh.material) materials.add(mesh.material);
+    });
+    materials.forEach((material) => material.dispose());
   }
 });
 

@@ -1,13 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { railPoint } from "./rail-geometry.ts";
-import { RAIL_PROFILE } from "./rail-profile.ts";
-import {
-  hasRoadBarrier,
-  roadFrame,
-  roadPoint,
-  roadSurfaceEdge,
-} from "./road-cross-section.ts";
+import { roadFrame, roadPoint, roadSurfaceEdge } from "./road-cross-section.ts";
+import { roadStructure } from "./road-ground-profile.ts";
 import type { Track } from "./track.ts";
 
 interface Mount {
@@ -23,6 +17,8 @@ interface Mount {
   // beam length and haze. Distances are world units, not a repeated pole pitch.
   optics: readonly (readonly [number, number, number, number, number])[];
 }
+
+const FOOT_WIDTH = 1.9;
 
 const mounts: readonly Mount[] = [
   {
@@ -181,18 +177,10 @@ export function noctilucentLightingPlan(track: Track) {
   return mounts.map((mount) => {
     const station = mount.at * track.length;
     const frame = roadFrame(track, station, mount.branch);
-    const base = hasRoadBarrier(track, mount.at, mount.branch)
-      ? railPoint(
-          frame,
-          mount.side < 0 ? frame.clipMin : frame.clipMax,
-          mount.side,
-          RAIL_PROFILE.height,
-          0.48,
-        )
-      : roadSurfaceEdge(frame, mount.side).addScaledVector(
-          frame.right,
-          mount.side * 0.95,
-        );
+    const crown = roadSurfaceEdge(frame, mount.side);
+    const base = crown
+      .clone()
+      .addScaledVector(frame.right, (mount.side * FOOT_WIDTH) / 2);
     const color = new THREE.Color(mount.color);
     const inward = frame.right.clone().multiplyScalar(-mount.side);
     const local = (x: number, y: number, z: number) =>
@@ -234,7 +222,17 @@ export function noctilucentLightingPlan(track: Track) {
         deck,
       };
     });
-    return { ...mount, station, frame, base, local, heads, tint: color };
+    const bridge = roadStructure(track, mount.at, mount.branch) === "bridge";
+    return {
+      ...mount,
+      station,
+      frame,
+      base,
+      local,
+      heads,
+      bridge,
+      tint: color,
+    };
   });
 }
 
@@ -267,6 +265,7 @@ export function buildNoctilucentLighting(scene: THREE.Object3D, track: Track) {
     height,
     frame,
     heads,
+    bridge,
     tint,
   } of mounts) {
     const solids: THREE.BufferGeometry[] = [];
@@ -313,7 +312,9 @@ export function buildNoctilucentLighting(scene: THREE.Object3D, track: Track) {
         support,
       );
     }
-    strut(local(0, -0.78, 0), local(0, 0.22, 0), 1.9);
+    strut(local(0, -0.78, 0), local(0, 0.22, 0), FOOT_WIDTH);
+    if (bridge)
+      strut(local(0, -0.5, 0), local(FOOT_WIDTH / 2 + 0.2, -0.5, 0), 0.75);
     if (kind === "derrick") {
       for (const end of [-2.65, 2.65]) {
         strut(local(0, 0, end * 0.25), local(-0.5, height - 1.1, end), 0.66);
