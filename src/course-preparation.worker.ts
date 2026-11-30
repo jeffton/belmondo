@@ -12,6 +12,7 @@ self.onmessage = ({ data: index }: MessageEvent<number>) => {
   const sky = paintSky(track.config, track.config.fog, 2048, 1024);
   const buffers = new Set<ArrayBuffer>([
     terrain.heights.buffer as ArrayBuffer,
+    terrain.simulationHeights.buffer as ArrayBuffer,
     sky.data.buffer as ArrayBuffer,
   ]);
   for (const geometry of terrain.geometries) {

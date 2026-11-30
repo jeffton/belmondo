@@ -341,7 +341,7 @@ async function prepareTrack(i: number) {
           selectedCraft,
           "race",
           selectedSpeedClass,
-          scene.environment.terrain,
+          scene.environment.terrain.simulation,
         );
         scene.setupRacers(nextRace, CRAFT);
       },
@@ -566,7 +566,7 @@ function beginRace() {
     selectedCraft,
     selectedMode(),
     selectedSpeedClass,
-    world.environment.terrain,
+    world.environment.terrain.simulation,
   );
   race.testAccess = circuitTestAccess.enabled;
   world.setupRacers(race, CRAFT);

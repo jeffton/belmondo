@@ -1,0 +1,85 @@
+{
+  "baseline": "3dbdaf7dc768cd36b5cbf56b8b557828a49c4dbf",
+  "tracks": {
+    "PALM BREAKER": {
+      "extent": 2990,
+      "step": 23,
+      "vertices": 68121,
+      "gridDigest": "76eb5cbbbb954a74fa8e4b4fb5e396a81caf14c69ffd4fa4f3d86f324790318f",
+      "heightDigest": "66215867fcb71da22d409c47de2b11fce2a5b74f5dc89754abbb0c7cd478e17b",
+      "sweepDigest": "c5fe2c7bdb35a75eeb5a46605ae13d6b5ac78e8b548600262e867f6d2bfa777e",
+      "probeCount": 3357,
+      "contactCount": 1974
+    },
+    "MONSOON": {
+      "extent": 1840,
+      "step": 23,
+      "vertices": 25921,
+      "gridDigest": "24a5ea9127924f858caab9c2aabc674a6d0939e2cbfb0078a99119487978efad",
+      "heightDigest": "cb9f9faedb863cfb34ca16238c24d9506be1e4ee2b23555bc68ec302b54a7c33",
+      "sweepDigest": "57358dc88fa69ff91bc29b40b06c0e5161cc525a8e7fb58b71945d7b6fd8124b",
+      "probeCount": 3417,
+      "contactCount": 2261
+    },
+    "WHITEOUT": {
+      "extent": 2760,
+      "step": 23,
+      "vertices": 58081,
+      "gridDigest": "7170bef0e7d67938cf1cc498f22da4656f367edcdab8d06096e972684d231ce5",
+      "heightDigest": "04e721fc8a0923129880bc7a248b429b2e2692bd4b7a7a0505bc3f52e399d2a7",
+      "sweepDigest": "fda801f7cf4d703be952902f73fad467bee68ca27dcd89390594da5a0baf9913",
+      "probeCount": 3267,
+      "contactCount": 2067
+    },
+    "SOLAR ARRAY": {
+      "extent": 3680,
+      "step": 23,
+      "vertices": 103041,
+      "gridDigest": "15f46ee26a3157d1c304d360fa379f6f94dcc9e46a991831312a442a84ee8cd4",
+      "heightDigest": "3b1b240c298f06694d00a07578f0bf796893a7a06d8893ea130281579c4922d3",
+      "sweepDigest": "ff511886aa8984fba7f21e571f51115ea0c4800830a58a86e4ea3edf0bd63eb7",
+      "probeCount": 3402,
+      "contactCount": 2235
+    },
+    "FAULTLINE": {
+      "extent": 3450,
+      "step": 23,
+      "vertices": 90601,
+      "gridDigest": "12878409c873b70a7be08a759bec63551ccba519a9a345dfe955d998e2e83ef0",
+      "heightDigest": "66f641e3fddcbbf093d0c2f298605aaf1e2e06d3dde8e0defb496ab6a0af7500",
+      "sweepDigest": "06ea51d073653f9179f86dd5e34250813931ee65b16ef2334db8637d5c5070da",
+      "probeCount": 3432,
+      "contactCount": 2203
+    },
+    "CINDERLINE": {
+      "extent": 2070,
+      "step": 23,
+      "vertices": 32761,
+      "gridDigest": "9bef9439baf546a23092f3953a715a8c69d135d94ec861f1224d650b83462516",
+      "heightDigest": "0af3d51cb6d8038599f0dafba2319ba96639e8e559fe27321798a947d357ebbf",
+      "sweepDigest": "e2c0ba3a96861ff7e4236cc45772ad2fce92db137b89aa11b2ba9404de94e040",
+      "probeCount": 3357,
+      "contactCount": 2206
+    },
+    "NOCTILUCENT": {
+      "extent": 2990,
+      "step": 23,
+      "vertices": 68121,
+      "gridDigest": "a9b4e7083fd559b995bd2edc204c46e7f0a7f696670e13e88d3d2bc0d79485b7",
+      "heightDigest": "933b4a3a5aea17ec6e3f2758ff7e1a2b7dbb594c3e421792305834cb812eb352",
+      "sweepDigest": "8e2ef28c41005d9166a962ac15575f6619be9e268db353862e14033865a61b06",
+      "probeCount": 3387,
+      "contactCount": 1862
+    },
+    "VESPER CIRCUIT": {
+      "extent": 2300,
+      "step": 23,
+      "vertices": 40401,
+      "gridDigest": "ce027665cdef4b8b4385b596951b373baca069bce65c6046bf3c933f9dd3cf73",
+      "heightDigest": "5a5182cd4b0a43cb37000b9f5248bec642cacd126b3172a3fdce18a748fe40fd",
+      "sweepDigest": "308cda0784eeaf2375a5cba41104d4c728bd8599aa6fd7f86c741c3fda2f1039",
+      "probeCount": 3087,
+      "contactCount": 770
+    }
+  }
+}

@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { createCoastSolarLandform } from "../src/coast-solar-landform.ts";
+import { createNearestPointIndex } from "../src/nearest-point-index.ts";
 import { buildCoastSolarPlaces } from "../src/coast-solar-places.ts";
 import { terrainFootprint } from "../src/terrain-footprint.ts";
 
@@ -76,7 +77,13 @@ for (const index of [TRACK_INDEX.COAST, TRACK_INDEX.SOLAR]) {
         : [0])
         samples.push(track.frame(u * track.length, branch));
     }
-    const height = createCoastSolarLandform(track, samples);
+    const landform = createCoastSolarLandform(track);
+    const nearest = createNearestPointIndex(samples.map((f) => f.p));
+    const height = (x, z, base) => {
+      const heights = [base - 1, base];
+      landform(x, z, samples[nearest(x, z)], heights);
+      return heights[1];
+    };
     for (const f of samples) {
       if (index === TRACK_INDEX.COAST && track.gap(f.u)) continue;
       for (const side of [-1, 0, 1]) {

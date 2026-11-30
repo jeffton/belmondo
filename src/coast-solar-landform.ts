@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { isCoastLayout, type Track, type TrackFrame } from "./track.ts";
-import { createNearestPointIndex } from "./nearest-point-index.ts";
 
 export function retainsCoastGallery(start: number) {
   return start < 0.47 || start >= 0.9;
@@ -31,13 +30,9 @@ export function createCoastQuayProfile(track: Track) {
     THREE.MathUtils.lerp(start, end, (u - 0.785) / (0.895 - 0.785));
 }
 
-/** Bake once beside terrain samples. Apply to landHeight before grid sampling,
- * road grading, terrain meshes and collision queries are derived from that grid. */
-export function createCoastSolarLandform(track: Track, samples: TrackFrame[]) {
+export function createCoastSolarLandform(track: Track) {
   const coast = isCoastLayout(track.config.layoutId);
-  if (!coast && track.config.name !== "SOLAR ARRAY")
-    return (_x: number, _z: number, base: number) => base;
-  const nearest = createNearestPointIndex(samples.map((f) => f.p));
+  if (!coast && track.config.name !== "SOLAR ARRAY") return null;
   const quayHeight = coast ? createCoastQuayProfile(track) : null;
   const ranges = coast
     ? [
@@ -171,8 +166,7 @@ export function createCoastSolarLandform(track: Track, samples: TrackFrame[]) {
   const dockRight = dockForward
     ? new THREE.Vector3(dockForward.z, 0, -dockForward.x)
     : null;
-  return (x: number, z: number, base: number) => {
-    const f = samples[nearest(x, z)];
+  return (x: number, z: number, f: TrackFrame, heights: number[]) => {
     const roadDistance = Math.hypot(x - f.p.x, z - f.p.z);
     // Protect every route's grade, not only the branch owning a terrace.
     const shoulder = THREE.MathUtils.smoothstep(
@@ -180,7 +174,7 @@ export function createCoastSolarLandform(track: Track, samples: TrackFrame[]) {
       f.width + 14,
       f.width + 42,
     );
-    let height = base;
+    const base = heights.slice();
     let cutSum = 0;
     let cutWeights = 0;
     let cutCoverage = 0;
@@ -208,16 +202,20 @@ export function createCoastSolarLandform(track: Track, samples: TrackFrame[]) {
         cutWeights += weight;
         cutCoverage = Math.max(cutCoverage, weight);
       } else {
-        height = Math.max(
-          height,
-          THREE.MathUtils.lerp(base, Math.max(base, target), weight),
-        );
+        for (let i = 0; i < heights.length; i++)
+          heights[i] = Math.max(
+            heights[i],
+            THREE.MathUtils.lerp(base[i], Math.max(base[i], target), weight),
+          );
       }
     }
     // The collector hillside climbs away from the road into its forward view.
     // Shared grading keeps its broad bands off separate foundation podiums.
-    if (cutWeights > 0)
-      height = THREE.MathUtils.lerp(height, cutSum / cutWeights, cutCoverage);
+    if (cutWeights > 0) {
+      const target = cutSum / cutWeights;
+      for (let i = 0; i < heights.length; i++)
+        heights[i] = THREE.MathUtils.lerp(heights[i], target, cutCoverage);
+    }
     if (dockFrame && dockRight && dockForward) {
       const dx = x - dockFrame.p.x,
         dz = z - dockFrame.p.z;
@@ -231,7 +229,7 @@ export function createCoastSolarLandform(track: Track, samples: TrackFrame[]) {
         (1 - THREE.MathUtils.smoothstep(Math.abs(across), 190, 235)) *
         (1 - THREE.MathUtils.smoothstep(Math.abs(along), 40, 90)) *
         shoulder;
-      height = THREE.MathUtils.lerp(height, Math.min(height, -26), basin);
+      cutBasin(basin);
     }
     // The runway becomes a real headland-to-mole crossing. Lower the bay, not
     // the road; final grid grading still owns all deck-clearance constraints.
@@ -240,18 +238,30 @@ export function createCoastSolarLandform(track: Track, samples: TrackFrame[]) {
         THREE.MathUtils.smoothstep(f.u, 0.78, 0.805) *
         (1 - THREE.MathUtils.smoothstep(f.u, 0.89, 0.915));
       const bay = 1 - THREE.MathUtils.smoothstep(roadDistance, 160, 300);
-      height = THREE.MathUtils.lerp(height, Math.min(height, -26), along * bay);
+      cutBasin(along * bay);
       if (!track.gap(f.u) && shoulder < 1) {
         // Retain the filled mole beneath continuous approach/receiving decks.
         // The bank stays below the existing quay floor; offshore water and the
         // original ravine remain open, rather than cutting every deck to sea.
-        const supportTop = Math.min(base, quayHeight!(f.u) - 1);
-        height = Math.max(
-          height,
-          Math.min(base, THREE.MathUtils.lerp(-26, supportTop, 1 - shoulder)),
-        );
+        for (let i = 0; i < heights.length; i++) {
+          const supportTop = Math.min(base[i], quayHeight!(f.u) - 1);
+          heights[i] = Math.max(
+            heights[i],
+            Math.min(
+              base[i],
+              THREE.MathUtils.lerp(-26, supportTop, 1 - shoulder),
+            ),
+          );
+        }
       }
     }
-    return height;
+    function cutBasin(coverage: number) {
+      for (let i = 0; i < heights.length; i++)
+        heights[i] = THREE.MathUtils.lerp(
+          heights[i],
+          Math.min(heights[i], -26),
+          coverage,
+        );
+    }
   };
 }
