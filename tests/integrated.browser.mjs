@@ -95,7 +95,10 @@ async function open(
   });
   if (recordMode !== "none")
     await context.addInitScript(
-      (records) => localStorage.setItem("nv-records", JSON.stringify(records)),
+      (records) => {
+        if (!localStorage.getItem("nv-records"))
+          localStorage.setItem("nv-records", JSON.stringify(records));
+      },
       recordsFromOlderLayouts(activeLayout, activeClass),
     );
   if (device === "controller")
@@ -907,9 +910,15 @@ async function drive() {
   if (fullRun) {
     for (let lap = 1; lap <= targetLaps; lap++)
       await expect(page.locator("#result-data")).toContainText(`LAP / ${lap}`);
-    await expect(page.locator("#result-data")).toContainText(
-      `${classSpec.name} / ${targetLaps} LAPS`,
+    const rows = page.locator("#result-data .result-line");
+    await expect(rows.filter({ hasText: "CLASS" })).toContainText(
+      classSpec.name,
     );
+    await expect(rows.filter({ hasText: "LAP /" })).toHaveCount(targetLaps);
+    await expect(
+      rows.filter({ hasText: "TOTAL TIME" }).locator(".new-record-mark"),
+    ).toHaveText("NEW RECORD");
+    evidence.resultText = await page.locator("#result-data").innerText();
     await capture(`${targetLaps}-lap-results`);
     for (const [label, viewport] of [
       ["landscape", { width: 844, height: 390 }],
@@ -942,9 +951,14 @@ async function drive() {
     await goToSetupStage(page, "track");
     await page.locator("#tracks button").first().click();
     await chooseClass(page, 1, device);
-    expect(
-      await page.evaluate(() => JSON.parse(localStorage.getItem("nv-records"))),
-    ).toEqual(records);
+    await page.reload();
+    await page.waitForFunction(
+      () => window.nullVector?.telemetry.state === "menu",
+    );
+    evidence.reloadedRecords = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("nv-records")),
+    );
+    expect(evidence.reloadedRecords).toEqual(records);
   } else await capture("one-lap");
   Object.assign(evidence, {
     course,

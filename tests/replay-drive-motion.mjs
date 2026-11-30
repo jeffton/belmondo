@@ -9,8 +9,15 @@ import { validateMotion } from "./helpers/drive-motion.mjs";
 const report = JSON.parse(await readFile(process.argv[2], "utf8"));
 assert.equal(report.scope, "drive");
 assert.equal(report.cases.length, 1);
-const { layoutId, speedClass, device, motionTrace, result, records } =
-  report.cases[0];
+const {
+  layoutId,
+  speedClass,
+  device,
+  motionTrace,
+  result,
+  records,
+  reloadedRecords,
+} = report.cases[0];
 const track = makeTrack(
   TRACKS.findIndex((config) => config.layoutId === layoutId),
 );
@@ -83,6 +90,7 @@ if (records) {
   recordKey = localRecordKey(layoutId, craft, "trial", classSpec, targetLaps);
   assert.equal(records[historicalKey], 0.01);
   assert(Math.abs(records[recordKey] - officialTime) < 0.00005);
+  if (reloadedRecords) assert.deepEqual(reloadedRecords, records);
 }
 console.log(
   JSON.stringify(
@@ -93,6 +101,7 @@ console.log(
       officialTime,
       simulationTime: result.time,
       recordKey: recordKey ?? null,
+      reloadVerified: Boolean(reloadedRecords),
     },
     null,
     2,
