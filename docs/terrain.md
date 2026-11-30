@@ -1,6 +1,6 @@
 # Course geography
 
-The road ends at its visible sloping contact face. Outside it, a broad shoulder rises to the terrain. A craft that steers into the contact face scrapes it; the decorative shoulder is not a ramp. Diagonal markings highlight selected bends, while long straights keep a quiet finish. Fork medians open only where the two roads separate.
+The flat racing lane meets a single inclined shoulder. The shoulder crosses the collision rail at wing height: steer into it and the craft scrapes the edge rather than climbing it. Outside the rail the shoulder continues to the terrain. Diagonal markings highlight selected bends, while long straights keep a quiet finish. Fork medians open only where the two roads separate.
 
 Palm Breaker’s coastal headlands, Solar Array’s sandstone pass, Faultline’s quarry bench, Cinderline’s basalt, Whiteout’s ice and Monsoon’s dry lock use graded native ground. Noctilucent combines reclaimed harbor land and working crossings. Vesper runs through paved roof plazas on occupied podiums above a separate street level.
 
