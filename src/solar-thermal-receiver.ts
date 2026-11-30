@@ -5,6 +5,9 @@ import type { EnvironmentSurface } from "./environment.ts";
 type Point = [number, number, number];
 type Section = [halfSpan: number, height: number, depth: number];
 
+const hingeY = 10;
+const hingeZ = -12;
+
 function colored(geometry: THREE.BufferGeometry, color: number) {
   const mesh = geometry.index ? geometry.toNonIndexed() : geometry;
   if (mesh !== geometry) geometry.dispose();
@@ -110,23 +113,41 @@ function scoop(inner: Section[], outer: Section[], upper: boolean) {
   return geometry;
 }
 
-function receiverHead() {
+function receiverJaw() {
   return combine([
     scoop(
       [
-        [24, 9, -23],
-        [34, 15, -4],
-        [37, 25, 13],
-        [25, 28, 28],
+        [27, 10, -12],
+        [35, 13, 4],
+        [38, 18, 23],
+        [28, 14, 42],
       ],
       [
-        [24, 15, -25],
-        [34, 23, -6],
-        [37, 34, 13],
-        [25, 34, 28],
+        [27, 19, -12],
+        [35, 23, 3],
+        [38, 29, 23],
+        [28, 22, 44],
       ],
       true,
     ),
+    ...[-1, 1].flatMap((side) => {
+      const x = side * 32;
+      return [
+        strut([x, hingeY, hingeZ], [x, 18, 11], 10, 10, 0x445255),
+        cylinder(11, 7, 0xa96b49, x, hingeZ).translate(0, hingeY, 0),
+      ];
+    }),
+  ]).translate(0, -hingeY, -hingeZ);
+}
+
+function receiverFrame() {
+  return combine([
+    strut([-47, -55, -14], [-45, -20, -10], 17, 22, 0x938776),
+    strut([-45, -28, -12], [-44, 3, 0], 13, 16, 0xc1ae8e),
+    strut([43, -55, -24], [44, 13, -6], 12, 13, 0xcfb899),
+    strut([44, 13, -6], [44, 1, 0], 12, 13, 0xcfb899),
+    strut([49, -55, 15], [44, -14, -5], 7, 7, 0x776f63),
+    strut([-45, -8, -5], [45, -8, -5], 7, 9, 0x536062),
     scoop(
       [
         [26, -8, -27],
@@ -142,30 +163,20 @@ function receiverHead() {
       ],
       false,
     ),
-    cylinder(58, 5.5, 0xffdfa8, 0, 20),
+    cylinder(62, 6.5, 0xffdfa8, 0, 22),
     ...[-1, 1].flatMap((side) => {
       const x = side * 30;
+      const saddle = side * 43;
       return [
-        strut([x, -20, -8], [x, 22, 0], 9, 15, 0x343e42),
-        strut([x, -3, -4], [x, 0, 20], 7, 8, 0x6c5346),
-        cylinder(7, 7.5, 0x9e7051, x, 20),
+        strut([x, -22, -8], [x, -5, -3], 9, 15, 0x343e42),
+        strut([x, -8, -4], [x, 0, 22], 8, 9, 0x6c5346),
+        cylinder(9, 8.5, 0x9e7051, x, 22),
+        strut([saddle, -8, -5], [saddle, hingeY, hingeZ], 10, 12, 0x6d7773),
+        cylinder(19, 4, 0x6a5447, side * 37, hingeZ).translate(0, hingeY, 0),
+        cylinder(13, 8, 0x4d4b45, saddle, hingeZ).translate(0, hingeY, 0),
+        cylinder(14, 5, 0xab633e, saddle, hingeZ).translate(0, hingeY, 0),
       ];
     }),
-  ]);
-}
-
-function receiverFork() {
-  return combine([
-    strut([-47, -55, -14], [-45, -20, -10], 17, 22, 0x938776),
-    strut([-45, -28, -12], [-44, 3, 0], 13, 16, 0xc1ae8e),
-    strut([43, -55, -24], [44, 13, -6], 12, 13, 0xcfb899),
-    strut([44, 13, -6], [44, 1, 0], 12, 13, 0xcfb899),
-    strut([49, -55, 15], [44, -14, -5], 7, 7, 0x776f63),
-    ...[-1, 1].flatMap((side) => [
-      cylinder(16, 4, 0x6a5447, side * 37),
-      cylinder(13, 7, 0x4d4b45, side * 43),
-      cylinder(15, 4.5, 0xab633e, side * 43),
-    ]),
   ]);
 }
 
@@ -187,13 +198,15 @@ export function buildSolarThermalReceiver(
     .add(new THREE.Vector3(-3, 106, 12).applyAxisAngle(up, landing.yaw));
   root.rotation.y = landing.yaw + THREE.MathUtils.degToRad(145);
   parent.add(root);
-  const fork = new THREE.Mesh(receiverFork(), material);
-  fork.name = "solar-receiver-fork";
-  const head = new THREE.Mesh(receiverHead(), material);
-  head.name = "solar-receiver-head";
-  root.add(fork, head);
+  const frame = new THREE.Mesh(receiverFrame(), material);
+  frame.name = "solar-receiver-frame";
+  const jaw = new THREE.Mesh(receiverJaw(), material);
+  jaw.name = "solar-receiver-jaw";
+  jaw.position.set(0, hingeY, hingeZ);
+  root.add(frame, jaw);
   environment.animateLandmark = (t) => {
-    head.rotation.x = -0.13 + 0.59 * Math.sin(t * 0.9 - 1.55);
+    const cycle = 0.5 - 0.5 * Math.cos((t - 0.45) * 1.85);
+    jaw.rotation.x = 0.21 - 1.14 * cycle;
   };
   environment.animateLandmark(0);
 }

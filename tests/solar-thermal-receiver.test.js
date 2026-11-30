@@ -14,9 +14,9 @@ function vertices(mesh) {
   );
 }
 
-function sweepBounds(root, head) {
+function sweepBounds(root, jaw) {
   const b = new THREE.Box3();
-  const points = vertices(head);
+  const points = vertices(jaw);
   const radial = Math.max(...points.map((p) => Math.hypot(p.y, p.z)));
   for (const x of [
     Math.min(...points.map((p) => p.x)),
@@ -24,11 +24,52 @@ function sweepBounds(root, head) {
   ])
     for (const y of [-radial, radial])
       for (const z of [-radial, radial])
-        b.expandByPoint(root.localToWorld(new THREE.Vector3(x, y, z)));
+        b.expandByPoint(
+          root.localToWorld(new THREE.Vector3(x, y, z).add(jaw.position)),
+        );
   return b;
 }
 
-test("the Solar receiver is roof-supported, clears the whole flight corridor and pitches visibly on approach", (t) => {
+function bearingSpan(root, mesh, side, y, z) {
+  const outward = new THREE.Vector3(side, 0, 0).transformDirection(
+    root.matrixWorld,
+  );
+  return [22, 54].map((x, i) => {
+    const origin = root.localToWorld(new THREE.Vector3(side * x, y, z));
+    const direction = outward.clone().multiplyScalar(i ? -1 : 1);
+    const hits = new THREE.Raycaster(origin, direction, 0, 32).intersectObject(
+      mesh,
+    );
+    assert(hits.length > 0, `the bearing has an open end on side ${side}`);
+    return x + hits[0].distance * (i ? -1 : 1);
+  });
+}
+
+function tubeClearance(points) {
+  const center = new THREE.Vector3(0, 0, 22);
+  let nearest = Infinity;
+  for (let i = 0; i < points.length; i += 3) {
+    const [a, b, c] = points.slice(i, i + 3).map((p) => p.clone().setX(0));
+    const triangle = new THREE.Triangle(a, b, c);
+    if (triangle.getArea() > 1e-8 && triangle.containsPoint(center)) return 0;
+    for (const [start, end] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ]) {
+      if (start.equals(end)) continue;
+      const p = new THREE.Line3(start, end).closestPointToPoint(
+        center,
+        true,
+        new THREE.Vector3(),
+      );
+      nearest = Math.min(nearest, center.distanceTo(p));
+    }
+  }
+  return nearest;
+}
+
+test("the Solar receiver jaw stays seated in its bearings and opens above a fixed absorber and roof", (t) => {
   const track = makeTrack(TRACK_INDEX.SOLAR);
   const terrain = createTerrain(track);
   const texture = new THREE.Texture();
@@ -56,11 +97,11 @@ test("the Solar receiver is roof-supported, clears the whole flight corridor and
   );
   assert.equal(landing.u, 0.698);
   const root = district.getObjectByName("solar-thermal-receiver");
-  const fork = root.getObjectByName("solar-receiver-fork");
-  const head = root.getObjectByName("solar-receiver-head");
+  const frame = root.getObjectByName("solar-receiver-frame");
+  const jaw = root.getObjectByName("solar-receiver-jaw");
   const roof = landing.floor + 54.5;
-  const forkPoints = vertices(fork).map((p) => fork.localToWorld(p));
-  const feet = forkPoints.filter((p) => p.y < roof);
+  const framePoints = vertices(frame).map((p) => frame.localToWorld(p));
+  const feet = framePoints.filter((p) => p.y < roof);
   const buildings = district.children.filter((mesh) => mesh.isInstancedMesh);
   assert(feet.length > 0);
   for (const foot of feet) {
@@ -78,9 +119,9 @@ test("the Solar receiver is roof-supported, clears the whole flight corridor and
   }
 
   // An unrestricted rotation envelope is stricter than the actual bounded pitch.
-  const swept = sweepBounds(root, head);
-  assert(swept.min.y > roof, "the head's sweep enters the station roof");
-  forkPoints.forEach((p) => swept.expandByPoint(p));
+  const swept = sweepBounds(root, jaw);
+  assert(swept.min.y > roof, "the jaw's sweep enters the station roof");
+  framePoints.forEach((p) => swept.expandByPoint(p));
   for (const { p, width } of terrain.samples) {
     const x = Math.max(0, swept.min.x - p.x, p.x - swept.max.x);
     const z = Math.max(0, swept.min.z - p.z, p.z - swept.max.z);
@@ -90,53 +131,73 @@ test("the Solar receiver is roof-supported, clears the whole flight corridor and
     );
   }
 
-  const mouthStart = head.localToWorld(new THREE.Vector3(0, 6.5, 50));
-  const mouthEnd = head.localToWorld(new THREE.Vector3(0, 6.5, -50));
-  const mouthRay = new THREE.Raycaster(
-    mouthStart,
-    mouthEnd.sub(mouthStart).normalize(),
-    0,
-    100,
-  );
-  assert.equal(
-    mouthRay.intersectObject(head).length,
-    0,
-    "the mouth is not open behind the absorber tube",
+  const base = frame.matrixWorld.clone();
+  const hinge = jaw.getWorldPosition(new THREE.Vector3());
+  const heights = [];
+  for (let i = 0; i <= 16; i++) {
+    environment.animateLandmark(0.45 + (i * 3.4) / 16);
+    district.updateMatrixWorld(true);
+    assert(jaw.getWorldPosition(new THREE.Vector3()).equals(hinge));
+    assert(frame.matrixWorld.equals(base));
+    const points = vertices(jaw).map((p) => p.applyMatrix4(jaw.matrix));
+    heights.push(Math.max(...points.map((p) => p.y)));
+    assert(
+      Math.min(...points.map((p) => p.y)) > -8,
+      "jaw crosses the lower scoop",
+    );
+    assert(tubeClearance(points) > 8.5, "jaw reaches an absorber collar");
+    for (const side of [-1, 1]) {
+      const axle = bearingSpan(
+        root,
+        frame,
+        side,
+        jaw.position.y,
+        jaw.position.z,
+      );
+      const collar = bearingSpan(
+        root,
+        jaw,
+        side,
+        jaw.position.y,
+        jaw.position.z,
+      );
+      const engagement =
+        Math.min(axle[1], collar[1]) - Math.max(axle[0], collar[0]);
+      assert(engagement > 8, `jaw lifts off the shaft on side ${side}`);
+    }
+  }
+  assert(
+    Math.max(...heights) - Math.min(...heights) > 40,
+    "jaw cannot open wide over the stationary frame",
   );
 
-  const base = fork.matrixWorld.clone();
-  const hinge = head.getWorldPosition(new THREE.Vector3());
-  const pitches = [];
+  const core = frame.localToWorld(new THREE.Vector3(0, 0, 22));
   for (const [station, time] of [
-    [0.648, 0.9],
-    [0.663, 1.95],
-    [0.674, 2.7],
+    [0.644, 0.82],
+    [0.658, 1.68],
+    [0.675, 2.66],
   ]) {
     environment.animateLandmark(time);
     district.updateMatrixWorld(true);
-    pitches.push(head.rotation.x);
-    assert(head.getWorldPosition(new THREE.Vector3()).equals(hinge));
-    assert(fork.matrixWorld.equals(base));
-    const frame = track.frame(station * track.length);
-    const forward = new THREE.Vector3(
-      frame.tangent.x,
-      0,
-      frame.tangent.z,
-    ).normalize();
-    const chase = frame.p
+    const f = track.frame(station * track.length);
+    const forward = new THREE.Vector3(f.tangent.x, 0, f.tangent.z).normalize();
+    const chase = f.p
       .clone()
       .addScaledVector(forward, -11.2)
       .addScaledVector(up, 6.7);
-    const core = head.localToWorld(new THREE.Vector3(0, 0, 20));
     const line = core.clone().sub(chase);
     const ray = new THREE.Raycaster(chase, line.clone().normalize());
     const hit = ray.intersectObjects([root, ...buildings], true)[0];
-    assert.equal(hit?.object, head, "the supports hide the absorber tube");
-    const facePoint = head.worldToLocal(hit.point.clone());
-    const radius = Math.hypot(facePoint.y, facePoint.z - 20);
+    assert.equal(
+      hit?.object,
+      frame,
+      "the jaw hides the absorber tube on approach",
+    );
+    const facePoint = frame.worldToLocal(hit.point.clone());
+    const radius = Math.hypot(facePoint.y, facePoint.z - 22);
     assert(
-      radius >= 5.3 && radius <= 5.5 && Math.abs(facePoint.x) < 29,
-      "the mouth hides the absorber tube on approach",
+      radius >= 6.25 && radius <= 6.5001 && Math.abs(facePoint.x) < 25,
+      "the supports hide the absorber tube on approach",
     );
     for (let d = 5; d < line.length(); d += 5) {
       const point = chase.clone().addScaledVector(ray.ray.direction, d);
@@ -146,8 +207,4 @@ test("the Solar receiver is roof-supported, clears the whole flight corridor and
       );
     }
   }
-  assert(
-    pitches[2] - pitches[0] > Math.PI / 4,
-    "the receiver does not complete a visible nod during the approach",
-  );
 });
