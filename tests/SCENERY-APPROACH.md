@@ -7,9 +7,10 @@
 From the BELMONDO checkout, after installing its locked dependencies:
 
 ```sh
+npx playwright install chromium
 qa=$(mktemp -d)
 base=1c3c48d
-candidate=$(git rev-parse HEAD)
+candidate=64788590cec95b6788072e544233258975da8480
 for sha in "$base" "$candidate"; do
   mkdir "$qa/$sha-src"
   git archive "$sha" | tar -x -C "$qa/$sha-src"
