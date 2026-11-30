@@ -666,6 +666,14 @@ async function drive() {
     jsHeapBytes = canvas.jsHeapBytes;
   const profile = () =>
     driveProfile(canvas, budget, t, motionTrace.length, jsHeapBytes);
+  const evidence = {
+    layoutId: track.config.layoutId,
+    device,
+    speedClass,
+    samples,
+    motionTrace,
+  };
+  report.cases.push(evidence);
   try {
     while (true) {
       const { frames, usedHeap } = await budget.run("render step", () =>
@@ -770,37 +778,22 @@ async function drive() {
     }
     await budget.run("input release", release);
   } catch (error) {
-    report.cases.push({
-      failure: error.name,
-      error: String(error),
-      layoutId: track.config.layoutId,
-      device,
-      speedClass,
+    Object.assign(evidence, {
+      phaseFailure: error.name,
       profile: profile(),
       result: t,
-      samples,
-      motionTrace,
     });
     throw error;
   }
-  const measurements = profile();
+  Object.assign(evidence, { profile: profile(), result: t });
   if (previewTime !== null) {
     expect(t.time).toBeGreaterThanOrEqual(previewTime);
     expect(
       t.speed,
       "Actually drive through the preview interval",
     ).toBeGreaterThan(0);
-    report.cases.push({
-      method:
-        "Actual app launch and bounded driving with fixed frame timestamps",
-      layoutId: track.config.layoutId,
-      device,
-      speedClass,
-      result: t,
-      profile: measurements,
-      samples,
-      motionTrace,
-    });
+    evidence.method =
+      "Actual app launch and bounded driving with fixed frame timestamps";
     if (imageErrors.length)
       throw new AggregateError(imageErrors, "Drive screenshots failed");
     await context.close();
@@ -950,20 +943,13 @@ async function drive() {
       await page.evaluate(() => JSON.parse(localStorage.getItem("nv-records"))),
     ).toEqual(records);
   } else await capture("one-lap");
-  report.cases.push({
+  Object.assign(evidence, {
     course,
-    device,
-    speedClass,
     targetLaps,
-    layoutId: track.config.layoutId,
     stationLength: track.length,
     physicalLength: track.physicalLength,
     physicalLengths: track.physicalLengths,
-    result: t,
-    profile: measurements,
     records,
-    samples,
-    motionTrace,
     jumps,
     crossings,
     cornerSequences,
@@ -985,6 +971,7 @@ try {
   console.log(`Integrated ${scope}: ${report.cases.length} cases passed.`);
 } catch (error) {
   testFailure = error;
+  report.failure = String(error);
   throw error;
 } finally {
   const cleanup = await Promise.allSettled([
