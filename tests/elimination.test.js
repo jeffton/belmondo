@@ -102,14 +102,20 @@ for (let speedClass = 0; speedClass < 3; speedClass++) {
   test(`C${speedClass + 1}: physical wall damage eliminates before any shield recovery`, () => {
     const race = setup(speedClass, "trial");
     const r = race.player;
-    const s = race.track.finishS + 80;
+    const u = 0.215;
+    const s = u * race.track.length;
     const f = race.track.frame(s);
     const bounds = race.track.bounds(s, 0);
     place(race, r, s, 0, bounds.wallMax - 4);
+    r.pitch = -Math.asin(f.tangent.y);
     r.velocity.copy(f.right).multiplyScalar(100 * race.classSpec.pace);
     r.shield = 0.01;
     for (let step = 0; step < 60 && !r.eliminated; step++)
       race.update(1 / 120, {});
+    assert(
+      r.wallTouched,
+      "Palm Breaker's canal bridge guard deals the lethal impact",
+    );
     assert.equal(r.eliminated, true);
     assert.equal(r.shield, 0);
     assert.equal(r.recoveredThisStep, false);

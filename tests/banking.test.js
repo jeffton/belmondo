@@ -4,9 +4,17 @@ import * as THREE from "three";
 import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import { Race, SPEED_CLASSES } from "../src/race.ts";
 import { craftSupport } from "../src/contacts.ts";
+import { createTerrain } from "../src/terrain.ts";
 import { HOVER_REACH } from "../src/hover-support.ts";
 import { projectRoad, roadHeight } from "../src/road-projection.ts";
 import { railBounds } from "../src/rail-profile.ts";
+import {
+  hasRoadBarrier,
+  roadEdgeProfile,
+  roadFrame,
+  roadPoint,
+  roadSurfaceEdge,
+} from "../src/road-cross-section.ts";
 import { getTrackPickups, pickupPoint, crossesPickup } from "../src/pickups.ts";
 
 function bends(track) {
@@ -25,6 +33,48 @@ function bends(track) {
     frames.reduce((a, b) => (a.bank > b.bank ? a : b)),
     frames.reduce((a, b) => (a.bank < b.bank ? a : b)),
   ].filter((f) => Math.abs(f.bank) > 0.04);
+}
+
+const structuralGuards = [
+  [0.2155, 0], // Palm Breaker canal bridge
+  [0.8225, -1], // Monsoon pressure conduit
+  [0.797, -1], // Whiteout snowbridge
+  [0.2015, 0], // Solar Array tunnel
+  [0.2625, -1], // Faultline BORE
+  [0.8195, 1], // Cinderline elevated branch
+  [0.1385, 0], // Noctilucent canal bridge
+  [0.301, 1], // Vesper podium crossing
+];
+
+const neutral = { throttle: false, steer: 0, air: 0 };
+
+function placeRacer(race, f, branch, x) {
+  race.countdown = 0;
+  const p = race.player;
+  p.s = p.contactS = f.u * race.track.length;
+  p.branch = branch;
+  p.gate =
+    Math.floor(((p.s - race.track.finishS) / race.track.length) * 32) + 1;
+  p.yaw = Math.atan2(f.tangent.x, f.tangent.z);
+  p.pitch = -Math.asin(f.tangent.y);
+  p.position.copy(f.p).addScaledVector(f.right, x);
+  p.position.y += 2.2;
+  return p;
+}
+
+function openBends(track) {
+  const frames = Array.from({ length: 500 }, (_, i) =>
+    roadFrame(track, (i * track.length) / 500),
+  ).filter(
+    (f) =>
+      (f.u < track.config.split[0] || f.u > track.config.split[1]) &&
+      !hasRoadBarrier(track, f.u, 0) &&
+      [-1, 1].every((side) => roadEdgeProfile(f, side).rise > 4.2),
+  );
+  return [
+    frames.reduce((a, b) => (a.bank > b.bank ? a : b)),
+    frames.reduce((a, b) => (a.bank < b.bank ? a : b)),
+  ];
 }
 
 for (const index of Object.values(TRACK_INDEX)) {
@@ -78,63 +128,87 @@ for (const index of Object.values(TRACK_INDEX)) {
     assert(bends(track).length >= 1, "course has a meaningful banked turn");
   });
 
-  test(`course ${index}: elevated shoulders, plane normals and real rail contact agree in every class`, () => {
+  test(`course ${index}: open shoulders support the hull, but actual guards contact in every class`, (t) => {
     const track = makeTrack(index);
-    for (const f of bends(track))
-      for (let c = 0; c < SPEED_CLASSES.length; c++)
-        for (const side of [-1, 1]) {
-          const race = new Race(track, 0, "trial", c);
-          race.countdown = 0;
-          const p = race.player,
-            pace = race.classSpec.pace;
-          p.yaw = Math.atan2(f.right.x * side, f.right.z * side);
-          p.pitch = -Math.asin(f.tangent.y);
-          p.pitchRate = 0;
-          p.position.copy(f.p);
-          p.position.y += 2.2;
-          const profile = railBounds(
-            p,
-            projectRoad(track, p.position, f.s, 0),
-            p.position,
-          );
-          const x = (side === 1 ? profile.max : profile.min) - side * 0.1;
-          p.position.addScaledVector(f.right, x);
-          p.s = p.contactS = f.s;
-          p.gate = Math.floor((f.s / track.length) * 32) + 1;
-          const road = projectRoad(track, p.position, f.s, 0);
-          assert(Math.abs(road.x - x) < 0.08);
-          assert(
-            Math.abs(p.position.y - roadHeight(road, p.position) - 2.2) < 0.08,
-          );
-          assert(road.up.dot(f.up) > 0.999);
+    const terrain = createTerrain(track);
+    t.after(() => terrain.geometries.forEach((geometry) => geometry.dispose()));
+    const corners = openBends(track);
+    assert(corners[0].bank > 0.04 && corners[1].bank < -0.04);
+    const [u, branch] = structuralGuards[index];
+    const guard = roadFrame(track, u * track.length, branch);
+    assert(hasRoadBarrier(track, u, branch));
+    for (let c = 0; c < SPEED_CLASSES.length; c++) {
+      for (const side of [-1, 1]) {
+        for (const bend of corners) {
+          const race = new Race(track, 0, "trial", c, terrain);
+          const p = placeRacer(race, bend, 0, side * (bend.width - 0.4));
           p.velocity
-            .set(f.right.x, 0, f.right.z)
-            .normalize()
-            .multiplyScalar(side * 65 * pace);
-          race.update(1 / 120, { throttle: false, steer: 0, air: 0 });
+            .copy(bend.tangent)
+            .multiplyScalar(40 * race.classSpec.pace)
+            .addScaledVector(bend.right, side * 30 * race.classSpec.pace);
+          let supported = 0;
+          let excursion = 0;
+          for (let i = 0; i < 20; i++) {
+            race.update(1 / 120, neutral);
+            assert(p.grounded && !p.wallTouched);
+            assert.equal(p.shield, 100);
+            const top = race.surface.beneath(p.position, 5);
+            assert(top, "a physical deck supports the climbing hull");
+            if (top.bankSide === side) {
+              const local = roadFrame(track, top.s);
+              const base = roadPoint(
+                local,
+                side < 0 ? local.clipMin : local.clipMax,
+                0,
+              );
+              const uphill = roadSurfaceEdge(local, side).sub(base).normalize();
+              assert(
+                Math.abs(uphill.dot(top.up)) < 0.035,
+                "contact normal follows the visible bank",
+              );
+              supported++;
+              excursion = Math.max(excursion, side * p.x - local.width);
+            }
+          }
           assert(
-            p.wallTouched,
-            `bank${f.bank} class${c} side${side} must hit visible rail`,
-          );
-          assert(p.shield < 100);
-          const contact = projectRoad(track, p.position, p.contactS, p.branch);
-          const contactProfile = railBounds(p, contact, p.position);
-          assert(
-            contact.x <= contactProfile.max + 0.05 &&
-              contact.x >= contactProfile.min - 0.05,
-            JSON.stringify({
-              c,
-              side,
-              bank: f.bank,
-              x: contact.x,
-              profile: contactProfile,
-            }),
-          );
-          assert(
-            p.grounded,
-            "banked rail contact cannot turn hover into a fall",
+            supported >= 4 && excursion > 1,
+            "craft actually rides beyond the former wall",
           );
         }
+
+        const race = new Race(track, 0, "trial", c, terrain);
+        const p = placeRacer(race, guard, branch, 0);
+        assert.equal(roadEdgeProfile(guard, side).rise, 0);
+        for (let i = 0; i < 4; i++) {
+          const road = projectRoad(track, p.position, p.contactS, branch);
+          const bounds = railBounds(p, road, p.position);
+          const edge = side > 0 ? bounds.max : bounds.min;
+          p.position.addScaledVector(road.right, edge - road.x - side * 0.12);
+        }
+        const projected = projectRoad(track, p.position, p.contactS, branch);
+        assert(projected.hasBarrier);
+        assert(projected.up.dot(guard.up) > 0.999);
+        assert(
+          Math.abs(p.position.y - roadHeight(projected, p.position) - 2.2) <
+            0.08,
+        );
+        p.velocity
+          .copy(guard.tangent)
+          .multiplyScalar(45 * race.classSpec.pace)
+          .addScaledVector(guard.right, side * 65 * race.classSpec.pace);
+        race.update(1 / 120, neutral);
+        assert(p.wallTouched, "the visible structural guard must make contact");
+        assert(
+          p.shield < 100 && p.grounded,
+          "guard contact damages without a fall",
+        );
+        const contact = projectRoad(track, p.position, p.contactS, p.branch);
+        const profile = railBounds(p, contact, p.position);
+        assert(
+          contact.x >= profile.min - 0.05 && contact.x <= profile.max + 0.05,
+        );
+      }
+    }
   });
 
   test(`course ${index}: banked hover provides physical support without rotating a passive ship`, () => {
