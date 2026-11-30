@@ -6,7 +6,12 @@ import {
   applyArchitectureInstanceUV,
 } from "../src/architecture-uv.ts";
 import { courseArchitecture } from "../src/course-architecture.ts";
-import { createRoadFinish } from "../src/road-finish.ts";
+import {
+  BANK_INLAYS,
+  bankLiveryPitch,
+  createRoadFinish,
+} from "../src/road-finish.ts";
+import { bankLiveryWeight } from "../src/road-bank-livery.ts";
 import { applyForkCues, forkCueLayout } from "../src/fork-cues.ts";
 import { roadStations } from "../src/road-cross-section.ts";
 import { applyJumpMarkings } from "../src/jump-markings.ts";
@@ -191,10 +196,50 @@ test("Palm diagonal stripes compose with independent fork and jump asphalt", () 
   assert.ok(compiled.uniforms.bankLiveryPigment.value instanceof THREE.Color);
   assert.match(
     material.customProgramCacheKey(),
-    /road-bank-diagonal.*jump-red-asphalt.*split-red-wedge/,
+    /road-bank-diagonal-bends.*jump-red-asphalt.*split-red-wedge/,
   );
   assert.match(
     compiled.fragmentShader,
-    /mix\(diffuseColor\.rgb, jumpColor[\s\S]*mix\(diffuseColor\.rgb, forkCuePaint[\s\S]*mix\(coated, bankLiveryPigment/,
+    /mix\(diffuseColor\.rgb, jumpColor[\s\S]*mix\(diffuseColor\.rgb, forkCuePaint[\s\S]*mix\(coated, bankLiveryPigment, ink \* field \* raceLivery/,
   );
+});
+
+test("banks are quiet around the lap seam on every circuit", () => {
+  for (const [index, { name }] of TRACKS.entries()) {
+    const track = makeTrack(index);
+    const fade =
+      bankLiveryPitch(BANK_INLAYS[name], track.length) / track.length;
+    for (const u of [0, 0.01, 0.99, 1])
+      for (const side of [-1, 1])
+        assert.equal(bankLiveryWeight(name, u, side, 0, fade), 0, name);
+  }
+});
+
+test("Palm wears the livery on real outside bends, not the straight or wrong fork", () => {
+  const track = makeTrack(TRACK_INDEX.COAST);
+  const { name } = track.config;
+  const fade = bankLiveryPitch(BANK_INLAYS[name], track.length) / track.length;
+  const paint = (u, side, branch = 0) =>
+    bankLiveryWeight(name, u, side, branch, fade);
+  assert.ok(track.curvature(0.552 * track.length, 0) > 0);
+  assert.equal(paint(0.552, -1), 1);
+  assert.equal(
+    paint(0.552, 1),
+    1,
+    "a short headland echo is visible in portrait",
+  );
+  assert.equal(paint(0.56, -1), 1);
+  assert.equal(paint(0.56, 1), 0);
+  assert.ok(paint(0.541 + fade / 2, -1) > 0 && paint(0.541 + fade / 2, -1) < 1);
+  assert.ok(paint(0.565 - fade / 2, -1) > 0 && paint(0.565 - fade / 2, -1) < 1);
+  assert.deepEqual(
+    [-1, 1].map((side) => paint(0.598, side)),
+    [0, 0],
+  );
+  assert.ok(track.curvature(0.319 * track.length, 1) > 0);
+  assert.equal(paint(0.319, -1, 1), 1);
+  assert.equal(paint(0.319, -1, -1), 0);
+  assert.ok(track.curvature(0.411 * track.length, -1) < 0);
+  assert.equal(paint(0.411, 1, -1), 1);
+  assert.equal(paint(0.411, 1, 1), 0);
 });

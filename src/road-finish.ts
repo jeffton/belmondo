@@ -41,40 +41,43 @@ export const BANK_INLAYS: Record<string, BankLivery> = {
 
 const diagonalLivery = `
     float field = bankBand(upslope, 0.105, 0.939, across) * bank;
-    vec3 coated = mix(diffuseColor.rgb, bankLiveryField, field * 0.79);
-    float trackPhase = (vBankLivery.z - upslope * 12.0) / bankLiveryPitch + step(vBankLivery.y, 0.0) * 0.44;
+    float raceLivery = vBankLivery.z;
+    vec3 coated = mix(diffuseColor.rgb, bankLiveryField, field * mix(0.18, 0.79, raceLivery));
+    float trackPhase = (vBankLivery.w - upslope * 12.0) / bankLiveryPitch + step(vBankLivery.y, 0.0) * 0.44;
     float pixel = clamp(fwidth(trackPhase), 0.002, 1.0);
     float phase = fract(trackPhase);
     float ink = (repeatCoverage(phase + pixel * 0.5) - repeatCoverage(phase - pixel * 0.5)) / pixel;
-    diffuseColor.rgb = mix(coated, bankLiveryPigment, ink * field * 0.95);
+    diffuseColor.rgb = mix(coated, bankLiveryPigment, ink * field * raceLivery * 0.95);
 `;
+
+export function bankLiveryPitch(style: BankLivery, trackLength: number) {
+  return trackLength / Math.round(trackLength / style.pitch);
+}
 
 function bankLivery(
   material: THREE.Material,
   style: BankLivery,
   length: number,
 ) {
-  material.customProgramCacheKey = () => "road-bank-diagonal";
+  material.customProgramCacheKey = () => "road-bank-diagonal-bends";
   material.onBeforeCompile = (shader) => {
     shader.uniforms.bankLiveryField = { value: new THREE.Color(style.field) };
     shader.uniforms.bankLiveryPigment = {
       value: new THREE.Color(style.pigment),
     };
-    shader.uniforms.bankLiveryPitch = {
-      value: length / Math.round(length / style.pitch),
-    };
+    shader.uniforms.bankLiveryPitch = { value: bankLiveryPitch(style, length) };
     shader.vertexShader = `
-      attribute vec2 deckBank;
-      varying vec3 vBankLivery;
+      attribute vec3 deckBank;
+      varying vec4 vBankLivery;
       ${shader.vertexShader}`.replace(
       "#include <uv_vertex>",
       `
       #include <uv_vertex>
-      vBankLivery = vec3(deckBank, uv.y * 32.0);
+      vBankLivery = vec4(deckBank, uv.y * 32.0);
     `,
     );
     shader.fragmentShader = `
-      varying vec3 vBankLivery;
+      varying vec4 vBankLivery;
       uniform vec3 bankLiveryField;
       uniform vec3 bankLiveryPigment;
       uniform float bankLiveryPitch;

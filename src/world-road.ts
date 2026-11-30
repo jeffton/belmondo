@@ -14,14 +14,19 @@ import {
   type RoadArchitectureFace,
 } from "./road-architecture.ts";
 import { applyJumpMarkings } from "./jump-markings.ts";
-import { BANK_INLAYS, createRoadFinish } from "./road-finish.ts";
+import {
+  BANK_INLAYS,
+  bankLiveryPitch,
+  createRoadFinish,
+} from "./road-finish.ts";
+import { bankLiveryWeight } from "./road-bank-livery.ts";
 import { applyForkCues, forkCueDistance, forkCueLayout } from "./fork-cues.ts";
 
 type RoadKind = "road" | RoadArchitectureFace["kind"];
 type SurfaceQuad = Omit<RoadArchitectureFace, "kind"> & {
   kind: RoadKind;
-  bankSide?: number;
-  bankPaint?: Array<readonly [number, number]>;
+  normalPlane?: number;
+  bankPaint?: Array<readonly [number, number, number]>;
   forkDistance?: number[];
 };
 type Strip =
@@ -48,7 +53,7 @@ class RoadNormals {
   }
 
   add(strip: Strip) {
-    const points = strip.p.map((p) => this.at(p, strip.bankSide));
+    const points = strip.p.map((p) => this.at(p, strip.normalPlane));
     const { p, indices } = strip;
     for (let i = 0; i < indices.length; i += 3) {
       const first = indices[i],
@@ -72,14 +77,31 @@ class RoadNormals {
   }
 }
 
-function bankPaint(strip: Strip, a: RoadSurfaceFrame, b: RoadSurfaceFrame) {
+function bankPaint(
+  strip: Strip,
+  a: RoadSurfaceFrame,
+  b: RoadSurfaceFrame,
+  course: string,
+  fade: number,
+) {
   const { bankSide, ends, uv } = strip;
   if (!bankSide) return;
-  return uv.map(([x], i) => {
-    const f = ends[i] ? b : a;
+  const at = (f: RoadSurfaceFrame) => {
     const toe = bankSide < 0 ? f.clipMin : f.clipMax;
-    const run = roadEdgeProfile(f, bankSide).x - toe;
-    return [run === 0 ? 0 : (x * 32 - toe) / run, run / BANK_RUN] as const;
+    return {
+      toe,
+      run: roadEdgeProfile(f, bankSide).x - toe,
+      livery: bankLiveryWeight(course, f.u, bankSide, f.branch ?? 0, fade),
+    };
+  };
+  const rows = [at(a), at(b)];
+  return uv.map(([x], i) => {
+    const { toe, run, livery } = rows[ends[i]];
+    return [
+      run === 0 ? 0 : (x * 32 - toe) / run,
+      run / BANK_RUN,
+      livery,
+    ] as const;
   });
 }
 
@@ -97,7 +119,7 @@ function quadGeometry(
   for (const q of quads) {
     const shades = q.p.map((p) => new THREE.Color(lighting.shade(p, q.color)));
     const directions =
-      normals && q.p.map((p) => normals.at(p, q.bankSide ?? 0).normalize());
+      normals && q.p.map((p) => normals.at(p, q.normalPlane ?? 0).normalize());
     for (const i of q.indices ?? QUAD_INDICES) {
       const color = shades[i];
       positions.push(...q.p[i].toArray());
@@ -105,7 +127,7 @@ function quadGeometry(
       texture.push(...(q.uv ?? QUAD_UV)[i]);
       if (directions) {
         normal.push(...directions[i].toArray());
-        bank.push(q.bankPaint?.[i][0] ?? 0, q.bankPaint?.[i][1] ?? 0);
+        bank.push(...(q.bankPaint?.[i] ?? [0, 0, 0]));
       }
       if (q.forkDistance) forkDistance.push(q.forkDistance[i]);
     }
@@ -129,7 +151,7 @@ function quadGeometry(
     );
     geometry.setAttribute(
       "deckBank",
-      new THREE.Float32BufferAttribute(bank, 2),
+      new THREE.Float32BufferAttribute(bank, 3),
     );
   } else geometry.computeVertexNormals();
   return geometry;
@@ -165,6 +187,7 @@ export function* buildRoadMesh(
   const normals = new RoadNormals();
   const forkCue = forkCueLayout(track, stations);
   const finish = BANK_INLAYS[cfg.name];
+  const bankFade = bankLiveryPitch(finish, track.length) / track.length;
   for (let i = 0; i < stations.length - 1; i++) {
     const u = stations[i],
       next = stations[i + 1];
@@ -189,7 +212,7 @@ export function* buildRoadMesh(
           ...strip,
           color,
           kind: "road",
-          bankPaint: bankPaint(strip, a, b),
+          bankPaint: bankPaint(strip, a, b, cfg.name, bankFade),
           forkDistance: forkCue
             ? strip.p.map((p, j) => forkCueDistance(strip.ends[j] ? b : a, p))
             : undefined,
