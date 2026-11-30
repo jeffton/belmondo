@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { bankPaintWear } from "./bank-paint-wear.ts";
 
 export const ROAD_FINISH = {
   "PALM BREAKER": { specular: 0x303238, shininess: 7 },
@@ -41,13 +42,15 @@ export const BANK_INLAYS: Record<string, BankLivery> = {
 
 const diagonalLivery = `
     float field = bankBand(upslope, 0.105, 0.939, across) * bank;
-    float raceLivery = vBankLivery.z;
-    vec3 coated = mix(diffuseColor.rgb, bankLiveryField, field * mix(0.18, 0.79, raceLivery));
-    float trackPhase = (vBankLivery.w - upslope * 12.0) / bankLiveryPitch + step(vBankLivery.y, 0.0) * 0.44;
+    float station = vBankLivery.z;
+    float trackPhase = (station - upslope * 12.0) / bankLiveryPitch + step(vBankLivery.y, 0.0) * 0.44;
     float pixel = clamp(fwidth(trackPhase), 0.002, 1.0);
     float phase = fract(trackPhase);
     float ink = (repeatCoverage(phase + pixel * 0.5) - repeatCoverage(phase - pixel * 0.5)) / pixel;
-    diffuseColor.rgb = mix(coated, bankLiveryPigment, ink * field * raceLivery * 0.95);
+    float retention = texture2D(bankWearMap, vec2(station / bankWearPeriod + vBankLivery.y * 0.27, upslope * 0.84 + 0.08)).r;
+    float pigment = mix(0.08, 0.70, retention);
+    vec3 coated = mix(diffuseColor.rgb, bankLiveryField, field * (0.27 + 0.27 * retention));
+    diffuseColor.rgb = mix(coated, bankLiveryPigment, ink * field * pigment);
 `;
 
 export function bankLiveryPitch(style: BankLivery, trackLength: number) {
@@ -59,25 +62,31 @@ function bankLivery(
   style: BankLivery,
   length: number,
 ) {
-  material.customProgramCacheKey = () => "road-bank-diagonal-bends";
+  material.customProgramCacheKey = () => "road-bank-weathered-diagonal";
   material.onBeforeCompile = (shader) => {
     shader.uniforms.bankLiveryField = { value: new THREE.Color(style.field) };
     shader.uniforms.bankLiveryPigment = {
       value: new THREE.Color(style.pigment),
     };
     shader.uniforms.bankLiveryPitch = { value: bankLiveryPitch(style, length) };
+    shader.uniforms.bankWearMap = { value: bankPaintWear };
+    shader.uniforms.bankWearPeriod = {
+      value: length / Math.round(length / (4 * style.pitch)),
+    };
     shader.vertexShader = `
-      attribute vec3 deckBank;
-      varying vec4 vBankLivery;
+      attribute vec2 deckBank;
+      varying vec3 vBankLivery;
       ${shader.vertexShader}`.replace(
       "#include <uv_vertex>",
       `
       #include <uv_vertex>
-      vBankLivery = vec4(deckBank, uv.y * 32.0);
+      vBankLivery = vec3(deckBank, uv.y * 32.0);
     `,
     );
     shader.fragmentShader = `
-      varying vec4 vBankLivery;
+      varying vec3 vBankLivery;
+      uniform sampler2D bankWearMap;
+      uniform float bankWearPeriod;
       uniform vec3 bankLiveryField;
       uniform vec3 bankLiveryPigment;
       uniform float bankLiveryPitch;
@@ -94,7 +103,7 @@ function bankLivery(
       #include <color_fragment>
       {
         float upslope = vBankLivery.x;
-        float bank = smoothstep(0.12, 0.49, abs(vBankLivery.y));
+        float bank = abs(vBankLivery.y);
         float across = max(fwidth(upslope), 0.001);
         float toe = 1.0 - smoothstep(0.0, 0.105, upslope);
         diffuseColor.rgb *= 1.0 - toe * bank * 0.12;

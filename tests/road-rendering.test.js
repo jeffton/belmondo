@@ -64,6 +64,22 @@ for (const [index, config] of TRACKS.entries()) {
       (mesh) => mesh.name === "road-structure",
     );
     const candidates = sections(track, stations);
+    for (let i = 0; i < candidates.length; i += 37) {
+      const { frame } = candidates[i];
+      if (track.gap(frame.u)) continue;
+      for (const side of [-1, 1]) {
+        const { toe, x, rise } = roadEdgeProfile(frame, side);
+        if (rise < 0.5) continue;
+        const hit = cast(roads, frame, (toe + x) / 2)[0];
+        assert.ok(hit, `no bank at ${frame.u}/${frame.branch}/${side}`);
+        const uv = hit.object.geometry.attributes.deckBank;
+        assert.deepEqual(
+          [hit.face.a, hit.face.b, hit.face.c].map((j) => uv.getY(j)),
+          [side, side, side],
+          `unpainted bank at ${frame.u}/${frame.branch}/${side}`,
+        );
+      }
+    }
     const ground = candidates.find(
       ({ frame, structure }) =>
         structure === "ground" &&

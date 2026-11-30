@@ -1,6 +1,6 @@
 # Course geography
 
-The flat racing lane meets a single inclined shoulder. The shoulder crosses the collision rail at wing height: steer into it and the craft scrapes the edge rather than climbing it. Outside the rail the shoulder continues to the terrain. Diagonal markings highlight selected bends, while long straights keep a quiet finish. Fork medians open only where the two roads separate.
+The flat racing lane meets a single inclined shoulder. The shoulder crosses the collision rail at wing height: steer into it and the craft scrapes the edge rather than climbing it. Outside the rail the shoulder continues to the terrain. Broad diagonal stripes follow both shoulders through straights and bends. Scuffed paint exposes the road surface beneath each circuit’s colours. Fork medians open only where the two roads separate.
 
 Palm Breaker’s coastal headlands, Solar Array’s sandstone pass, Faultline’s quarry bench, Cinderline’s basalt, Whiteout’s ice and Monsoon’s dry lock use graded native ground. Noctilucent combines reclaimed harbor land and working crossings. Vesper runs through paved roof plazas on occupied podiums above a separate street level.
 
