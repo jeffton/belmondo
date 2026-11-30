@@ -69,8 +69,10 @@ const forkMask = `
 
 const jumpMask = `
   float footprintS = max(fwidth(station), 0.00001);
-  cue = max(cue, bankBand(station, jumpAprons.x, jumpAprons.y, footprintS)
-               + bankBand(station, jumpAprons.z, jumpAprons.w, footprintS));
+  float apron = bankBand(station, jumpAprons.x, jumpAprons.y, footprintS)
+              + bankBand(station, jumpAprons.z, jumpAprons.w, footprintS);
+  vec3 limestone = jumpAggregate * mix(vec3(1.0), sqrt(vColor.rgb), 0.32);
+  diffuseColor.rgb = mix(diffuseColor.rgb, limestone, apron * (1.0 - bank) * mix(0.53, 0.85, retention));
 `;
 
 function applySurfacePaint(
@@ -96,7 +98,13 @@ function applySurfacePaint(
         0.26,
       ),
     };
-    if (approach)
+    if (approach) {
+      shader.uniforms.jumpAggregate = {
+        value: new THREE.Color(0xf2e7ca).lerp(
+          new THREE.Color(style.pigment),
+          0.12,
+        ),
+      };
       shader.uniforms.jumpAprons = {
         value: new THREE.Vector4(
           approach.start,
@@ -105,6 +113,7 @@ function applySurfacePaint(
           landing.end,
         ),
       };
+    }
     if (fork) {
       shader.uniforms.forkCueWindow = {
         value: new THREE.Vector4(
@@ -134,7 +143,7 @@ function applySurfacePaint(
     shader.fragmentShader = `
       varying vec4 vBankLivery;
       uniform vec3 cueAggregate;
-      ${approach ? "uniform vec4 jumpAprons;" : ""}
+      ${approach ? "uniform vec4 jumpAprons; uniform vec3 jumpAggregate;" : ""}
       ${fork ? "varying float vForkDistance; uniform vec4 forkCueWindow; uniform float forkCueOpacity;" : ""}
       uniform sampler2D bankWearMap;
       uniform float bankWearPeriod;

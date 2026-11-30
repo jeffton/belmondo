@@ -20,7 +20,7 @@ AI branch preference remains racer-ID parity. Body integration, AI controls, shi
 
 ## Approach cues
 
-One wedge of worn mineral asphalt widens along the road centre toward the divider, then tapers along each inner shoulder. It shares the jump aprons’ pale aggregate, tinted to suit each circuit. The continuous diagonal stripes stay on the inclined banks.
+One wedge of worn mineral asphalt widens along the road centre toward the divider, then tapers along each inner shoulder. The split and jump aprons use mineral colours tinted to suit each circuit. The launch and landing asphalt has a higher proportion of pale limestone, so the gap reads earlier in shadow. The continuous diagonal stripes stay on the inclined banks.
 
 ## Verification
 
