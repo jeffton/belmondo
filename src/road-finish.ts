@@ -17,22 +17,23 @@ export const ROAD_FINISH = {
 
 interface RoadPaintStyle {
   asphalt?: number;
-  cueTint: number;
   pitch: number;
 }
 
-const bankGraphite = 0x404449;
-const bankChalk = 0xdddedb;
+const bankGraphite = new THREE.Color(0x404449);
+const bankChalk = new THREE.Color(0xdddedb);
+const dividerAggregate = bankChalk.clone().lerp(bankGraphite, 0.19);
+const apronAggregate = bankChalk.clone().lerp(new THREE.Color(0xffffff), 0.47);
 
 export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
-  "PALM BREAKER": { asphalt: 0xbfc3c4, cueTint: 0xc1dcd5, pitch: 23 },
-  "VESPER CIRCUIT": { asphalt: 0x51647a, cueTint: 0xc8accd, pitch: 25 },
-  MONSOON: { cueTint: 0xb3d9cb, pitch: 22 },
-  NOCTILUCENT: { cueTint: 0xc7ad92, pitch: 27 },
-  "SOLAR ARRAY": { cueTint: 0xe0ac7e, pitch: 29 },
-  FAULTLINE: { cueTint: 0xadbe9e, pitch: 24 },
-  WHITEOUT: { cueTint: 0x405f7f, pitch: 21 },
-  CINDERLINE: { cueTint: 0xc99986, pitch: 26 },
+  "PALM BREAKER": { asphalt: 0xbfc3c4, pitch: 23 },
+  "VESPER CIRCUIT": { asphalt: 0x51647a, pitch: 25 },
+  MONSOON: { pitch: 22 },
+  NOCTILUCENT: { pitch: 27 },
+  "SOLAR ARRAY": { pitch: 29 },
+  FAULTLINE: { pitch: 24 },
+  WHITEOUT: { pitch: 21 },
+  CINDERLINE: { pitch: 26 },
 };
 
 const diagonalLivery = `
@@ -78,25 +79,15 @@ function applySurfacePaint(
   material.customProgramCacheKey = () =>
     `worn-road-paint:${Boolean(approach)}:${Boolean(fork)}`;
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.bankLiveryField = { value: new THREE.Color(bankGraphite) };
+    shader.uniforms.bankLiveryField = { value: bankGraphite };
     shader.uniforms.bankLiveryPigment = {
-      value: new THREE.Color(bankChalk),
+      value: bankChalk,
     };
     shader.uniforms.bankLiveryPitch = { value: bankLiveryPitch(style, length) };
     shader.uniforms.bankWearMap = { value: bankPaintWear };
-    shader.uniforms.cueAggregate = {
-      value: new THREE.Color(0xd0c9b3).lerp(
-        new THREE.Color(style.cueTint),
-        0.26,
-      ),
-    };
+    shader.uniforms.cueAggregate = { value: dividerAggregate };
     if (approach) {
-      shader.uniforms.jumpAggregate = {
-        value: new THREE.Color(0xf2e7ca).lerp(
-          new THREE.Color(style.cueTint),
-          0.12,
-        ),
-      };
+      shader.uniforms.jumpAggregate = { value: apronAggregate };
       shader.uniforms.jumpAprons = {
         value: new THREE.Vector4(
           approach.start,

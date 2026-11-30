@@ -131,7 +131,8 @@ test("wet finish and diffuse mineral decks share the worn shoulder material", ()
     "VESPER CIRCUIT",
   ]);
   const shoulders = new Set(),
-    forkTints = new Set();
+    dividerTints = new Set(),
+    apronTints = new Set();
   for (const [index, config] of TRACKS.entries()) {
     const track = makeTrack(index);
     const material = createRoadFinish(track, map, null);
@@ -156,7 +157,9 @@ test("wet finish and diffuse mineral decks share the worn shoulder material", ()
         "/" +
         bankLiveryPigment.value.getHexString(),
     );
-    forkTints.add(cueAggregate.value.getHexString());
+    dividerTints.add(cueAggregate.value.getHexString());
+    if (compiled.uniforms.jumpAggregate)
+      apronTints.add(compiled.uniforms.jumpAggregate.value.getHexString());
     const repeats = track.length / compiled.uniforms.bankLiveryPitch.value;
     assert.ok(
       Math.abs(repeats - Math.round(repeats)) < 1e-9,
@@ -173,10 +176,17 @@ test("wet finish and diffuse mineral decks share the worn shoulder material", ()
     1,
     "shoulder paint is shared across all course environments",
   );
-  assert(
-    forkTints.size > 1,
-    "route cues keep their own circuit-specific mineral colours",
+  assert.equal(
+    dividerTints.size,
+    1,
+    "dividers use one road marking across all tracks",
   );
+  assert.equal(
+    apronTints.size,
+    1,
+    "all actual gaps use the same brighter aggregate",
+  );
+  assert.notDeepEqual(dividerTints, apronTints);
 });
 
 test("Palm diagonal stripes compose with independent fork and jump asphalt", () => {
