@@ -10,7 +10,7 @@ From the BELMONDO checkout, after installing its locked dependencies:
 npx playwright install chromium
 qa=$(mktemp -d)
 base=1c3c48d
-candidate=64788590cec95b6788072e544233258975da8480
+candidate=3dbdaf7dc768cd36b5cbf56b8b557828a49c4dbf
 for sha in "$base" "$candidate"; do
   mkdir "$qa/$sha-src"
   git archive "$sha" | tar -x -C "$qa/$sha-src"
@@ -50,3 +50,26 @@ ffmpeg -framerate 15 -i "$qa/$base/$shot/%04d.png" \
 ```
 
 Left is baseline; right is candidate. Keep the matching report with the clips.
+
+## Isolate mechanism motion
+
+For Solar and Noctilucent, compare the normal pass with a second pass on the **same candidate**. The fixture calls the actual landmark animation hook with a constant phase on the locked side; the simulation, camera and other effects continue normally on both sides. `first-frame` uses the phase of each shot's first recorded frame, so the two clips start with the same mechanism pose. A numeric value locks to an explicit scene time instead.
+
+```sh
+printf '%s\n' '[
+  ["receiver","SOLAR",0.634,0,0.68,2.75,0,["desktop","mobile"]],
+  ["quay","NOCTILUCENT",0.792,0,0.74,3.2,0,["desktop","mobile"]],
+  ["receiver-closing","SOLAR",0.634,0,0.68,2.75,1.62,["mobile"]]
+]' > "$qa/motion-shots.json"
+
+SOURCE_ROOT="$qa/$candidate-src" SOURCE_SHA="$candidate" \
+  ARTIFACT_DIR="$qa/moving" CASES="$qa/motion-shots.json" \
+  node tests/scenery-approach.browser.mjs
+LOCK_LANDMARK_PHASE=first-frame \
+  SOURCE_ROOT="$qa/$candidate-src" SOURCE_SHA="$candidate" \
+  ARTIFACT_DIR="$qa/locked" CASES="$qa/motion-shots.json" \
+  node tests/scenery-approach.browser.mjs
+node tests/scenery-approach.browser.mjs "$qa/locked" "$qa/moving" > "$qa/motion.json"
+```
+
+The phase-zero quay pass shows unloading at race pace. To see the other phases closer, use `0.811` as the initial lap fraction, `0.40` seconds of warm-up and a two-second capture, with initial scene times `0.2` (lifting) and `4.2` (lowering). The comparison requires one normally animated pass and identical product content on both sides. It does not hold the camera still.

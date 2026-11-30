@@ -12,6 +12,7 @@ const devices = {
   mobile: { width: 390, height: 844 },
 };
 const fps = 15;
+const renderHz = 30;
 const cases = [
   ["sluice", "MONSOON", 0.354, 0, 0.54, 3, 0, ["desktop", "mobile"]],
   ["receiver", "SOLAR", 0.634, 0, 0.68, 2.75, 0, ["desktop", "mobile"]],
@@ -29,10 +30,25 @@ const verifiedPaths = [
   "tests/pilot-inputs.js",
 ];
 
+function lockedTime(lock, phase, warmupFrames) {
+  if (lock === undefined) return null;
+  if (lock !== "first-frame") return Number(lock);
+  const draws = ((warmupFrames + 1) * renderHz) / fps;
+  for (let i = 0; i < draws; i++) phase += 1 / renderHz;
+  return phase;
+}
+
 async function capture() {
   const shots = process.env.CASES
     ? JSON.parse(await readFile(process.env.CASES, "utf8"))
     : cases;
+  const lock = process.env.LOCK_LANDMARK_PHASE;
+  if (lock !== undefined && lock !== "first-frame") {
+    assert(
+      lock.trim() && Number.isFinite(Number(lock)),
+      "Invalid landmark lock phase",
+    );
+  }
   const root = resolve(process.env.SOURCE_ROOT || ".");
   const out = resolve(process.env.ARTIFACT_DIR);
   const head = git(repo, [
@@ -63,6 +79,8 @@ async function capture() {
     for (const shot of shots) {
       const [id, course, station, branch, warmup, seconds, phase, viewports] =
         shot;
+      const warmupFrames = Math.round(warmup * fps);
+      const lockedPhase = lockedTime(lock, phase, warmupFrames);
       for (const device of viewports) {
         const key = `${id}-${device}`;
         const viewport = devices[device];
@@ -88,10 +106,18 @@ async function capture() {
           await page.goto(
             `${server.resolvedUrls.local[0]}__scenery-approach__.html`,
           );
-          await page.evaluate(prepare, { course, station, branch, phase, fps });
+          await page.evaluate(prepare, {
+            course,
+            station,
+            branch,
+            phase,
+            fps,
+            renderHz,
+            lockedPhase,
+          });
           const start = await page.evaluate(
             (frames) => window.advance(frames),
-            Math.round(warmup * fps),
+            warmupFrames,
           );
           const frames = [];
           for (let index = 0; index < Math.round(seconds * fps); index++) {
@@ -108,13 +134,16 @@ async function capture() {
               frame.station > (frames.at(-1) || start).station,
               `${key}: flight stopped progressing`,
             );
+            if (index === 0 && lock === "first-frame") {
+              assert.equal(frame.sceneTime, lockedPhase, key);
+            }
             frames.push(frame);
             await page.screenshot({
               path: `${dir}/${String(index).padStart(4, "0")}.png`,
             });
           }
           assert.deepEqual(errors, [], key);
-          report.cases[key] = { shot, viewport, start, frames };
+          report.cases[key] = { shot, viewport, lockedPhase, start, frames };
           console.log(
             `${key}: ${frames.length} frames, ${frames[0].station.toFixed(1)}–${frames.at(-1).station.toFixed(1)} m`,
           );
@@ -134,7 +163,15 @@ async function capture() {
   await writeFile(`${out}/report.json`, JSON.stringify(report, null, 2));
 }
 
-async function prepare({ course, station, branch, phase, fps }) {
+async function prepare({
+  course,
+  station,
+  branch,
+  phase,
+  fps,
+  renderHz,
+  lockedPhase,
+}) {
   const source = await (await fetch("/src/world.ts")).text();
   const threePath = source.match(/from\s+["']([^"']*\/three\.js[^"']*)["']/)[1];
   const [
@@ -166,6 +203,12 @@ async function prepare({ course, station, branch, phase, fps }) {
     THREE.DefaultLoadingManager.onError = (url) => reject(new Error(url));
   });
   world.build(track);
+  if (lockedPhase !== null) {
+    const environment = world.environment;
+    const animate = environment.animateLandmark;
+    if (!animate) throw Error(`${course}: no landmark callback to lock`);
+    environment.animateLandmark = () => animate.call(environment, lockedPhase);
+  }
   const race = new Race(track, 1, "trial", 0, world.environment.terrain);
   const p = race.player;
   const s = station * track.length;
@@ -193,7 +236,7 @@ async function prepare({ course, station, branch, phase, fps }) {
         if (p.recoveredThisStep)
           throw Error(`${course}: unexpected recovery at ${p.contactS}`);
         ticks++;
-        if (j % 4 === 3) world.draw(race, 1 / 30);
+        if ((j + 1) % (120 / renderHz) === 0) world.draw(race, 1 / renderHz);
       }
     }
     const { calls, triangles } = world.renderer.info.render;
@@ -283,6 +326,22 @@ async function compare(baseDir, candidateDir) {
     assert.deepEqual(after.shot, before.shot, key);
     assert.deepEqual(after.viewport, before.viewport, key);
     assert.equal(after.frames.length, before.frames.length, key);
+    if (after.lockedPhase !== null || before.lockedPhase !== null) {
+      assert.equal(
+        base.head,
+        candidate.head,
+        `${key}: lock proof must use the same commit`,
+      );
+      assert.equal(
+        base.source,
+        candidate.source,
+        `${key}: lock proof must use the same files`,
+      );
+      assert(
+        (before.lockedPhase === null) !== (after.lockedPhase === null),
+        `${key}: lock proof needs one normally animated pass`,
+      );
+    }
     function match(a, b, index) {
       const {
         calls: beforeCalls,
@@ -301,7 +360,12 @@ async function compare(baseDir, candidateDir) {
     const frames = before.frames.map((frame, i) =>
       match(frame, after.frames[i], i),
     );
-    matches.push({ key, frames });
+    matches.push({
+      key,
+      phase: before.shot[6],
+      lockedPhases: [before.lockedPhase, after.lockedPhase],
+      frames,
+    });
   }
   console.log(
     JSON.stringify(
