@@ -148,7 +148,7 @@ export function addNightDockHoist(
   const startTime = poses[0][0];
   const period = poses[poses.length - 1][0] - startTime;
   function animate(time: number) {
-    const phase = THREE.MathUtils.euclideanModulo(time + 3, period) + startTime;
+    const phase = THREE.MathUtils.euclideanModulo(time + 2, period) + startTime;
     for (let i = 1; i < poses.length; i++) {
       const [end, toZ, toY] = poses[i];
       if (phase > end) continue;
