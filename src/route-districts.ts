@@ -192,7 +192,7 @@ export function buildRouteDistricts(
   }
 
   for (const district of districts) {
-    const length = (district.end - district.start) * track.physicalLength;
+    const length = (district.end - district.start) * track.landReferenceLength;
     const bays = Math.ceil(length / (district.style === "strata" ? 43 : 52));
     let accepted = 0;
     for (let i = 0; i < bays; i++) {

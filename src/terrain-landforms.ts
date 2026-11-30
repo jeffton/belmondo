@@ -63,26 +63,36 @@ export function terrainLandforms(track: Track, prepared?: TerrainArrays) {
   const recipe = newCourseRecipe(track);
   const faultline = track.config.name === "FAULTLINE";
   const limestoneCoast = isCoastLayout(track.config.layoutId);
-  const samples: (TrackFrame & { branch: number })[] = [];
+  const samples: (TrackFrame & { branch: number; station: number })[] = [];
   const count = Math.ceil(track.length / 7);
   for (let i = 0; i < count; i++) {
     const u = i / count;
     const branches =
       u > track.config.split[0] && u < track.config.split[1] ? [-1, 1] : [0];
+    const station = u * track.length;
     for (const branch of branches)
-      samples.push({ ...track.frame(u * track.length, branch), branch });
+      samples.push({ ...track.frame(station, branch), branch, station });
   }
   const galleries = limestoneCoast
     ? getWaterfrontDistricts(track).filter(([start]) =>
         retainsCoastGallery(start),
       )
     : [];
-  const minX = Math.min(...samples.map((f) => f.p.x));
-  const maxX = Math.max(...samples.map((f) => f.p.x));
-  const minZ = Math.min(...samples.map((f) => f.p.z));
-  const maxZ = Math.max(...samples.map((f) => f.p.z));
+  const reference = samples.map(
+    ({ station, branch, p }) => track.landReference?.(station, branch, p) ?? p,
+  );
+  const minX = Math.min(...reference.map((p) => p.x));
+  const maxX = Math.max(...reference.map((p) => p.x));
+  const minZ = Math.min(...reference.map((p) => p.z));
+  const maxZ = Math.max(...reference.map((p) => p.z));
+  const roadExtent = samples.reduce(
+    (extent, { p }) => Math.max(extent, Math.abs(p.x), Math.abs(p.z)),
+    0,
+  );
   const EXTENT =
-    Math.ceil((Math.max(-minX, maxX, -minZ, maxZ) + 350) / (STEP * 10)) *
+    Math.ceil(
+      (Math.max(-minX, maxX, -minZ, maxZ, roadExtent) + 350) / (STEP * 10),
+    ) *
     STEP *
     10;
   const CELLS = (EXTENT * 2) / STEP;
@@ -186,11 +196,17 @@ export function terrainLandforms(track: Track, prepared?: TerrainArrays) {
       })
     : [];
   const nearestIndex = createNearestPointIndex(samples.map((f) => f.p));
+  const nativeRoadIndex =
+    track.landReference && (desert || volcanic)
+      ? createNearestPointIndex(reference)
+      : nearestIndex;
   function nearest(x: number, z: number) {
     const frame = samples[nearestIndex(x, z)];
     const distance2 = (x - frame.p.x) ** 2 + (z - frame.p.z) ** 2;
     return { frame, distance: Math.sqrt(distance2) };
   }
+  const distanceTo = (x: number, z: number, origin: THREE.Vector3) =>
+    Math.sqrt((x - origin.x) ** 2 + (z - origin.z) ** 2);
   const heights = new Float32Array(STRIDE * STRIDE);
   const simulationHeights = new Float32Array(STRIDE * STRIDE);
   const upperBridge = track.config.sections.upperBridge;
@@ -202,18 +218,23 @@ export function terrainLandforms(track: Track, prepared?: TerrainArrays) {
     if (faultline) {
       base = workingCut!(x, z, faultlineLandHeight(x, z));
     } else if (recipe) {
+      const origin = volcanic ? reference[nativeRoadIndex(x, z)] : f.p;
       base = biomeLandHeight(recipe, x, z, {
         centerX,
         centerZ,
         radiusX,
         radiusZ,
-        distance,
-        roadY: f.p.y,
+        distance: volcanic ? distanceTo(x, z, origin) : distance,
+        roadY: origin.y,
       });
       if (volcanic) base = cinderRidgeBaseHeight(cinderRidge!, x, z, base);
     } else if (desert) {
       const strata = 12 * Math.sin(z * 0.006 + x * 0.002);
-      const mesa = smooth(80, 170, distance) * (1 - smooth(350, 650, distance));
+      const origin = reference[nativeRoadIndex(x, z)];
+      const nativeDistance = distanceTo(x, z, origin);
+      const mesa =
+        smooth(80, 170, nativeDistance) *
+        (1 - smooth(350, 650, nativeDistance));
       base =
         40 + strata + mesa * (65 + 45 * Math.sin(x * 0.004 - z * 0.003) ** 2);
     } else if (harbor) {

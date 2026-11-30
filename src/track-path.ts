@@ -23,7 +23,8 @@ export function buildTrackPath(config: TrackConfig) {
   const count = Math.ceil(length / 3);
   const base = sampleMainRoute(config, curve, length, count);
   applyReturnRoute(config, base, count);
-  if (config.homeStraight)
+  const naturalHome =
+    config.homeStraight &&
     shapeHomeStraight(
       config.homeStraight,
       base,
@@ -32,7 +33,7 @@ export function buildTrackPath(config: TrackConfig) {
     );
   const routes = sampleBranches(config, base, length, count);
   bankBranches(routes, length, count);
-  return { length, count, routes };
+  return { length, count, routes, naturalHome };
 }
 
 function sampleMainRoute(

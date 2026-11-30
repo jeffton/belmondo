@@ -7,6 +7,14 @@ import {
   buildRouteDistricts,
   ROUTE_DISTRICTS,
 } from "../src/route-districts.ts";
+import { digest } from "./helpers/finish-fingerprints.js";
+
+const DISTANT_FOOTPRINTS = {
+  "PALM MARINA":
+    "fc1227e2504a13bb7e620e1551017a3455303aa7babd6a47fba61566251ce5aa",
+  "NOCTILUCENT SHIPWRIGHTS":
+    "000e58c063e8dc615eef522ecf9b0e8f9e237158dce215ba504e20d177d3f207",
+};
 
 function fixture(index) {
   const track = makeTrack(index);
@@ -114,6 +122,8 @@ for (const [recipeIndex, index] of [
           (f) => f.district === district.name,
         );
         assert(footprints.length > 0, `${district.name} was silently omitted`);
+        const baseline = DISTANT_FOOTPRINTS[district.name];
+        if (baseline) assert.equal(digest(footprints), baseline, district.name);
         const points = faces.flat().filter((p) =>
           footprints.some((f) => {
             const dx = p.x - f.center[0];

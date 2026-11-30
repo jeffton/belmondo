@@ -124,7 +124,13 @@ export interface Track {
   finishVenueStartS: number;
   physicalLengths: Record<string, number>;
   physicalLength: number;
+  landReferenceLength: number;
   frame(s: number, branch?: number): TrackFrame;
+  landReference?(
+    s: number,
+    branch: number,
+    position: THREE.Vector3,
+  ): THREE.Vector3;
   gap(u: number): boolean;
   curvature(s: number, branch?: number): number;
   isTunnel(s: number, branch?: number): boolean;
@@ -132,7 +138,7 @@ export interface Track {
 }
 export function makeTrack(index: number): Track {
   const config = TRACKS[index];
-  const { length, count, routes } = buildTrackPath(config);
+  const { length, count, routes, naturalHome } = buildTrackPath(config);
   function frame(s: number, branch = 0): TrackFrame {
     const frames = routes[branch];
     let u = mod(s, length) / length;
@@ -221,6 +227,15 @@ export function makeTrack(index: number): Track {
         : a.metric + (b.metric - a.metric) * fraction,
     };
   }
+  function landReference(s: number, branch: number, position: THREE.Vector3) {
+    const n = (mod(s, length) / length) * count;
+    const i = Math.floor(n);
+    const a = naturalHome?.get(i);
+    const b = naturalHome?.get((i + 1) % count);
+    if (!a && !b) return position;
+    const samples = routes[branch];
+    return (a ?? samples[i].p).clone().lerp(b ?? samples[i + 1].p, n % 1);
+  }
   function gap(u: number) {
     return (
       config.jump !== null &&
@@ -260,6 +275,14 @@ export function makeTrack(index: number): Track {
         .reduce((sum, f, i) => sum + f.p.distanceTo(frames[i + 1].p), 0),
     ]),
   );
+  const mainRoute = routes[0];
+  const landReferenceLength = naturalHome
+    ? mainRoute.slice(0, count).reduce((sum, { p }, i) => {
+        const a = naturalHome.get(i) ?? p;
+        const b = naturalHome.get((i + 1) % count) ?? mainRoute[i + 1].p;
+        return sum + a.distanceTo(b);
+      }, 0)
+    : physicalLengths[0];
   if (config.night) {
     const candidates = routes[0]
       .slice(0, count)
@@ -333,7 +356,9 @@ export function makeTrack(index: number): Track {
       : previousStraightStartS,
     physicalLengths,
     physicalLength: physicalLengths[0],
+    landReferenceLength,
     frame,
+    landReference: naturalHome ? landReference : undefined,
     gap,
     curvature,
     isTunnel,

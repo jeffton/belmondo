@@ -112,6 +112,7 @@ export function shapeHomeStraight(
           acceleration(departureS),
           departureS - gridOut,
         );
+  const reference = new Map<number, Vector3>();
   for (let i = Math.ceil(approachS / pitch); i <= last; i++) {
     const s = i * pitch;
     const p =
@@ -120,7 +121,10 @@ export function shapeHomeStraight(
         : exit && s > gridOut
           ? exit((s - gridOut) / (departureS - gridOut))
           : grid(s);
-    base[mod(i, count)].p.copy(p);
+    const index = mod(i, count);
+    reference.set(index, base[index].p);
+    base[index].p = p;
   }
   base[count].p.copy(base[0].p);
+  return reference;
 }
