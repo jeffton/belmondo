@@ -129,7 +129,11 @@ test("the visual outer slopes extend past, but do not enlarge, the legacy racing
   const race = new Race(track, 0, "trial", 0, terrain.simulation);
   for (const side of [-1, 1]) {
     const edge = roadEdgeProfile(a, side);
-    assert(Math.abs(edge.x) > a.width + 6);
+    assert(Math.abs(edge.x) > a.width && Math.abs(edge.toe) < a.width);
+    assert(
+      Math.abs(Math.abs(edge.x - edge.toe) - 7) < 1e-7,
+      "the single visual panel straddles the original contact boundary",
+    );
     assert(edge.rise > 3, "the planar visual embankment remains substantial");
     assert(strips.some((strip) => strip.bankSide === side));
     const crest = roadSurfaceEdge(a, side);

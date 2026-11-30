@@ -5,18 +5,15 @@ import {
   roadStructure,
   roadStructureStations,
 } from "./road-ground-profile.ts";
-import {
-  clamp,
-  type RoadBounds,
-  type Track,
-  type TrackFrame,
-} from "./track.ts";
+import { type RoadBounds, type Track, type TrackFrame } from "./track.ts";
 
 import { railHeight } from "./rail-geometry.ts";
 import { RAIL_PROFILE } from "./rail-profile.ts";
 
 export const BANK_RUN = 7;
 const BANK_RISE = 3.5;
+// The visible flank meets the old rail at the outboard wing, below the hover centre.
+const WING_CONTACT_HEIGHT = 1.65;
 
 export function hasRoadBarrier(track: Track, u: number, branch: number) {
   const structure = roadStructure(track, u, branch);
@@ -24,6 +21,7 @@ export function hasRoadBarrier(track: Track, u: number, branch: number) {
 }
 
 interface RoadEdgeProfile {
+  toe: number;
   x: number;
   rise: number;
 }
@@ -79,9 +77,14 @@ export function roadFrame(
 function computeEdge(track: Track, frame: RoadSurfaceFrame, side: number) {
   const clip = side < 0 ? frame.clipMin : frame.clipMax;
   const height = railHeight(frame, side);
-  if (height === 0) return { x: clip, rise: 0 };
-  const toeRun = (height * RAIL_PROFILE.topOutset) / RAIL_PROFILE.height;
-  const full = BANK_RUN - RAIL_PROFILE.topOutset;
+  if (height === 0) return { toe: clip, x: clip, rise: 0 };
+  const wallRatio = RAIL_PROFILE.topOutset / RAIL_PROFILE.height;
+  const slopeRatio = BANK_RUN / BANK_RISE;
+  const toeRun = height * wallRatio;
+  const full =
+    BANK_RUN -
+    RAIL_PROFILE.topOutset -
+    WING_CONTACT_HEIGHT * (slopeRatio - wallRatio);
   let shoulder = full * tunnelShoulderRoom(track, frame.u, frame.branch ?? 0);
   if (shoulder && frame.branch && side === frame.innerSide) {
     const s = frame.u * track.length;
@@ -112,31 +115,25 @@ function computeEdge(track: Track, frame: RoadSurfaceFrame, side: number) {
     );
     shoulder = Math.min(shoulder, space * 0.42 + full * independent);
   }
-  return {
-    x: clip + side * (toeRun + shoulder),
-    rise: height + ((BANK_RISE - RAIL_PROFILE.height) * shoulder) / full,
-  };
+  const amount = shoulder / full;
+  const runPerRise = THREE.MathUtils.lerp(wallRatio, slopeRatio, amount);
+  const contact = (WING_CONTACT_HEIGHT * height) / RAIL_PROFILE.height;
+  const toe = clip + side * contact * (wallRatio - runPerRise);
+  const rise = height + (BANK_RISE - RAIL_PROFILE.height) * amount;
+  return { toe, x: toe + side * rise * runPerRise, rise };
 }
 
 export function roadEdgeProfile(frame: RoadSurfaceFrame, side: number) {
   return side < 0 ? frame.edgeLeft : frame.edgeRight;
 }
 
-function edgePoint(
-  frame: RoadSurfaceFrame,
-  side: number,
-  x: number,
-  rise: number,
-) {
-  const clip = side < 0 ? frame.clipMin : frame.clipMax;
-  return roadPoint(frame, clip, 0)
-    .addScaledVector(frame.right, x - clip)
-    .addScaledVector(frame.up, rise);
+export function roadShoulderToe(frame: RoadSurfaceFrame, side: number) {
+  return roadEdgeProfile(frame, side).toe;
 }
 
 export function roadSurfaceEdge(frame: RoadSurfaceFrame, side: number) {
   const { x, rise } = roadEdgeProfile(frame, side);
-  return edgePoint(frame, side, x, rise);
+  return roadPoint(frame, x, rise);
 }
 
 export function* roadDeckStrips(
@@ -145,74 +142,51 @@ export function* roadDeckStrips(
   b: RoadSurfaceFrame,
 ) {
   const divisions = track.config.name === "NOCTILUCENT" ? 8 : 1;
+  const leftA = a.edgeLeft.toe,
+    rightA = a.edgeRight.toe,
+    leftB = b.edgeLeft.toe,
+    rightB = b.edgeRight.toe;
   for (let i = 0; i < divisions; i++) {
     const t = i / divisions,
-      next = (i + 1) / divisions;
+      n = (i + 1) / divisions;
     yield {
-      ...roadStrip(
-        track,
-        a,
-        b,
-        [
-          THREE.MathUtils.lerp(a.clipMin, a.clipMax, t),
-          THREE.MathUtils.lerp(a.clipMin, a.clipMax, next),
-          THREE.MathUtils.lerp(b.clipMin, b.clipMax, next),
-          THREE.MathUtils.lerp(b.clipMin, b.clipMax, t),
-        ],
-        0,
-        [t, next],
-        true,
-      ),
+      ...roadStrip(track, a, b, [
+        THREE.MathUtils.lerp(leftA, rightA, t),
+        THREE.MathUtils.lerp(leftA, rightA, n),
+        THREE.MathUtils.lerp(leftB, rightB, n),
+        THREE.MathUtils.lerp(leftB, rightB, t),
+      ]),
       bankSide: 0,
       normalPlane: 0,
     };
   }
   for (const side of [-1, 1]) {
-    const stages = (frame: RoadSurfaceFrame) => {
-      const clip = side < 0 ? frame.clipMin : frame.clipMax;
-      const height = railHeight(frame, side);
-      const levels = [0, 0.38, RAIL_PROFILE.height - 0.25, RAIL_PROFILE.height];
-      return [
-        ...levels.map((level) => {
-          const rise = Math.min(level, height);
-          return {
-            x:
-              clip +
-              (side * rise * RAIL_PROFILE.topOutset) / RAIL_PROFILE.height,
-            rise,
-          };
-        }),
-        roadEdgeProfile(frame, side),
-      ];
-    };
-    const rows = [stages(a), stages(b)];
-    for (let tier = 0; tier < 4; tier++) {
-      if (rows.every((r) => r[tier].x === r[tier + 1].x)) continue;
-      const left = side < 0 ? tier + 1 : tier,
-        right = side < 0 ? tier : tier + 1;
-      const coords = [
-        rows[0][left],
-        rows[0][right],
-        rows[1][right],
-        rows[1][left],
-      ];
-      const ends = [0, 0, 1, 1];
-      const p = coords.map(({ x, rise }, i) =>
-        edgePoint(ends[i] ? b : a, side, x, rise),
-      );
-      const uv = coords.map(({ x }, i) => [
-        x / 32,
-        ((ends[i] ? (b.u < a.u ? b.u + 1 : b.u) : a.u) * track.length) / 32,
-      ]);
-      yield {
-        p,
-        uv,
-        ends,
-        indices: side < 0 && tier < 3 ? [0, 3, 1, 1, 3, 2] : [0, 2, 1, 0, 3, 2],
-        bankSide: side,
-        normalPlane: side * (tier === 3 ? 2 : 1),
+    const ea = roadEdgeProfile(a, side),
+      eb = roadEdgeProfile(b, side);
+    if (!ea.rise && !eb.rise) continue;
+    const end = a.u > b.u ? b.u + 1 : b.u;
+    const row = (f: RoadSurfaceFrame, e: RoadEdgeProfile, v: number) => {
+      const toe = {
+        p: roadPoint(f, e.toe, 0),
+        uv: [e.toe / 32, (v * track.length) / 32],
       };
-    }
+      const crown = {
+        p: roadSurfaceEdge(f, side),
+        uv: [e.x / 32, (v * track.length) / 32],
+      };
+      return side < 0 ? [crown, toe] : [toe, crown];
+    };
+    const [al, ar] = row(a, ea, a.u),
+      [bl, br] = row(b, eb, end);
+    const quad = [al, ar, br, bl];
+    yield {
+      p: quad.map((p) => p.p),
+      uv: quad.map((p) => p.uv),
+      ends: [0, 0, 1, 1],
+      indices: side < 0 ? [0, 3, 1, 1, 3, 2] : [0, 2, 1, 0, 3, 2],
+      bankSide: side,
+      normalPlane: side,
+    };
   }
 }
 
@@ -232,28 +206,19 @@ function boundaryPoint(frame: RoadSurfaceFrame, fraction: number, y: number) {
   ).addScaledVector(frame.up, y);
 }
 
-/** Shared top/concrete strip tessellation; UVs retain the full original width. */
-export function roadStrip(
+function roadStrip(
   track: Track,
   a: RoadSurfaceFrame,
   b: RoadSurfaceFrame,
   x: readonly number[],
-  y: number,
-  fractions: readonly [number, number],
-  fullDeck: boolean,
 ) {
-  const v0 = (a.u * track.length) / 32;
-  const v1 = ((b.u < a.u ? b.u + 1 : b.u) * track.length) / 32;
-  const at = (frame: RoadSurfaceFrame, value: number, fraction: number) =>
-    fullDeck && frame.forkBoundary
-      ? boundaryPoint(frame, boundaryFraction(frame, fraction), y)
-      : roadPoint(frame, value, y);
-  const [left, right] = fractions;
+  const v0 = (a.u * track.length) / 32,
+    v1 = ((b.u < a.u ? b.u + 1 : b.u) * track.length) / 32;
   const p = [
-    at(a, x[0], left),
-    at(a, x[1], right),
-    at(b, x[2], right),
-    at(b, x[3], left),
+    roadPoint(a, x[0], 0),
+    roadPoint(a, x[1], 0),
+    roadPoint(b, x[2], 0),
+    roadPoint(b, x[3], 0),
   ];
   const uv = [
     [x[0] / 32, v0],
@@ -262,17 +227,16 @@ export function roadStrip(
     [x[3] / 32, v1],
   ];
   const ends = [0, 0, 1, 1];
-  const splitA = fullDeck && !a.branch && a.forkBoundary;
-  const splitB = fullDeck && !b.branch && b.forkBoundary;
-  const midpoint = (left + right) / 2;
+  const splitA = !a.branch && a.forkBoundary;
+  const splitB = !b.branch && b.forkBoundary;
   let indices = [0, 2, 1, 0, 3, 2];
   if (splitA) {
-    p.push(at(a, (x[0] + x[1]) / 2, midpoint));
+    p.push(roadPoint(a, (x[0] + x[1]) / 2, 0));
     uv.push([(x[0] + x[1]) / 64, v0]);
     ends.push(0);
   }
   if (splitB) {
-    p.push(at(b, (x[2] + x[3]) / 2, midpoint));
+    p.push(roadPoint(b, (x[2] + x[3]) / 2, 0));
     uv.push([(x[2] + x[3]) / 64, v1]);
     ends.push(1);
   }

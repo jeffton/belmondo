@@ -46,7 +46,7 @@ function cast(meshes, frame, x, y = 6, end = 10) {
 }
 
 for (const [index, config] of TRACKS.entries()) {
-  test(`${config.name}: the contact face joins the finished shoulder, with a structural fascia only on real spans`, () => {
+  test(`${config.name}: one inclined face runs from the flat lane to the crown, with a fascia only on real spans`, () => {
     const track = makeTrack(index),
       stations = roadStations(track),
       scene = new Scene();
@@ -76,8 +76,8 @@ for (const [index, config] of TRACKS.entries()) {
       "course exposes a fully formed bank outside a special section",
     );
     const { frame } = ground,
-      lip = roadEdgeProfile(frame, 1).x;
-    const x = (t) => frame.clipMax + (lip - frame.clipMax) * t;
+      { toe, x: lip } = roadEdgeProfile(frame, 1);
+    const x = (t) => toe + (lip - toe) * t;
     const hits = [0, 0.09, 0.28, 0.55, 0.81, 0.94].map(
       (t) => cast(roads, frame, x(t))[0],
     );
@@ -107,21 +107,17 @@ for (const [index, config] of TRACKS.entries()) {
       geometry.attributes.position.count,
     );
     assert.ok(geometry.attributes.normal.array.every(Number.isFinite));
-    const floor = cast(roads, frame, frame.clipMax - 1)[0];
-    const toe = hits[1],
+    const floor = cast(roads, frame, toe - 1)[0],
       bank = hits[3];
     assert.ok(
-      floor.normal.dot(toe.normal) < 0.59,
-      "the legacy sloping contact face is visible at the lane edge",
+      floor.normal.dot(bank.normal) < 0.94,
+      "the flat deck has a visible crease where the single plane begins",
     );
-    assert.ok(
-      toe.normal.dot(bank.normal) < 0.82,
-      "the narrow contact face and broader shoulder have distinct normals",
-    );
-    assert.ok(
-      bank.normal.dot(hits[4].normal) > 0.99,
-      "bank is shaded as one plane",
-    );
+    for (const hit of hits.slice(1))
+      assert.ok(
+        bank.normal.dot(hit.normal) > 0.99,
+        "no second horizontal facet from toe to crown",
+      );
     const inlay = (hit) =>
       hit.object.geometry.attributes.deckBank.getY(hit.face.a);
     assert.equal(
