@@ -5,6 +5,7 @@ import {
   boostGuidePolygons,
   getTrackPickups,
   pickupOutline,
+  pickupPaintHeight,
   pickupPoint,
 } from "./pickups.ts";
 
@@ -52,12 +53,12 @@ export function buildTrackPads(
       0.5 + z / pad.length,
     ];
     const perimeter = pickupOutline(pad);
-    const center = point([0, 0], 0.14);
+    const center = point([0, 0], pickupPaintHeight.insert);
     for (let i = 0; i < perimeter.length; i++) {
       const a = perimeter[i],
         b = perimeter[(i + 1) % perimeter.length];
-      const topA = point(a, 0.14),
-        topB = point(b, 0.14);
+      const topA = point(a, pickupPaintHeight.insert),
+        topB = point(b, pickupPaintHeight.insert);
       triangle(pad.type, [center, topB, topA], [[0.5, 0.5], uv(b), uv(a)]);
       const lowerA = point(a, 0.045),
         lowerB = point(b, 0.045);
@@ -87,7 +88,7 @@ export function buildTrackPads(
       polygon: [number, number][],
       color: THREE.ColorRepresentation,
     ) => {
-      const vertices = polygon.map((xz) => point(xz, 0.075));
+      const vertices = polygon.map((xz) => point(xz, pickupPaintHeight.guide));
       for (let i = 1; i < vertices.length - 1; i++)
         triangle(
           "trim",
