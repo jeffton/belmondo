@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { applyArchitectureInstanceUV } from "./architecture-uv.ts";
+import { terrainFooting } from "./terrain-footprint.ts";
 import {
   placeStations,
   coastYardStations,
@@ -147,27 +148,18 @@ export function buildCoastSolarPlaces(
       rejected.push(name);
       return;
     }
-    const heights: number[] = [];
-    for (
-      let x = -width / 2;
-      x <= width / 2 + 0.01;
-      x += width / Math.ceil(width / 8)
-    )
-      for (
-        let z = -depth / 2;
-        z <= depth / 2 + 0.01;
-        z += depth / Math.ceil(depth / 8)
-      ) {
-        const p = center
-          .clone()
-          .addScaledVector(right, x)
-          .addScaledVector(forward, z);
-        heights.push(environment.heightAt(p.x, p.z));
-      }
+    const { substrate, surface } = terrainFooting(
+      environment.terrain,
+      center,
+      right,
+      forward,
+      width,
+      depth,
+    );
     // A harbour quay follows the shore-to-receiving grade, never the race
     // launch hump. Its thick adjoining segments therefore meet continuously.
-    const floor = marine ? quayHeight!(u) : Math.max(...heights) + 0.5;
-    const bottom = Math.min(...heights) - 2;
+    const floor = marine ? quayHeight!(u) : surface + 0.5;
+    const bottom = substrate - 2;
     sites.push({
       name,
       u,
@@ -319,7 +311,7 @@ export function buildCoastSolarPlaces(
         `SHIPYARD ${i}`,
         u,
         1,
-        17,
+        17 + 15 * THREE.MathUtils.smoothstep(u, 0.765, 0.785),
         mouth && u !== slipU ? 26 : hall ? 68 : 36,
         78,
         0,

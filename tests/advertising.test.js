@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import { makeTrack, TRACKS } from "../src/track.ts";
 import { getTrackAdvertisingLayout } from "../src/advertising.ts";
 import { createTerrain } from "../src/terrain.ts";
+import { terrainFooting } from "../src/terrain-footprint.ts";
+import { getRoadSurface } from "../src/road-surface.ts";
 
 for (const [index, config] of TRACKS.entries()) {
   test(`${config.name}: large close campaigns remain distinct and clear every real road level`, () => {
     const track = makeTrack(index),
       terrain = createTerrain(track),
+      road = getRoadSurface(track),
       layout = getTrackAdvertisingLayout(track);
     assert.equal(layout.length, 4, "four authored roadside landmarks per lap");
     assert.equal(layout.filter((spec) => spec.brand < 0).length, 1);
@@ -35,16 +38,43 @@ for (const [index, config] of TRACKS.entries()) {
         !(spec.u >= finishStart || spec.u <= finishEnd - 1),
         "large panels cannot intersect full-straight crowd stands",
       );
+      const normal = spec.horizontal.clone().cross({ x: 0, y: 1, z: 0 });
+      const { surface } = terrainFooting(
+        terrain,
+        spec.center,
+        spec.horizontal,
+        normal,
+        spec.width + 3,
+        4.2,
+      );
+      assert(
+        spec.center.y - spec.height / 2 - 2.6 > surface,
+        `campaign at ${spec.u} clears every emitted terrain triangle under its face and trim`,
+      );
       // Sample the whole face, not just corners: an angled billboard can cross
       // a neighbouring road or cut into a ridge through its middle.
       const face = [];
-      for (let x = -1; x <= 1; x += 0.125) {
-        for (let y = -1; y <= 1; y += 0.5) {
+      for (let x = -1; x <= 1; x += 0.0625) {
+        for (const z of [-2.1, 0, 2.1]) {
           const point = spec.center
             .clone()
-            .addScaledVector(spec.horizontal, x * (spec.width / 2 + 1.5));
-          point.y += y * (spec.height / 2 + 1.6);
-          face.push(point);
+            .addScaledVector(spec.horizontal, x * (spec.width / 2 + 1.5))
+            .addScaledVector(normal, z);
+          assert(
+            spec.center.y - spec.height / 2 - 2.6 >
+              terrain.cameraHeightAt(point.x, point.z, Infinity),
+            `campaign at ${spec.u} also clears any real paving above the underlying terrain`,
+          );
+          point.y += spec.height / 2 + 1.6;
+          assert(
+            !road.beneath(point.clone().setY(point.y + 0.5), spec.height + 8.7),
+            `campaign at ${spec.u} clears the actual road and drivable banks`,
+          );
+          if (z !== 0) continue;
+          for (let y = -1; y <= 1; y += 0.5)
+            face.push(
+              point.clone().setY(spec.center.y + y * (spec.height / 2 + 1.6)),
+            );
         }
       }
       for (const point of face) {
@@ -65,7 +95,6 @@ for (const [index, config] of TRACKS.entries()) {
         spec.width / spec.height < 2.5,
         "Pierre uses the same broad, full billboard format",
       );
-      const normal = spec.horizontal.clone().cross({ x: 0, y: 1, z: 0 });
       for (const meters of [90, 150]) {
         const s = spec.u * track.length - meters;
         const u = s / track.length;
@@ -81,9 +110,13 @@ for (const [index, config] of TRACKS.entries()) {
         const p = spec.center
           .clone()
           .addScaledVector(spec.horizontal, side * spec.width * 0.32);
-        const bottom = terrain.heightAt(p.x, p.z) - 2;
         const top = spec.center.y - spec.height / 2 + 1;
+        const bottom = terrain.cameraHeightAt(p.x, p.z, top) - 2;
         assert(top > bottom, "support feet must ground below the actual panel");
+        assert(
+          !road.beneath(p.clone().setY(top), top - bottom + 3.3),
+          `campaign at ${spec.u} supports clear the actual road and drivable banks`,
+        );
         for (const f of roads) {
           if (f.p.y + 3.3 < bottom || f.p.y > top) continue;
           assert(

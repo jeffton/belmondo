@@ -5,6 +5,7 @@ import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { createCoastSolarLandform } from "../src/coast-solar-landform.ts";
 import { buildCoastSolarPlaces } from "../src/coast-solar-places.ts";
+import { terrainFootprint } from "../src/terrain-footprint.ts";
 
 for (const index of [TRACK_INDEX.COAST, TRACK_INDEX.SOLAR]) {
   test(`${index}: authored places have real supports and clear both full route corridors`, () => {
@@ -48,25 +49,20 @@ for (const index of [TRACK_INDEX.COAST, TRACK_INDEX.SOLAR]) {
         assert(Math.hypot(x, z) > f.width + 8, site.name);
       }
       assert(site.bottom < site.floor);
-      for (const x of [-0.5, 0, 0.5]) {
-        for (const z of [-0.5, 0, 0.5]) {
-          const ground = terrain.heightAt(
-            site.center[0] +
-              site.right[0] * x * site.width +
-              site.forward[0] * z * site.depth,
-            site.center[2] +
-              site.right[2] * x * site.width +
-              site.forward[2] * z * site.depth,
-          );
-          assert(
-            ground < site.floor,
-            `${site.name} platform buried by terrain`,
-          );
-          assert(
-            ground > site.bottom,
-            `${site.name} support does not reach terrain`,
-          );
-        }
+      const footprint = terrainFootprint(
+        terrain,
+        new THREE.Vector3(...site.center),
+        new THREE.Vector3(...site.right),
+        new THREE.Vector3(...site.forward),
+        site.width,
+        site.depth,
+      );
+      for (const { y: ground } of footprint) {
+        assert(ground < site.floor, `${site.name} platform buried by terrain`);
+        assert(
+          ground > site.bottom,
+          `${site.name} support does not reach terrain`,
+        );
       }
     }
   });

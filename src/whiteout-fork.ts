@@ -130,7 +130,7 @@ export function buildWhiteoutFork(
       -b.width,
       b.width,
       -6,
-      -1.9,
+      -2.25,
     );
     for (const side of [-1, 1]) {
       const edgeA = side * (a.width + 2),

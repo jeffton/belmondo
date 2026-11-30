@@ -334,6 +334,23 @@ export function vegetationRoadClear(
   });
 }
 
+function crownClearsLand(
+  geometry: THREE.BufferGeometry,
+  matrix: THREE.Matrix4,
+  box: THREE.Box3,
+  heightAt: EnvironmentSurface["heightAt"],
+) {
+  const positions = geometry.attributes.position;
+  const crownStart = THREE.MathUtils.lerp(box.min.y, box.max.y, 0.35);
+  const vertex = new THREE.Vector3();
+  for (let i = 0; i < positions.count; i++) {
+    vertex.fromBufferAttribute(positions, i).applyMatrix4(matrix);
+    if (vertex.y > crownStart && heightAt(vertex.x, vertex.z) > vertex.y - 0.1)
+      return false;
+  }
+  return true;
+}
+
 export function buildVegetation(
   scene: THREE.Object3D,
   track: Track,
@@ -435,22 +452,8 @@ export function buildVegetation(
         if (obstacles.intersects(box.clone().expandByScalar(3))) continue;
         // Low crowns must clear the land, not disappear into a bank. Trunk roots
         // deliberately embed 18cm; the wide canopy is not a terrain foundation.
-        const vertices = geometry.attributes.position;
-        const vertex = new THREE.Vector3();
-        let buriedCrown = false;
-        for (let j = 0; j < vertices.count; j++) {
-          vertex
-            .fromBufferAttribute(vertices, j)
-            .applyMatrix4(transform.matrix);
-          if (
-            vertex.y > box.min.y + (box.max.y - box.min.y) * 0.35 &&
-            terrain.heightAt(vertex.x, vertex.z) > vertex.y - 0.1
-          ) {
-            buriedCrown = true;
-            break;
-          }
-        }
-        if (buriedCrown) continue;
+        if (!crownClearsLand(geometry, transform.matrix, box, terrain.heightAt))
+          continue;
         const plant = {
           species,
           matrix: transform.matrix.clone(),
@@ -489,7 +492,8 @@ export function buildVegetation(
         const box = palm.boundingBox!.clone().applyMatrix4(transform.matrix);
         if (
           !vegetationRoadClear(box, terrain.samples) ||
-          obstacles.intersects(box.clone().expandByScalar(3))
+          obstacles.intersects(box.clone().expandByScalar(3)) ||
+          !crownClearsLand(palm, transform.matrix, box, terrain.heightAt)
         )
           continue;
         const matrix = transform.matrix.clone();
