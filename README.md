@@ -23,12 +23,12 @@ A top-three Combat finish appears as a rotating gold, silver or bronze cup in th
 Difficulty progression:
 
 - **Whiteout — 7.5 km:** descending glacial-basin spiral, orange observatories and a snowbridge crossing above a blue-ice gallery.
-- **Monsoon — 7.5 km:** terraced hydraulic city, a curved dry lock below retained reservoirs and a pump-island fork.
+- **Monsoon — 7.5 km:** terraced hydraulic city with a working sluice that pours reservoir water into the channel beside the dry lock, followed by a pump-island fork.
 - **Palm Breaker — 5.9 km:** linked waterfront esses, a deep curved headland bore versus a high inlet flyover, and a long ravine jump with an aligned landing straight.
-- **Solar Array — 6.6 km:** alternating outcrop bends, a curved rock-cut tunnel and a split-route corner sequence.
+- **Solar Array — 6.6 km:** alternating outcrop bends and a curved rock-cut tunnel. A pivoting thermal receiver overlooks the hillside mirrors beyond the jump.
 - **Faultline:** highland-rim esses, an exposed quarry-bench fork versus a deep mineral bore, a curved cross-pit launch and low extraction shelves weaving beneath the upper approach.
 - **Cinderline — 8.2 km:** three continuous-deck compression waves, a basalt-gorge S-route versus a broad banked caldera rim, and grounded geothermal works.
-- **Noctilucent — 6.1 km:** grade-separated figure-eight, a 124 m-high crossing and a steep descent into the home straight.
+- **Noctilucent — 6.1 km:** grade-separated figure-eight with a 124 m-high crossing. A dock hoist lowers a freight cassette on the quay before the descent into the home straight.
 - **Vesper Circuit:** tight elevated metropolitan turns, tunnels and sustained airbrake demands.
 
 Grandstands and road-integrated checkerboard line each complete home straight. Both crossing levels use their actual road surfaces; proximity cannot award progress on another part of the circuit.
