@@ -332,11 +332,9 @@ export function makeTrack(index: number): Track {
   const plan = config.homeStraight;
   // The chequered grid identifies the starting field; the asphalt run-in and
   // spectator architecture can continue beyond it in different ways.
-  const gridPaintDepth = 108;
+  const gridPaintDepth = 150;
   const retainedExit = plan?.departure === null;
-  const runInMetric = retainedExit
-    ? frame(finishS - gridPaintDepth / 2).metric
-    : 1;
+  const runInMetric = retainedExit ? frame(finishS - 50).metric : 1;
   const nominalGridStart = finishS - gridPaintDepth / runInMetric;
   const gridAlignment = retainedExit
     ? frame(nominalGridStart).p.distanceTo(frame(finishS).p) - gridPaintDepth

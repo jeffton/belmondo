@@ -53,14 +53,14 @@ function nearStraightLength(point, finishS) {
   return length;
 }
 
-test("all circuits paint the same physical depth of starting grid", () => {
-  const lengths = TRACKS.map((_, course) => {
+test("the 150 m checker fits on the existing straight before every finish line", () => {
+  for (const [course, config] of TRACKS.entries()) {
     const track = makeTrack(course);
-    return track
-      .frame(track.finishGridStartS)
-      .p.distanceTo(track.frame(track.finishS).p);
-  });
-  assert(Math.max(...lengths) - Math.min(...lengths) < 1e-5);
+    assert(track.finishGridStartS >= track.finishStraightStartS, config.name);
+    const start = track.frame(track.finishGridStartS).p;
+    const finish = track.frame(track.finishS).p;
+    assert(Math.abs(start.distanceTo(finish) - 150) < 1e-5, config.name);
+  }
 });
 
 for (let course = 0; course < TRACKS.length; course++) {
