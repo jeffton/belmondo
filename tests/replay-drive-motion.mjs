@@ -15,6 +15,7 @@ const {
   device,
   motionTrace,
   result,
+  startingRecords,
   records,
   reloadedRecords,
 } = report.cases[0];
@@ -86,10 +87,13 @@ const laps = result.lapTimes.map((seconds, index) => {
 let recordKey;
 if (records) {
   const craft = result.selectedCraft;
-  const historicalKey = `${layoutId}-${craft}-trial-${classSpec.id}-${targetLaps}laps-pace${classSpec.pace}`;
   recordKey = localRecordKey(layoutId, craft, "trial", classSpec, targetLaps);
-  assert.equal(records[historicalKey], 0.01);
   assert(Math.abs(records[recordKey] - officialTime) < 0.00005);
+  assert(records[recordKey] < startingRecords[recordKey]);
+  assert.deepEqual(records, {
+    ...startingRecords,
+    [recordKey]: records[recordKey],
+  });
   if (reloadedRecords) assert.deepEqual(reloadedRecords, records);
 }
 console.log(

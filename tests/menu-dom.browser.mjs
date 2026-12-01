@@ -30,7 +30,6 @@ const records = {
   [`${coast.config.layoutId}-0-race-c1-5laps`]: 1,
   [`${coast.config.layoutId}-0-trial-c2-5laps`]: 2,
   [`${coast.config.layoutId}-0-trial-c3-5laps`]: 3,
-  [`${coast.config.layoutId}-1-trial-c2-4laps-pace1.4`]: 0.01,
   [key(coast, 0, "race", 0)]: 100,
   [key(coast, 0, "trial", 1)]: 120,
   [key(coast, 1, "trial", 1)]: 130,

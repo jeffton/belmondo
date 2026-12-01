@@ -20,32 +20,6 @@ import {
 } from "./helpers/drive-budget.mjs";
 
 const driveCraft = 2;
-const recordKey = (layoutId, classId) => {
-  const classIndex = SPEED_CLASSES.findIndex((spec) => spec.id === classId);
-  return localRecordKey(
-    layoutId,
-    driveCraft,
-    "trial",
-    SPEED_CLASSES[classIndex],
-    LAPS_BY_CLASS[classIndex],
-  );
-};
-const preservedRecords = {
-  "0-0-trial": 0.1,
-  "0-0-trial-c1-5laps": 0.2,
-  "0-0-trial-c2-5laps": 0.3,
-  "0-0-trial-c3-5laps": 0.4,
-  "coast-2-0-trial-c2-5laps": 222.22,
-  "coast-2-0-trial-c3-5laps": 333.33,
-  "solar-2-0-trial-c1-5laps": 444.44,
-  "noctilucent-2-0-trial-c1-5laps": 555.55,
-};
-function recordsFromOlderLayouts(layoutId, classId) {
-  const index = SPEED_CLASSES.findIndex((spec) => spec.id === classId);
-  const formerKey = `${layoutId}-${driveCraft}-trial-${classId}-${LAPS_BY_CLASS[index]}laps-pace${SPEED_CLASSES[index].pace}`;
-  return { ...preservedRecords, [formerKey]: 0.01 };
-}
-
 function validateLayout(t, track) {
   expect(t.layoutId).toBe(track.config.layoutId);
   expect(t.trackLength).toBeCloseTo(track.length, 4);
@@ -79,12 +53,7 @@ const browser = await chromium.launch({
   ],
 });
 const telemetry = (page) => page.evaluate(() => window.nullVector.telemetry);
-async function open(
-  device,
-  recordMode = "none",
-  activeLayout = TRACKS[0].layoutId,
-  activeClass = "c1",
-) {
+async function open(device, startingRecords) {
   const mobile = device === "touch";
   const viewport =
     scope === "drive"
@@ -97,14 +66,11 @@ async function open(
     isMobile: mobile,
     hasTouch: mobile,
   });
-  if (recordMode !== "none")
-    await context.addInitScript(
-      (records) => {
-        if (!localStorage.getItem("nv-records"))
-          localStorage.setItem("nv-records", JSON.stringify(records));
-      },
-      recordsFromOlderLayouts(activeLayout, activeClass),
-    );
+  if (startingRecords)
+    await context.addInitScript((records) => {
+      if (!localStorage.getItem("nv-records"))
+        localStorage.setItem("nv-records", JSON.stringify(records));
+    }, startingRecords);
   if (device === "controller")
     await context.addInitScript(() => {
       window.qaPad = { axes: [0, 0, 0, 0], buttons: [] };
@@ -533,12 +499,28 @@ async function drive() {
     ? Number(process.env.INTEGRATED_DRIVE_SECONDS)
     : null;
   const frameInterval = 1 / (30 * classSpec.pace);
-  const { context, page } = await open(
-    device,
-    fullRun ? "drive" : "none",
+  const bestKey = localRecordKey(
     track.config.layoutId,
-    classSpec.id,
+    driveCraft,
+    "trial",
+    classSpec,
+    targetLaps,
   );
+  const combatKey = localRecordKey(
+    track.config.layoutId,
+    driveCraft,
+    "race",
+    classSpec,
+    targetLaps,
+  );
+  const startingRecords = fullRun
+    ? {
+        "0-0-trial": 210,
+        [bestKey]: (track.physicalLength * targetLaps) / 40,
+        [combatKey]: 410,
+      }
+    : undefined;
+  const { context, page } = await open(device, startingRecords);
   await goToSetupStage(page, "mode");
   await page.locator('input[name="mode"][value="trial"]').check();
   await chooseClass(page, speedClass, device);
@@ -677,6 +659,7 @@ async function drive() {
     layoutId: track.config.layoutId,
     device,
     speedClass,
+    startingRecords,
     samples,
     motionTrace,
   };
@@ -925,15 +908,13 @@ async function drive() {
       expect(quit.y + quit.height).toBeLessThanOrEqual(viewport.height);
     }
     records = evidence.records;
-    const activeKey = recordKey(track.config.layoutId, classSpec.id);
     const officialTime = t.lapTimes.reduce((a, b) => a + b, 0);
-    expect(records[activeKey]).toBeCloseTo(officialTime, 4);
-    const oldRecords = recordsFromOlderLayouts(
-      track.config.layoutId,
-      classSpec.id,
-    );
-    for (const [key, value] of Object.entries(oldRecords))
-      expect(records[key], `Preserve historical record ${key}`).toBe(value);
+    expect(records[bestKey]).toBeCloseTo(officialTime, 4);
+    expect(records[bestKey]).toBeLessThan(startingRecords[bestKey]);
+    expect(records).toEqual({
+      ...startingRecords,
+      [bestKey]: records[bestKey],
+    });
     await page.evaluate(() => window.qaDriveClock.resume());
     await page.locator("#result-quit").click();
     await goToSetupStage(page, "track");
