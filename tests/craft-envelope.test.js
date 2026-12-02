@@ -18,7 +18,7 @@ test("all solid airframes fit physical contact bounds without degenerate or non-
   for (let variant = 0; variant < 3; variant++) {
     const craft = createCraft(scene, 0xff6633, variant);
     for (const mesh of craft.children.filter(
-      (child) => child.isMesh && child.name !== "exhaust",
+      (child) => child.isMesh && !child.name.startsWith("exhaust"),
     )) {
       const positions = mesh.geometry.attributes.position;
       for (let i = 0; i < positions.count; i++) {

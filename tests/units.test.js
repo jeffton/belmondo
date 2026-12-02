@@ -18,7 +18,7 @@ test("six-metre reference matches RAPTOR's actual solid geometry, not its collid
   const craft = createCraft(new THREE.Scene(), 0x3488ff, 1);
   const bounds = new THREE.Box3();
   for (const mesh of craft.children.filter(
-    (child) => child.name !== "exhaust",
+    (child) => child.isMesh && !child.name.startsWith("exhaust"),
   )) {
     bounds.union(new THREE.Box3().setFromObject(mesh));
   }
