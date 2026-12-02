@@ -637,6 +637,7 @@ $("quit").onclick = returnToPaddock;
 $("result-quit").onclick = returnToPaddock;
 function toggleView() {
   world.setView(world.view === "chase" ? "first-person" : "chase");
+  document.body.dataset.view = world.view;
   $("view").setAttribute("aria-pressed", String(world.view === "first-person"));
 }
 $("view").onclick = toggleView;

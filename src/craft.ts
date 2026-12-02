@@ -37,16 +37,20 @@ export interface Craft extends THREE.Group {
 }
 type CraftResources = {
   hulls: Map<number, Hull>;
-  skinMaterial: THREE.MeshLambertMaterial;
+  skinMaterial: THREE.MeshPhongMaterial;
   flameGeometry: THREE.BufferGeometry;
-  flameMaterial: THREE.MeshBasicMaterial;
-  glowMaterial: THREE.MeshBasicMaterial;
+  exhaustMap: THREE.Texture;
+  flareGeometry: THREE.PlaneGeometry;
+  flareTexture: THREE.DataTexture;
   glowGeometry: THREE.PlaneGeometry;
   shieldGeometry: THREE.SphereGeometry;
   shieldMaterial: THREE.MeshPhongMaterial;
   shadowMasks: THREE.Texture[];
   shadows: Set<CraftShadow>;
-  liveries: Map<THREE.ColorRepresentation, THREE.MeshLambertMaterial>;
+  liveries: Map<THREE.ColorRepresentation, THREE.MeshPhongMaterial>;
+  flameMaterials: Map<THREE.ColorRepresentation, THREE.MeshBasicMaterial>;
+  glowMaterials: Map<THREE.ColorRepresentation, THREE.MeshBasicMaterial>;
+  flareMaterials: Map<THREE.ColorRepresentation, THREE.MeshBasicMaterial>;
 };
 
 const resources = new WeakMap<THREE.Object3D, CraftResources>();
@@ -621,6 +625,39 @@ export function buildHull(variant: number): Hull {
   return hull;
 }
 
+function makeNozzleFlareTexture() {
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  const half = (size - 1) / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x - half) / half;
+      const dy = (y - half) / half;
+      const r = Math.hypot(dx, dy);
+      const radial = Math.pow(Math.max(0, 1 - r), 2.6);
+      const hSpike =
+        Math.max(0, 1 - Math.abs(dy) * 8.5) * Math.max(0, 1 - Math.abs(dx));
+      const vSpike =
+        Math.max(0, 1 - Math.abs(dx) * 9.5) * Math.max(0, 1 - Math.abs(dy));
+      const v = Math.round(
+        THREE.MathUtils.clamp(radial * 0.92 + (hSpike + vSpike) * 0.55, 0, 1) *
+          255,
+      );
+      const idx = (y * size + x) * 4;
+      data[idx] = v;
+      data[idx + 1] = v;
+      data[idx + 2] = v;
+      data[idx + 3] = v;
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function buildResources(): CraftResources {
   const loader = new THREE.TextureLoader();
   const atlas = loader.load("/art/craft-league-atlas.png");
@@ -628,23 +665,27 @@ function buildResources(): CraftResources {
   atlas.magFilter = THREE.NearestFilter;
   atlas.minFilter = THREE.LinearMipmapLinearFilter;
   atlas.anisotropy = 2;
-  const skinMaterial = new THREE.MeshLambertMaterial({
+  const skinMaterial = new THREE.MeshPhongMaterial({
     map: atlas,
     vertexColors: true,
     flatShading: true,
+    specular: 0xd0e4f2,
+    shininess: 46,
+    emissive: 0x16202a,
+    emissiveIntensity: 0.45,
   });
   const flameSkin = new Skin();
   // Two crossed tapered ribbons; alpha feathers to a point rather than an opaque cone.
   for (const points of [
     [
-      [-0.3, 0, 0],
-      [0.3, 0, 0],
+      [-0.33, 0, 0],
+      [0.33, 0, 0],
       [0.035, 0, -3.3],
       [-0.035, 0, -3.3],
     ],
     [
-      [0, -0.19, 0],
-      [0, 0.19, 0],
+      [0, -0.21, 0],
+      [0, 0.21, 0],
       [0, 0.025, -3.3],
       [0, -0.025, -3.3],
     ],
@@ -667,19 +708,9 @@ function buildResources(): CraftResources {
   );
   const exhaustMap = loader.load("/art/craft-exhaust.png");
   exhaustMap.colorSpace = THREE.SRGBColorSpace;
-  const flameMaterial = new THREE.MeshBasicMaterial({
-    map: exhaustMap,
-    color: 0x9bbcc6,
-    opacity: 0.46,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-    forceSinglePass: true,
-  });
-  const glowMaterial = new THREE.MeshBasicMaterial({ color: 0x92b1b8 });
-  const glowGeometry = new THREE.PlaneGeometry(0.47, 0.19);
+  const flareGeometry = new THREE.PlaneGeometry(1.45, 0.95);
+  const flareTexture = makeNozzleFlareTexture();
+  const glowGeometry = new THREE.PlaneGeometry(0.52, 0.22);
   const shieldGeometry = new THREE.SphereGeometry(1, 24, 12);
   shieldGeometry.scale(4.3, 1.45, 5);
   const shieldMaterial = new THREE.MeshPhongMaterial({
@@ -706,14 +737,18 @@ function buildResources(): CraftResources {
     hulls: new Map(),
     skinMaterial,
     flameGeometry,
-    flameMaterial,
-    glowMaterial,
+    exhaustMap,
+    flareGeometry,
+    flareTexture,
     glowGeometry,
     shieldGeometry,
     shieldMaterial,
     shadowMasks,
     shadows: new Set(),
     liveries: new Map(),
+    flameMaterials: new Map(),
+    glowMaterials: new Map(),
+    flareMaterials: new Map(),
   };
 }
 
@@ -739,20 +774,24 @@ export function collectCraftResources(
   }
   for (const geometry of [
     shared.flameGeometry,
+    shared.flareGeometry,
     shared.glowGeometry,
     shared.shieldGeometry,
   ])
     geometries.add(geometry);
   for (const material of [
     shared.skinMaterial,
-    shared.flameMaterial,
-    shared.glowMaterial,
     shared.shieldMaterial,
     ...shared.liveries.values(),
+    ...shared.flameMaterials.values(),
+    ...shared.glowMaterials.values(),
+    ...shared.flareMaterials.values(),
   ]) {
     materials.add(material);
     if (material.map) textures.add(material.map);
   }
+  textures.add(shared.exhaustMap);
+  textures.add(shared.flareTexture);
   for (const shadow of shared.shadows) {
     geometries.add(shadow.mesh.geometry);
     materials.add(shadow.mesh.material);
@@ -787,8 +826,49 @@ export function createCraft(
   if (!livery) {
     livery = shared.skinMaterial.clone();
     // Saturated racing color belongs to the pods, not the ceramic fuselage.
-    livery.color.set(color).lerp(WHITE, 0.14);
+    livery.color.set(color).lerp(WHITE, 0.12);
+    livery.emissive.set(color).multiplyScalar(0.18);
+    livery.emissiveIntensity = 1;
+    livery.shininess = 56;
     shared.liveries.set(color, livery);
+  }
+  let flameMat = shared.flameMaterials.get(color);
+  if (!flameMat) {
+    flameMat = new THREE.MeshBasicMaterial({
+      map: shared.exhaustMap,
+      color: new THREE.Color(color).lerp(WHITE, 0.42),
+      opacity: 0.48,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      forceSinglePass: true,
+    });
+    shared.flameMaterials.set(color, flameMat);
+  }
+  let glowMat = shared.glowMaterials.get(color);
+  if (!glowMat) {
+    glowMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color).lerp(WHITE, 0.56),
+      toneMapped: false,
+    });
+    shared.glowMaterials.set(color, glowMat);
+  }
+  let flareMat = shared.flareMaterials.get(color);
+  if (!flareMat) {
+    flareMat = new THREE.MeshBasicMaterial({
+      map: shared.flareTexture,
+      color: new THREE.Color(color).lerp(WHITE, 0.48),
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      forceSinglePass: true,
+    });
+    shared.flareMaterials.set(color, flareMat);
   }
   const craft = new THREE.Group() as Craft;
   craft.name = AIRFRAMES[variant].name;
@@ -800,16 +880,24 @@ export function createCraft(
   }
   craft.add(new THREE.Mesh(hull.accent, livery));
   const flames: THREE.Mesh[] = [];
+  const flares: THREE.Mesh[] = [];
   for (const side of [-1, 1]) {
-    const flame = new THREE.Mesh(shared.flameGeometry, shared.flameMaterial);
+    const flame = new THREE.Mesh(shared.flameGeometry, flameMat);
     flame.name = "exhaust";
     flame.position.set(side * 2.55, -0.08, -3.32);
     craft.add(flame);
     flames.push(flame);
-    const glow = new THREE.Mesh(shared.glowGeometry, shared.glowMaterial);
+    const glow = new THREE.Mesh(shared.glowGeometry, glowMat);
     glow.position.set(side * 2.55, -0.1, -3.015);
     glow.rotation.y = Math.PI;
     craft.add(glow);
+    const flare = new THREE.Mesh(shared.flareGeometry, flareMat);
+    flare.name = "exhaust-flare";
+    flare.position.set(side * 2.55, -0.09, -3.34);
+    flare.rotation.y = Math.PI;
+    flare.raycast = () => {};
+    craft.add(flare);
+    flares.push(flare);
   }
   const shield = new THREE.Mesh(shared.shieldGeometry, shared.shieldMaterial);
   shield.name = "shield";
@@ -832,16 +920,21 @@ export function createCraft(
     boost: number | boolean,
     time: number,
   ) => {
-    // Leave the long, sharper wake to the separate boost effect. The
-    // nozzle flame only shows a small kick in the first few metres.
-    const length =
-      (0.2 + Math.min(0.8, speed / 250)) * (1 + Number(boost) * 0.18);
+    const speedRatio = Math.min(1, speed / 185);
+    const boostVal = Number(boost);
+    const length = (0.16 + speedRatio * 0.84) * (1 + boostVal * 0.14);
+    const flareScale = (0.24 + speedRatio * 0.82) * (1 + boostVal * 0.55);
     for (let i = 0; i < flames.length; i++) {
-      const flame = flames[i];
-      flame.scale.set(
-        0.75,
-        0.75,
-        length * (1 + Math.sin(time * 47 + i * 2) * 0.025),
+      const pulse = 1 + Math.sin(time * 47 + i * 2) * 0.04;
+      flames[i].scale.set(
+        0.65 + speedRatio * 0.22 + boostVal * 0.22,
+        0.65 + speedRatio * 0.22 + boostVal * 0.22,
+        length * pulse,
+      );
+      flares[i].scale.set(
+        flareScale * pulse,
+        flareScale * (0.8 + boostVal * 0.2),
+        1,
       );
     }
   };

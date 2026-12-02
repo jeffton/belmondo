@@ -108,11 +108,7 @@ export function createRaceHUD(
       90 + (p.x - (minX + maxX) / 2) * scale,
       60 + (p.z - (minZ + maxZ) / 2) * scale,
     ];
-    ctx.strokeStyle = "#fff0d1";
-    ctx.lineWidth = 2;
     ctx.lineJoin = "round";
-    ctx.shadowColor = "#181715";
-    ctx.shadowBlur = 2;
     ctx.beginPath();
     points.forEach((p, i) => {
       const [x, y] = xy(p);
@@ -120,13 +116,18 @@ export function createRaceHUD(
       else ctx.lineTo(x, y);
     });
     ctx.closePath();
+    ctx.strokeStyle = "rgba(10, 15, 22, 0.85)";
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 240, 209, 0.92)";
+    ctx.lineWidth = 2;
     ctx.stroke();
     for (const r of [...race.racers].reverse()) {
       if (r.eliminated) continue;
       const [x, y] = xy(track.frame(r.s, r.branch).p);
-      ctx.fillStyle = r.id === 0 ? "#fb4d2b" : "#fff0d1";
+      ctx.fillStyle = r.id === 0 ? "#fb4d2b" : "#8af5cd";
       ctx.beginPath();
-      ctx.arc(x, y, r.id === 0 ? 3.5 : 2, 0, Math.PI * 2);
+      ctx.arc(x, y, r.id === 0 ? 3.8 : 2.1, 0, Math.PI * 2);
       ctx.fill();
     }
   }

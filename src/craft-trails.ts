@@ -1,0 +1,342 @@
+import * as THREE from "three";
+import type { Race } from "./race.ts";
+import type { Craft } from "./craft.ts";
+
+const SAMPLES = 18;
+const ENGINES = 2;
+const NOZZLE_OFFSETS = [
+  new THREE.Vector3(-2.55, -0.08, -3.32),
+  new THREE.Vector3(2.55, -0.08, -3.32),
+];
+
+// Team-coded luminous plasma palettes: brief hot core -> saturated team ribbon -> ionized tail.
+const TRAIL_PALETTES = [
+  {
+    core: new THREE.Color(0xffc99e),
+    mid: new THREE.Color(0xff5a28),
+    tail: new THREE.Color(0xb81e18),
+  },
+  {
+    core: new THREE.Color(0xb8eeff),
+    mid: new THREE.Color(0x24b4ff),
+    tail: new THREE.Color(0x1448bf),
+  },
+  {
+    core: new THREE.Color(0xd2ffbe),
+    mid: new THREE.Color(0x52f27a),
+    tail: new THREE.Color(0x168868),
+  },
+];
+
+interface RibbonBuffer {
+  points: THREE.Vector3[];
+  rights: THREE.Vector3[];
+  ups: THREE.Vector3[];
+  count: number;
+}
+
+function ribbonTexture() {
+  const width = 4;
+  const height = 32;
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const v = (y + 0.5) / height;
+    const dist = Math.abs(v - 0.5) * 2;
+    const core = Math.max(0, 1 - dist * 1.15);
+    const halo = Math.pow(Math.max(0, 1 - dist), 2.2);
+    const value = Math.round(
+      THREE.MathUtils.clamp(core * 0.72 + halo * 0.55, 0, 1) * 255,
+    );
+    for (let x = 0; x < width; x++) {
+      const idx = (y * width + x) * 4;
+      data[idx] = value;
+      data[idx + 1] = value;
+      data[idx + 2] = value;
+      data[idx + 3] = value;
+    }
+  }
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function makeBuffer(): RibbonBuffer {
+  return {
+    points: Array.from({ length: SAMPLES }, () => new THREE.Vector3()),
+    rights: Array.from({ length: SAMPLES }, () => new THREE.Vector3(1, 0, 0)),
+    ups: Array.from({ length: SAMPLES }, () => new THREE.Vector3(0, 1, 0)),
+    count: 0,
+  };
+}
+
+/**
+ * Single-draw-call world-space twin plasma trails for all racers.
+ * Traces real 3D turns, banking and jumps while keeping player sightlines clean.
+ */
+export class CraftTrails {
+  private readonly maxRacers = 8;
+  private readonly buffers: RibbonBuffer[][];
+  private readonly positions: Float32Array;
+  private readonly colors: Float32Array;
+  private readonly geometry: THREE.BufferGeometry;
+  private readonly mesh: THREE.Mesh<
+    THREE.BufferGeometry,
+    THREE.MeshBasicMaterial
+  >;
+  private readonly nozzleWorld = new THREE.Vector3();
+  private readonly rightWorld = new THREE.Vector3();
+  private readonly upWorld = new THREE.Vector3();
+  private readonly colorA = new THREE.Color();
+  private readonly colorB = new THREE.Color();
+
+  constructor(scene: THREE.Object3D) {
+    this.buffers = Array.from({ length: this.maxRacers }, () =>
+      Array.from({ length: ENGINES }, makeBuffer),
+    );
+    // 2 crossed planes * (SAMPLES - 1) quads * 6 vertices per quad
+    const quadsPerEngine = (SAMPLES - 1) * 2;
+    const totalVertices = this.maxRacers * ENGINES * quadsPerEngine * 6;
+    this.positions = new Float32Array(totalVertices * 3);
+    this.colors = new Float32Array(totalVertices * 3);
+    const uvs = new Float32Array(totalVertices * 2);
+
+    let uvOffset = 0;
+    for (let r = 0; r < this.maxRacers * ENGINES * 2; r++) {
+      for (let s = 0; s < SAMPLES - 1; s++) {
+        const u0 = s / (SAMPLES - 1);
+        const u1 = (s + 1) / (SAMPLES - 1);
+        uvs[uvOffset++] = u0;
+        uvs[uvOffset++] = 0;
+        uvs[uvOffset++] = u0;
+        uvs[uvOffset++] = 1;
+        uvs[uvOffset++] = u1;
+        uvs[uvOffset++] = 1;
+        uvs[uvOffset++] = u0;
+        uvs[uvOffset++] = 0;
+        uvs[uvOffset++] = u1;
+        uvs[uvOffset++] = 1;
+        uvs[uvOffset++] = u1;
+        uvs[uvOffset++] = 0;
+      }
+    }
+
+    this.geometry = new THREE.BufferGeometry();
+    const posAttr = new THREE.BufferAttribute(this.positions, 3);
+    posAttr.setUsage(THREE.DynamicDrawUsage);
+    const colAttr = new THREE.BufferAttribute(this.colors, 3);
+    colAttr.setUsage(THREE.DynamicDrawUsage);
+    this.geometry.setAttribute("position", posAttr);
+    this.geometry.setAttribute("color", colAttr);
+    this.geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+
+    const material = new THREE.MeshBasicMaterial({
+      map: ribbonTexture(),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      forceSinglePass: true,
+    });
+    this.mesh = new THREE.Mesh(this.geometry, material);
+    this.mesh.name = "craft-plasma-trails";
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
+    this.mesh.raycast = () => {};
+    scene.add(this.mesh);
+  }
+
+  reset() {
+    for (const pair of this.buffers) {
+      for (const buffer of pair) buffer.count = 0;
+    }
+    this.positions.fill(0);
+    this.colors.fill(0);
+    this.geometry.attributes.position.needsUpdate = true;
+    this.geometry.attributes.color.needsUpdate = true;
+  }
+
+  update(race: Race, ships: Craft[], demo: boolean, night: boolean) {
+    let cursor = 0;
+    const writeZero = (quads: number) => {
+      const floats = quads * 6 * 3;
+      this.positions.fill(0, cursor, cursor + floats);
+      this.colors.fill(0, cursor, cursor + floats);
+      cursor += floats;
+    };
+
+    const quadsPerEngine = (SAMPLES - 1) * 2;
+    for (let id = 0; id < this.maxRacers; id++) {
+      const racer = race.racers[id];
+      const ship = ships[id];
+      const pair = this.buffers[id];
+      if (!racer || !ship || !ship.visible || (!demo && racer.eliminated)) {
+        for (const buffer of pair) buffer.count = 0;
+        writeZero(ENGINES * quadsPerEngine);
+        continue;
+      }
+
+      const speedFactor = THREE.MathUtils.clamp((racer.speed - 14) / 145, 0, 1);
+      const boost = racer.boost;
+      const isPlayer = !demo && racer === race.player;
+      const palette = TRAIL_PALETTES[racer.craft % TRAIL_PALETTES.length];
+      // Step spacing controls visible ribbon length: ~24m at cruise, ~40m under boost.
+      const stepDist = 1.3 + speedFactor * 0.55 + boost * 1.05;
+      const baseHalfWidth =
+        (0.18 + speedFactor * 0.19 + boost * 0.22) * (isPlayer ? 0.68 : 1.0);
+      const intensity =
+        speedFactor *
+        (night ? 0.86 : 0.72) *
+        (isPlayer ? 0.52 : 0.94) *
+        (1 + boost * 0.42);
+
+      this.rightWorld.set(1, 0, 0).applyQuaternion(ship.quaternion);
+      this.upWorld.set(0, 1, 0).applyQuaternion(ship.quaternion);
+
+      for (let e = 0; e < ENGINES; e++) {
+        const buf = pair[e];
+        this.nozzleWorld
+          .copy(NOZZLE_OFFSETS[e])
+          .applyQuaternion(ship.quaternion)
+          .add(ship.position);
+
+        if (
+          buf.count === 0 ||
+          this.nozzleWorld.distanceToSquared(buf.points[0]) > 35 * 35
+        ) {
+          for (let i = 0; i < SAMPLES; i++) {
+            buf.points[i].copy(this.nozzleWorld);
+            buf.rights[i].copy(this.rightWorld);
+            buf.ups[i].copy(this.upWorld);
+          }
+          buf.count = 1;
+        } else {
+          const moved = this.nozzleWorld.distanceTo(buf.points[1]);
+          if (buf.count === 1 || moved >= stepDist) {
+            for (let i = SAMPLES - 1; i > 0; i--) {
+              buf.points[i].copy(buf.points[i - 1]);
+              buf.rights[i].copy(buf.rights[i - 1]);
+              buf.ups[i].copy(buf.ups[i - 1]);
+            }
+            buf.count = Math.min(SAMPLES, buf.count + 1);
+          }
+          buf.points[0].copy(this.nozzleWorld);
+          buf.rights[0].copy(this.rightWorld);
+          buf.ups[0].copy(this.upWorld);
+        }
+
+        if (speedFactor <= 0.01 || buf.count < 2) {
+          writeZero(quadsPerEngine);
+          continue;
+        }
+
+        const activeSegs = buf.count - 1;
+        for (let plane = 0; plane < 2; plane++) {
+          const axisScale = plane === 0 ? 1 : 0.68;
+          for (let s = 0; s < SAMPLES - 1; s++) {
+            if (s >= activeSegs) {
+              writeZero(1);
+              continue;
+            }
+            const t0 = s / activeSegs;
+            const t1 = (s + 1) / activeSegs;
+            const w0 = baseHalfWidth * axisScale * (1 - t0 * 0.92);
+            const w1 = baseHalfWidth * axisScale * (1 - t1 * 0.92);
+            const a0 = Math.pow(1 - t0, 1.95) * intensity;
+            const a1 = Math.pow(1 - t1, 1.95) * intensity;
+
+            // Brief bright core -> rich saturated team hue -> translucent ionized tail.
+            this.colorA
+              .copy(t0 < 0.12 ? palette.core : palette.mid)
+              .lerp(
+                t0 < 0.12 ? palette.mid : palette.tail,
+                t0 < 0.12 ? t0 / 0.12 : (t0 - 0.12) / 0.88,
+              )
+              .multiplyScalar(a0);
+            this.colorB
+              .copy(t1 < 0.12 ? palette.core : palette.mid)
+              .lerp(
+                t1 < 0.12 ? palette.mid : palette.tail,
+                t1 < 0.12 ? t1 / 0.12 : (t1 - 0.12) / 0.88,
+              )
+              .multiplyScalar(a1);
+
+            const p0 = buf.points[s];
+            const p1 = buf.points[s + 1];
+            const d0 = plane === 0 ? buf.rights[s] : buf.ups[s];
+            const d1 = plane === 0 ? buf.rights[s + 1] : buf.ups[s + 1];
+
+            const ax = p0.x - d0.x * w0;
+            const ay = p0.y - d0.y * w0;
+            const az = p0.z - d0.z * w0;
+            const bx = p0.x + d0.x * w0;
+            const by = p0.y + d0.y * w0;
+            const bz = p0.z + d0.z * w0;
+            const cx = p1.x + d1.x * w1;
+            const cy = p1.y + d1.y * w1;
+            const cz = p1.z + d1.z * w1;
+            const dx = p1.x - d1.x * w1;
+            const dy = p1.y - d1.y * w1;
+            const dz = p1.z - d1.z * w1;
+
+            // Triangle 1: a, b, c
+            this.positions[cursor] = ax;
+            this.positions[cursor + 1] = ay;
+            this.positions[cursor + 2] = az;
+            this.colors[cursor] = this.colorA.r;
+            this.colors[cursor + 1] = this.colorA.g;
+            this.colors[cursor + 2] = this.colorA.b;
+
+            this.positions[cursor + 3] = bx;
+            this.positions[cursor + 4] = by;
+            this.positions[cursor + 5] = bz;
+            this.colors[cursor + 3] = this.colorA.r;
+            this.colors[cursor + 4] = this.colorA.g;
+            this.colors[cursor + 5] = this.colorA.b;
+
+            this.positions[cursor + 6] = cx;
+            this.positions[cursor + 7] = cy;
+            this.positions[cursor + 8] = cz;
+            this.colors[cursor + 6] = this.colorB.r;
+            this.colors[cursor + 7] = this.colorB.g;
+            this.colors[cursor + 8] = this.colorB.b;
+
+            // Triangle 2: a, c, d
+            this.positions[cursor + 9] = ax;
+            this.positions[cursor + 10] = ay;
+            this.positions[cursor + 11] = az;
+            this.colors[cursor + 9] = this.colorA.r;
+            this.colors[cursor + 10] = this.colorA.g;
+            this.colors[cursor + 11] = this.colorA.b;
+
+            this.positions[cursor + 12] = cx;
+            this.positions[cursor + 13] = cy;
+            this.positions[cursor + 14] = cz;
+            this.colors[cursor + 12] = this.colorB.r;
+            this.colors[cursor + 13] = this.colorB.g;
+            this.colors[cursor + 14] = this.colorB.b;
+
+            this.positions[cursor + 15] = dx;
+            this.positions[cursor + 16] = dy;
+            this.positions[cursor + 17] = dz;
+            this.colors[cursor + 15] = this.colorB.r;
+            this.colors[cursor + 16] = this.colorB.g;
+            this.colors[cursor + 17] = this.colorB.b;
+
+            cursor += 18;
+          }
+        }
+      }
+    }
+
+    this.geometry.attributes.position.needsUpdate = true;
+    this.geometry.attributes.color.needsUpdate = true;
+  }
+}

@@ -30,28 +30,28 @@ export type RoadClearance = (
 ) => boolean;
 
 export const VESPER_DISTRICTS = [
-  { name: "skyport", start: 0.04, end: 0.18, wall: 0x295c70, light: 0x60dfdf },
-  { name: "terraces", start: 0.18, end: 0.44, wall: 0x574377, light: 0xefb27e },
+  { name: "skyport", start: 0.04, end: 0.18, wall: 0x1d3e52, light: 0x5ff0f8 },
+  { name: "terraces", start: 0.18, end: 0.44, wall: 0x372c54, light: 0xffb873 },
   {
     name: "night-market",
     start: 0.44,
     end: 0.63,
-    wall: 0x783f64,
-    light: 0xffad68,
+    wall: 0x4c2844,
+    light: 0xff9f59,
   },
   {
     name: "civic-canyon",
     start: 0.63,
     end: 0.8,
-    wall: 0x294d79,
-    light: 0x57d4ed,
+    wall: 0x1c3558,
+    light: 0x5ce0ff,
   },
   {
     name: "freight-ward",
     start: 0.8,
     end: 0.96,
-    wall: 0x4c4772,
-    light: 0xdf9873,
+    wall: 0x31304f,
+    light: 0xeb9b6c,
   },
 ];
 
@@ -285,53 +285,91 @@ export function buildVesperDistricts(
         };
 
         if (district.name === "skyport") {
-          const roof = top - 17;
+          const roof = top - 20;
           mass(0, bottom, roof, 0, width, depth);
-          // A service drum, broad landing crown and one illuminated terminal bay.
+          // Stepped aviation tower, glowing collar band and twin comms spires.
           part(
             0,
-            roof + 5,
-            depth * 0.1,
-            width * 0.58,
-            10,
-            width * 0.58,
-            0x738087,
+            roof + 5.5,
+            depth * 0.08,
+            width * 0.56,
+            11,
+            width * 0.56,
+            0x4b6274,
             "facade",
             "drum",
           );
           part(
             0,
-            roof + 10.5,
-            depth * 0.1,
-            width * 0.62,
-            1,
-            width * 0.62,
-            0x395966,
-            "facade",
-            "drum",
-          );
-          part(side * width * 0.3, roof + 8, -depth * 0.25, 3, 16, 3, 0x6c6e77);
-          part(
-            side * width * 0.3,
-            top - 0.6,
-            -depth * 0.25,
-            3.2,
-            1,
-            3.2,
-            0xe4a16f,
+            roof + 11.4,
+            depth * 0.08,
+            width * 0.6,
+            1.2,
+            width * 0.6,
+            light,
             "neon",
+            "drum",
           );
-          occupied(Math.min(roof - 9, f.p.y + 5), depth * 0.65);
-          // The principal terminal carries the cyan sign; neighbouring bays
-          // keep shorter, subdued windows rather than a continuous light ribbon.
           part(
-            face,
-            roof - 2,
-            0,
+            side * width * 0.28,
+            roof + 9.5,
+            -depth * 0.24,
+            2.4,
+            19,
+            2.4,
+            0x465668,
+          );
+          part(
+            side * width * 0.28,
+            top - 0.5,
+            -depth * 0.24,
+            2.8,
             1,
             2.8,
-            depth * (variant % 3 === 0 ? 0.5 : 0.32),
-            variant % 3 === 0 ? light : 0x567f87,
+            0xff9f5c,
+            "neon",
+          );
+          if (variant % 2 === 0) {
+            part(
+              -side * width * 0.24,
+              roof + 7,
+              depth * 0.28,
+              1.6,
+              14,
+              1.6,
+              0x384b5c,
+            );
+            part(
+              -side * width * 0.24,
+              roof + 14.4,
+              depth * 0.28,
+              2,
+              0.9,
+              2,
+              light,
+              "neon",
+            );
+          }
+          occupied(Math.min(roof - 9, f.p.y + 5), depth * 0.65);
+          // Crisp illuminated parapet band + vertical architectural light spine.
+          part(
+            face,
+            roof - 1.8,
+            0,
+            1,
+            2.4,
+            depth * (variant % 3 === 0 ? 0.68 : 0.44),
+            variant % 3 === 0 ? light : 0x5ea6b8,
+            "neon",
+          );
+          part(
+            face,
+            (Math.max(bottom + 14, f.p.y) + roof - 4) / 2,
+            -depth * 0.34,
+            0.9,
+            Math.max(8, roof - 4 - Math.max(bottom + 14, f.p.y)),
+            1.4,
+            light,
             "neon",
           );
           // Ground-rooted loading buttresses give the roof deck a purpose.
@@ -343,11 +381,11 @@ export function buildVesperDistricts(
               z * depth,
               width * 0.18,
               depth * 0.1,
-              0x59606a,
+              0x3a4859,
             );
         } else if (district.name === "terraces") {
-          const low = bottom + (top - bottom) * 0.5;
-          const middle = bottom + (top - bottom) * 0.79;
+          const low = bottom + (top - bottom) * 0.48;
+          const middle = bottom + (top - bottom) * 0.76;
           mass(0, bottom, low, 0, width, depth);
           mass(
             side * width * 0.09,
@@ -355,17 +393,37 @@ export function buildVesperDistricts(
             middle,
             0,
             width * 0.72,
-            depth * 0.86,
-            0x565362,
+            depth * 0.84,
+            0x3f3c58,
           );
           mass(
             side * width * 0.16,
             middle,
-            top,
+            top - 8,
             depth * 0.12,
-            width * 0.48,
-            depth * 0.55,
-            0x3c4355,
+            width * 0.46,
+            depth * 0.52,
+            0x2a314a,
+          );
+          // Asymmetric skyline crown fin + penthouse beacon inside volume.
+          part(
+            side * width * 0.22,
+            top - 4,
+            depth * 0.16,
+            width * 0.28,
+            8,
+            depth * 0.14,
+            0x4b4f6e,
+          );
+          part(
+            side * width * 0.22,
+            top - 0.6,
+            depth * 0.16,
+            width * 0.3,
+            1.1,
+            depth * 0.16,
+            light,
+            "neon",
           );
           // Inhabited planted terraces: heavy planters, faceted vegetation and
           // warm apartment blocks, rather than another glowing edge cage.
@@ -377,7 +435,7 @@ export function buildVesperDistricts(
               width * 0.16,
               2,
               depth * 0.2,
-              0x74646b,
+              0x584c5c,
             );
             part(
               -side * width * 0.31,
@@ -386,20 +444,21 @@ export function buildVesperDistricts(
               width * 0.13,
               4.5,
               depth * 0.17,
-              0x496562,
+              0x36595a,
               "facade",
               "crown",
             );
           }
           occupied(Math.min(low - 6, f.p.y - 5), depth * 0.7, true);
+          part(face, middle - 2.2, 0, 0.9, 1.8, depth * 0.58, light, "neon");
           part(
             side * width * 0.16,
-            top - 5,
-            -depth * 0.16,
-            width * 0.3,
-            4,
-            0.7,
-            0x8d8aa0,
+            top - 11,
+            -depth * 0.14,
+            width * 0.34,
+            3.2,
+            0.9,
+            0xb4b8dc,
             "neon",
           );
         } else if (district.name === "night-market") {
@@ -493,31 +552,51 @@ export function buildVesperDistricts(
               face + side,
               f.p.y + 16,
               z * depth,
-              2,
-              4,
-              3.5,
-              0xdb866b,
+              2.2,
+              4.4,
+              3.8,
+              0xff9a62,
               "neon",
             );
         } else if (district.name === "civic-canyon") {
-          const podium = Math.min(top - 45, f.p.y + 15);
-          mass(0, bottom, podium, 0, width, depth, 0x485064);
+          const podium = Math.min(top - 48, f.p.y + 15);
+          mass(0, bottom, podium, 0, width, depth, 0x2e374d);
           mass(
             side * width * 0.06,
             podium,
-            top - 12,
+            top - 18,
             depth * 0.04,
-            width * 0.82,
-            depth * 0.78,
+            width * 0.8,
+            depth * 0.76,
           );
           mass(
             side * width * 0.12,
-            top - 12,
-            top,
+            top - 18,
+            top - 6,
             depth * 0.1,
-            width * 0.62,
-            depth * 0.56,
-            0x586373,
+            width * 0.56,
+            depth * 0.5,
+            0x3c4c64,
+          );
+          // Sharp skyline crown spire + glowing horizon band inside volume.
+          part(
+            side * width * 0.18,
+            top - 3,
+            depth * 0.12,
+            width * 0.16,
+            6,
+            depth * 0.34,
+            0x4c627d,
+          );
+          part(
+            side * width * 0.12,
+            top - 6.8,
+            depth * 0.1,
+            width * 0.58,
+            1.6,
+            depth * 0.52,
+            light,
+            "neon",
           );
           // Solid asymmetric blade and a single deep-lit central atrium.
           mass(
@@ -527,27 +606,28 @@ export function buildVesperDistricts(
             -depth * 0.25,
             width * 0.12,
             depth * 0.16,
-            0x70717c,
+            0x4e586d,
           );
           part(
             -side * width * 0.345,
             (podium + top - 22) / 2,
             depth * 0.08,
             0.8,
-            (top - 22 - podium) * 0.76,
+            (top - 22 - podium) * 0.78,
             depth * 0.19,
             light,
             "neon",
           );
           occupied(podium - 7, depth * 0.6);
           part(
-            side * width * 0.12,
-            top - 1,
-            depth * 0.1,
-            width * 0.5,
-            1.3,
-            depth * 0.3,
-            0x7195a1,
+            side * width * 0.18,
+            top - 0.5,
+            depth * 0.12,
+            width * 0.18,
+            1,
+            depth * 0.34,
+            0x8df0ff,
+            "neon",
           );
         } else {
           const roof = top - (transferTower ? 37 : 17);

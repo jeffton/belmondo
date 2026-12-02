@@ -122,40 +122,33 @@ test("instance UV uses each rotated building's dimensions, preserving shared pri
   );
 });
 
-test("wet finish and diffuse mineral decks share the worn shoulder material", () => {
+test("all course decks use specular road finish with per-course varied diagonal bank stripes", () => {
   const map = new THREE.Texture();
-  const wet = new Set([
-    "PALM BREAKER",
-    "MONSOON",
-    "NOCTILUCENT",
-    "VESPER CIRCUIT",
-  ]);
   const shoulders = new Set(),
     dividerTints = new Set(),
     apronTints = new Set();
   for (const [index, config] of TRACKS.entries()) {
     const track = makeTrack(index);
     const material = createRoadFinish(track, map, null);
-    assert.equal(
-      material.type,
-      wet.has(config.name) ? "MeshPhongMaterial" : "MeshLambertMaterial",
-    );
+    assert.equal(material.type, "MeshPhongMaterial");
     assert.equal(material.map, map);
     assert.equal(material.vertexColors, true);
     assert.equal(material.transparent, false);
-    const shader = THREE.ShaderLib[wet.has(config.name) ? "phong" : "lambert"];
+    const shader = THREE.ShaderLib.phong;
     const compiled = {
       vertexShader: shader.vertexShader,
       fragmentShader: shader.fragmentShader,
       uniforms: {},
     };
     material.onBeforeCompile(compiled, {});
-    const { bankLiveryField, bankLiveryPigment, cueAggregate } =
+    const { bankLiveryField, bankLiveryPigment, bankTrimColor, cueAggregate } =
       compiled.uniforms;
     shoulders.add(
       bankLiveryField.value.getHexString() +
         "/" +
-        bankLiveryPigment.value.getHexString(),
+        bankLiveryPigment.value.getHexString() +
+        "/" +
+        bankTrimColor.value.getHexString(),
     );
     dividerTints.add(cueAggregate.value.getHexString());
     if (compiled.uniforms.jumpAggregate)
@@ -173,8 +166,8 @@ test("wet finish and diffuse mineral decks share the worn shoulder material", ()
   }
   assert.equal(
     shoulders.size,
-    1,
-    "shoulder paint is shared across all course environments",
+    TRACKS.length,
+    "each course has a distinct bank stripe palette while keeping the shared bank profile",
   );
   assert.equal(
     dividerTints.size,

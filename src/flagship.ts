@@ -29,6 +29,107 @@ export function loadFlagshipAssets(): {
   return { frontage, mark, marinaSign };
 }
 
+// Architectural modernist coastal bays: deep glazing, brise-soleil louvers,
+// crisp colour blocks and illuminated graphic signage readable at 500+ km/h.
+function createCoastalFrontageTexture(): THREE.Texture | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const bays = [
+    { bg: "#14303d", accent: "#ff654d", trim: "#53eee5", pattern: 0 },
+    { bg: "#112838", accent: "#53eee5", trim: "#fff0d1", pattern: 1 },
+    { bg: "#1b2e3a", accent: "#ffbe5c", trim: "#ff654d", pattern: 2 },
+    { bg: "#102736", accent: "#ff654d", trim: "#fff0d1", pattern: 3 },
+    { bg: "#17313d", accent: "#7ef0c8", trim: "#ffbe5c", pattern: 0 },
+    { bg: "#142738", accent: "#ff7e57", trim: "#53eee5", pattern: 1 },
+    { bg: "#1a2f3b", accent: "#53eee5", trim: "#ff654d", pattern: 2 },
+    { bg: "#122938", accent: "#ffd07a", trim: "#7ef0c8", pattern: 3 },
+  ];
+
+  for (let idx = 0; idx < 8; idx++) {
+    const col = idx % 4;
+    const row = Math.floor(idx / 4);
+    const x0 = col * 128;
+    const y0 = row * 128;
+    const bay = bays[idx];
+
+    // Deep recessed architectural glazing base.
+    ctx.fillStyle = bay.bg;
+    ctx.fillRect(x0, y0, 128, 128);
+
+    // Subtle sunlit sky reflection diagonal across the curtain glass.
+    ctx.fillStyle = "rgba(130, 224, 240, 0.18)";
+    ctx.beginPath();
+    ctx.moveTo(x0 + 8, y0 + 118);
+    ctx.lineTo(x0 + 54, y0 + 10);
+    ctx.lineTo(x0 + 86, y0 + 10);
+    ctx.lineTo(x0 + 40, y0 + 118);
+    ctx.closePath();
+    ctx.fill();
+
+    // Brise-soleil horizontal sun louvers in upper half.
+    ctx.fillStyle = "#efe6d2";
+    for (let y = 14; y <= 46; y += 8) {
+      ctx.fillRect(x0 + 8, y0 + y, 112, 3);
+    }
+
+    // Crisp structural mullions & deep sill.
+    ctx.fillStyle = "#0b1a24";
+    ctx.fillRect(x0, y0, 128, 6);
+    ctx.fillRect(x0, y0 + 120, 128, 8);
+    ctx.fillRect(x0, y0, 6, 128);
+    ctx.fillRect(x0 + 122, y0, 6, 128);
+    ctx.fillRect(x0 + 42, y0 + 54, 4, 66);
+    ctx.fillRect(x0 + 82, y0 + 54, 4, 66);
+
+    // Symmetrical modernist graphic fascia band (reads cleanly on either side).
+    ctx.fillStyle = "#0e1d28";
+    ctx.fillRect(x0 + 6, y0 + 54, 116, 26);
+    ctx.fillStyle = bay.accent;
+    ctx.fillRect(x0 + 6, y0 + 54, 116, 4);
+
+    // Geometric architectural motif (mirror-safe on both sides of the circuit).
+    ctx.fillStyle = bay.trim;
+    if (bay.pattern === 0) {
+      ctx.fillRect(x0 + 22, y0 + 64, 84, 6);
+      ctx.fillStyle = bay.accent;
+      ctx.fillRect(x0 + 52, y0 + 62, 24, 10);
+    } else if (bay.pattern === 1) {
+      for (const dx of [24, 48, 72, 96]) {
+        ctx.fillRect(x0 + dx, y0 + 62, 10, 10);
+      }
+    } else if (bay.pattern === 2) {
+      ctx.fillRect(x0 + 18, y0 + 62, 34, 9);
+      ctx.fillStyle = bay.accent;
+      ctx.fillRect(x0 + 76, y0 + 62, 34, 9);
+    } else {
+      ctx.beginPath();
+      ctx.arc(x0 + 64, y0 + 67, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(x0 + 20, y0 + 65, 28, 4);
+      ctx.fillRect(x0 + 80, y0 + 65, 28, 4);
+    }
+
+    // Illuminated lower architectural colour blocks & recessed light bars.
+    ctx.fillStyle = bay.trim;
+    ctx.fillRect(x0 + 12, y0 + 92, 24, 20);
+    ctx.fillStyle = bay.accent;
+    ctx.fillRect(x0 + 92, y0 + 92, 24, 20);
+    ctx.fillStyle = "rgba(255, 240, 209, 0.28)";
+    ctx.fillRect(x0 + 50, y0 + 90, 28, 22);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  return texture;
+}
+
 // An occupied waterfront in six acts. Architecture is authored in road frames;
 // its geometry is collected into material/spatial batches, never per-shop meshes.
 export function buildFlagship(
@@ -43,25 +144,33 @@ export function buildFlagship(
   scene.add(group);
   const advertising = createAdvertising(group);
   let tenant = 0;
-  const surface = (color: THREE.ColorRepresentation, map?: THREE.Texture) =>
-    new THREE.MeshLambertMaterial({
+  const surface = (
+    color: THREE.ColorRepresentation,
+    map?: THREE.Texture,
+    specular = 0x26343c,
+    shininess = 14,
+  ) =>
+    new THREE.MeshPhongMaterial({
       color,
-      map,
+      ...(map ? { map } : {}),
+      specular,
+      shininess,
       flatShading: true,
       side: THREE.DoubleSide,
     });
-  const ceramic = surface(0xffdfba, textures.concrete);
-  const dark = surface(0x526867, textures.paint);
-  const metal = surface(0x499c98);
-  const glass = surface(0x315f68);
-  const vermilion = surface(0xd97261, textures.paint);
+  const ceramic = surface(0xfce3c0, textures.concrete, 0x3b352c, 12);
+  const dark = surface(0x31454a, textures.paint, 0x385058, 18);
+  const metal = surface(0x3a9694, undefined, 0x7fd8d6, 36);
+  const glass = surface(0x1f5564, undefined, 0x9ce8f5, 58);
+  const vermilion = surface(0xe2624c, textures.paint, 0x52342e, 20);
   const light = (color: THREE.ColorRepresentation) =>
-    new THREE.MeshBasicMaterial({ color });
-  const cyan = light(0x53eee5);
-  const warm = light(0xffce8b);
-  const foliage = surface(0x536b49);
+    new THREE.MeshBasicMaterial({ color, toneMapped: false });
+  const cyan = light(0x5ef5ec);
+  const warm = light(0xffcf82);
+  const foliage = surface(0x4b6a44, undefined, 0x182418, 6);
+  const graphicFrontage = createCoastalFrontageTexture() ?? assets.frontage;
   const frontage = new THREE.MeshBasicMaterial({
-    map: assets.frontage,
+    map: graphicFrontage,
     side: THREE.DoubleSide,
   });
   const mark = new THREE.MeshBasicMaterial({

@@ -14,7 +14,12 @@ export function buildTrackLighting(scene: THREE.Object3D, track: Track) {
   const palette = COURSE_LIGHTING[track.config.name];
   const direction = celestialDirection(track.config.name);
   const sectionalValues = buildSectionalValues(track, direction);
-  scene.add(new THREE.HemisphereLight(...palette.hemisphere, 0.85));
+  scene.add(
+    new THREE.HemisphereLight(
+      ...palette.hemisphere,
+      palette.hemisphereIntensity,
+    ),
+  );
   const key = new THREE.DirectionalLight(...palette.key);
   key.position.copy(direction).multiplyScalar(1000);
   scene.add(key);

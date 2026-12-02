@@ -62,6 +62,8 @@ import { buildNightHarbor } from "./night-harbor.ts";
 import { buildCinderWorks } from "./cinder-works.ts";
 import { buildVegetation } from "./vegetation.ts";
 import { buildTrackAdvertising } from "./advertising.ts";
+import { buildCourseGraphics } from "./course-graphics.ts";
+import { CraftTrails } from "./craft-trails.ts";
 import {
   createCraft,
   collectCraftResources,
@@ -100,6 +102,7 @@ export class World {
   declare startGantry: ReturnType<typeof buildStartGantry>;
   declare finishDistrict: ReturnType<typeof buildFinishDistrict>;
   declare weaponEffects: WeaponEffects;
+  declare craftTrails: CraftTrails;
   declare missileIndicator: MissileIndicator;
   declare impactSparks: ImpactSparks;
   declare effectMat: THREE.MeshBasicMaterial;
@@ -234,10 +237,11 @@ export class World {
     );
     this.textures = textures;
     this.scene.background = createSky(cfg, fogColor, prepared?.sky);
+    const metropolis = cfg.biome === "metropolis";
     this.scene.fog = new THREE.Fog(
       fogColor,
-      faultline ? 900 : flagship ? 240 : 180,
-      faultline ? 3600 : 1100,
+      faultline ? 900 : flagship ? 260 : metropolis ? 230 : 200,
+      faultline ? 3600 : metropolis ? 1320 : 1180,
     );
     this.lighting = buildTrackLighting(this.scene, track);
     yield;
@@ -307,11 +311,13 @@ export class World {
     );
     yield;
     buildTrackAdvertising(this.scene, track, environment);
+    buildCourseGraphics(this.scene, track, environment);
     yield;
     buildVegetation(this.scene, track, environment);
     this.scenery = buildSceneryActivity(this.scene, track, environment);
     yield;
     this.weaponEffects = new WeaponEffects(this.scene);
+    this.craftTrails = new CraftTrails(this.scene);
     this.missileIndicator = new MissileIndicator(this.scene);
     this.impactSparks = new ImpactSparks(this.scene);
     this.effectMat = basic(0xff9730);
@@ -350,6 +356,7 @@ export class World {
     specs: readonly { color: THREE.ColorRepresentation }[],
   ) {
     this.weaponEffects.reset();
+    this.craftTrails?.reset();
     this.impactSparks.reset();
     for (const ship of this.ships) {
       this.scene.remove(ship, ship.userData.shadow, ship.userData.shield);
@@ -416,10 +423,14 @@ export class World {
       ? undefined
       : this.updateChaseCamera(player, dt, approach);
     if (demo) aimMenuFlyover(this.camera, track, player.contactS);
-    const fov = 68 + player.speed * 0.085 + player.boost * 5;
-    this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-dt * 3.5));
+    const fov = 68 + player.speed * 0.1 + player.boost * 7.2;
+    this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-dt * 3.8));
     this.camera.updateProjectionMatrix();
     this.updateShips(race, dt, demo, approach, steeringKind);
+    const nightCourse =
+      track.config.name === "NOCTILUCENT" ||
+      track.config.biome === "metropolis";
+    this.craftTrails?.update(race, this.ships, demo, nightCourse);
     if (chase && this.view === "first-person")
       this.updateCockpitCamera(player, approach, chase);
     if (!demo) {
@@ -453,9 +464,17 @@ export class World {
     );
     this.cameraForward ??= forward.clone();
     this.cameraForward.lerp(forward, 1 - Math.exp(-dt * 5)).normalize();
+    const playerShip = this.ships[player.id];
+    const bankRoll = playerShip?.userData.steeringBank ?? 0;
+    const cameraRight = new THREE.Vector3(
+      this.cameraForward.z,
+      0,
+      -this.cameraForward.x,
+    );
     const desired = focus
       .clone()
       .addScaledVector(this.cameraForward, -10.5 - player.speed * 0.006)
+      .addScaledVector(cameraRight, -bankRoll * 0.85 * (1 - approach))
       .addScaledVector(UP, 3.8)
       .addScaledVector(this.cameraForward, -30 * approach)
       .addScaledVector(UP, 12 * approach);
@@ -472,7 +491,7 @@ export class World {
       this.cameraReady = true;
     } else {
       this.camera.position.add(focus.clone().sub(this.cameraFocus));
-      this.camera.position.lerp(desired, 1 - Math.exp(-dt * 9));
+      this.camera.position.lerp(desired, 1 - Math.exp(-dt * 9.5));
     }
     // Focus transport follows sudden drops immediately; constrain the final
     // smoothed position too, so it cannot be carried through the deck.
@@ -484,7 +503,11 @@ export class World {
       1.2,
     );
     this.cameraFocus = focus;
-    this.camera.up.lerp(f.up, 1 - Math.exp(-dt * 7)).normalize();
+    const desiredUp = f.up
+      .clone()
+      .addScaledVector(cameraRight, bankRoll * 0.14 * (1 - approach))
+      .normalize();
+    this.camera.up.lerp(desiredUp, 1 - Math.exp(-dt * 7.5)).normalize();
     this.camera.lookAt(ahead);
     return { focus, desired };
   }

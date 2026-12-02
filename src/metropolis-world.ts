@@ -46,12 +46,17 @@ export function buildMetropolis(
   const root = new THREE.Group();
   root.name = "metropolis-districts";
   scene.add(root);
-  const facade = new THREE.MeshLambertMaterial({
+  const facade = new THREE.MeshPhongMaterial({
     color: 0xffffff,
     map: textures.concrete,
+    specular: 0x455c78,
+    shininess: 22,
     flatShading: true,
   });
-  const neon = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const neon = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    toneMapped: false,
+  });
   const batches = new Map<
     string,
     {
@@ -137,7 +142,13 @@ export function buildMetropolis(
             .addScaledVector(gleamEnd.right, edgeB + inset)
             .addScaledVector(gleamEnd.up, 0.035),
         ];
-        const color = new THREE.Color((i + side) % 3 ? 0x345963 : 0x655344);
+        const color = new THREE.Color(
+          (i + side) % 4 === 0
+            ? 0xff9a52
+            : (i + side) % 3 === 0
+              ? 0xe8648a
+              : 0x4de2f2,
+        );
         for (const n of [0, 2, 1, 0, 3, 2]) {
           gleams.push(...streak[n].toArray());
           gleamColors.push(color.r, color.g, color.b);
@@ -160,6 +171,11 @@ export function buildMetropolis(
     gleamGeometry,
     new THREE.MeshBasicMaterial({
       vertexColors: true,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
       side: THREE.DoubleSide,
     }),
   );

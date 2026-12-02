@@ -19,102 +19,60 @@ const LILAC = "#bcafff";
 const PANEL = "#0b1420";
 const INSET = "#172738";
 
-// PIP is an original lab-courier character: capsule, visor, aerial and two fins.
-// Its expression follows the real signal stage; it is never a HUD overlay.
-function drawPip(ctx: CanvasRenderingContext2D, stage: string | number) {
+// Bold BELMONDO circuit telemetry crest for the start gantry left bay.
+// Reacts cleanly to countdown / GO / running / finish phases without cartoon mascots.
+function drawLeagueCrest(
+  ctx: CanvasRenderingContext2D,
+  stage: string | number,
+) {
+  const go = stage === "GO" || stage === "FINISH";
+  const counting = typeof stage === "number";
+  const signal = go ? MINT : counting ? CORAL : LILAC;
+
   ctx.save();
-  ctx.translate(38, 49);
-  ctx.scale(0.76, 0.76);
-  ctx.lineWidth = 10;
-  ctx.strokeStyle = INK;
-  ctx.lineJoin = "round";
-  const shape = (points: [number, number][], fill: string) => {
+  ctx.fillStyle = INSET;
+  ctx.fillRect(28, 49, 232, 191);
+
+  // Diagonal chamfer cut at top-left to echo BELMONDO's cockpit/plate language.
+  ctx.fillStyle = PANEL;
+  ctx.beginPath();
+  ctx.moveTo(28, 49);
+  ctx.lineTo(66, 49);
+  ctx.lineTo(28, 87);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dynamic racing speed-chevrons synced to signal state.
+  for (let i = 0; i < 3; i++) {
+    const lit = go || (counting && i <= 3 - stage) || (!counting && i === 0);
+    ctx.fillStyle = lit ? signal : "#223447";
+    const x = 44 + i * 28;
     ctx.beginPath();
-    points.forEach(([x, y], i: number) =>
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y),
-    );
+    ctx.moveTo(x, 66);
+    ctx.lineTo(x + 18, 66);
+    ctx.lineTo(x + 34, 114);
+    ctx.lineTo(x + 18, 162);
+    ctx.lineTo(x, 162);
+    ctx.lineTo(x + 16, 114);
     ctx.closePath();
-    ctx.fillStyle = fill;
     ctx.fill();
-    ctx.stroke();
-  };
-  shape(
-    [
-      [76, 67],
-      [54, 30],
-      [94, 39],
-      [111, 72],
-    ],
-    LILAC,
-  );
-  shape(
-    [
-      [165, 68],
-      [190, 36],
-      [207, 83],
-    ],
-    LILAC,
-  );
-  shape(
-    [
-      [69, 178],
-      [stage === "GO" ? 19 : 40, 221],
-      [95, 204],
-    ],
-    MINT,
-  );
-  shape(
-    [
-      [161, 178],
-      [stage === "GO" ? 223 : 201, 220],
-      [143, 206],
-    ],
-    MINT,
-  );
-  ctx.beginPath();
-  ctx.moveTo(128, 58);
-  ctx.lineTo(128, 29);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(128, 24, 13, 0, Math.PI * 2);
-  ctx.fillStyle = CORAL;
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.roundRect(39, 61, 178, 140, 52);
-  ctx.fillStyle = PAPER;
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.roundRect(61, 84, 134, 74, 29);
-  ctx.fillStyle = MINT;
-  ctx.fill();
-  ctx.lineWidth = 12;
-  ctx.beginPath();
-  if (stage === "GO") {
-    for (const x of [88, 143]) {
-      ctx.moveTo(x, 129);
-      ctx.lineTo(x + 12, 112);
-      ctx.lineTo(x + 24, 129);
-    }
-  } else {
-    ctx.moveTo(99, 107);
-    ctx.lineTo(99, 136);
-    if (stage === 2 || stage === "idle") {
-      ctx.moveTo(142, 124);
-      ctx.lineTo(166, 124);
-    } else {
-      ctx.moveTo(154, 107);
-      ctx.lineTo(154, 136);
-    }
   }
-  ctx.stroke();
-  ctx.strokeStyle = CORAL;
-  ctx.lineWidth = 9;
-  ctx.beginPath();
-  ctx.moveTo(112, 180);
-  ctx.lineTo(143, 180);
-  ctx.stroke();
+
+  // Crisp monogram + league telemetry bar.
+  ctx.fillStyle = PAPER;
+  ctx.textAlign = "right";
+  ctx.font = '700 54px "Belmondo Circuit"';
+  ctx.fillText("01", 244, 134);
+
+  ctx.fillStyle = signal;
+  ctx.fillRect(42, 180, 202, 5);
+  ctx.fillStyle = PAPER;
+  ctx.textAlign = "left";
+  ctx.font = '600 16px "Archivo"';
+  ctx.fillText("AG LEAGUE", 42, 207);
+  ctx.fillStyle = signal;
+  ctx.textAlign = "right";
+  ctx.fillText(go ? "LIVE" : counting ? "ARMED" : "SYNC", 244, 207);
   ctx.restore();
 }
 
@@ -329,11 +287,7 @@ export function buildStartGantry(
       paintTeamEmblem(ctx, i, x + 6, 9, 0.77);
       ctx.fillText(`${team.code}/${team.number}`, x + 90, 26);
     }
-    drawPip(ctx, stage);
-    ctx.fillStyle = LILAC;
-    ctx.textAlign = "center";
-    ctx.font = '600 17px "Archivo"';
-    ctx.fillText("PIP / 01", 136, 239);
+    drawLeagueCrest(ctx, stage);
 
     ctx.fillStyle = INSET;
     ctx.fillRect(283, 49, 438, 191);
