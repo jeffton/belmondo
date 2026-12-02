@@ -51,7 +51,22 @@ try {
         ]);
       const world = new World(document.querySelector("canvas"));
       world.quality = "retro";
-      let race, track, labels;
+      let race, track, labels, board, boardGeometry, boardTexture;
+      const getBoard = () =>
+        world.startGantry.assembly.getObjectByName("grid-signal-display");
+      const checkBoard = () => {
+        if (
+          getBoard() !== board ||
+          board.geometry !== boardGeometry ||
+          board.material.map !== boardTexture
+        )
+          throw new Error("Signal update replaced the board or its resources");
+        return boardTexture;
+      };
+      const drawSignal = (demo = false) => {
+        world.draw(race, 0, demo);
+        return checkBoard();
+      };
       const errors = [];
       THREE.DefaultLoadingManager.onError = (path) => errors.push(path);
       const loaded = () =>
@@ -72,10 +87,10 @@ try {
           ]);
           await new Promise((resolve) => requestAnimationFrame(resolve));
           labels = [];
-          const canvas = world.startGantry.assembly.getObjectByName(
-            "grid-signal-display",
-          ).material.map.image;
-          const ctx = canvas.getContext("2d");
+          board = getBoard();
+          boardGeometry = board.geometry;
+          boardTexture = board.material.map;
+          const ctx = boardTexture.image.getContext("2d");
           const fillText = ctx.fillText.bind(ctx),
             fillRect = ctx.fillRect.bind(ctx);
           ctx.fillText = (text, ...args) => {
@@ -92,7 +107,7 @@ try {
               labels = [];
             fillRect(...args);
           };
-          world.draw(race, 0);
+          drawSignal();
           return { course: track.config.name, lapCount: race.lapCount, errors };
         },
         step(stage) {
@@ -122,11 +137,7 @@ try {
             if (p.lap !== lap + 1 || race.finished !== (lap === race.lapCount))
               throw new Error("Timing crossing failed");
           }
-          world.draw(race, 0, stage === "demo");
-          const display = world.startGantry.assembly.getObjectByName(
-            "grid-signal-display",
-          );
-          const version = display.material.map.version;
+          const version = drawSignal(stage === "demo").version;
           if (String(stage).startsWith("approach:")) {
             race.racers.push({
               lap: race.lapCount + 1,
@@ -134,11 +145,11 @@ try {
             });
             world.startGantry.update(race);
             race.racers.pop();
-            if (display.material.map.version !== version)
+            if (checkBoard().version !== version)
               throw new Error("AI changed player timing board");
           }
           world.startGantry.update(race, stage === "demo");
-          if (display.material.map.version !== version)
+          if (checkBoard().version !== version)
             throw new Error("Unchanged state uploaded a texture");
           const expected =
             typeof stage === "number"
@@ -187,27 +198,21 @@ try {
           world.renderer.render(world.scene, camera);
         },
         resources() {
-          const display = world.startGantry.assembly.getObjectByName(
-            "grid-signal-display",
-          );
-          const before = {
-            geometries: world.renderer.info.memory.geometries,
-            textures: world.renderer.info.memory.textures,
-          };
-          for (let i = 0; i < race.lapCount; i++) {
-            race.player.lap = (i % race.lapCount) + 1;
+          // Both cameras submit terrain lazily; establish the plateau after both views draw.
+          drawSignal(true);
+          drawSignal();
+          const before = { ...world.renderer.info.memory };
+          for (let lap = 1; lap <= race.lapCount; lap++) {
+            race.player.lap = lap;
             race.finished = false;
-            world.draw(race, 0);
-            world.draw(race, 0, true);
+            drawSignal();
+            drawSignal(true);
           }
-          world.draw(race, 0);
+          drawSignal();
           return {
             before,
-            after: {
-              geometries: world.renderer.info.memory.geometries,
-              textures: world.renderer.info.memory.textures,
-            },
-            texture: display.material.map.uuid,
+            after: { ...world.renderer.info.memory },
+            texture: boardTexture.uuid,
           };
         },
       };
