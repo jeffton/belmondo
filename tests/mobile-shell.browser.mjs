@@ -88,9 +88,9 @@ try {
     await expect(page.locator("#hud-track")).toBeHidden();
     expect(
       await page
-        .locator(".lap-times")
+        .locator(".lap-time.current")
         .evaluate((el) => getComputedStyle(el).backgroundColor),
-    ).toBe("rgba(24, 23, 21, 0.91)");
+    ).toBe("rgba(11, 18, 28, 0.74)");
     const stick = boxes["#steer-pad"];
     expect(stick.width).toBe(stick.height);
     expect(

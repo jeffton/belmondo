@@ -8,9 +8,9 @@
   --hud-right: max(clamp(12px, 2.4vw, 35px), calc(var(--hud-safe-right) + 8px));
   --hud-top: max(12px, calc(var(--hud-safe-top) + 6px));
   --hud-bottom: max(12px, calc(var(--hud-safe-bottom) + 6px));
-  --hud-face: rgba(13, 20, 30, 0.56);
+  --hud-face: rgba(11, 18, 28, 0.74);
   --hud-ink: var(--console-cream);
-  --hud-muted: rgba(255, 240, 209, 0.72);
+  --hud-muted: rgba(255, 244, 220, 0.9);
   --hud-mint: #8af5cd;
   --hud-signal: var(--console-red);
   --hud-cut: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
@@ -127,6 +127,7 @@ body[data-view="first-person"] #hud::before {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
+  text-shadow: 0 1px 2px rgba(6, 10, 16, 0.88);
 }
 #position,
 #lap,
@@ -172,6 +173,7 @@ body[data-view="first-person"] #hud::before {
 }
 .lap-time > span {
   color: var(--hud-muted);
+  text-shadow: 0 1px 2px rgba(6, 10, 16, 0.88);
 }
 .lap-time > b {
   font: 700 11px/1.3 var(--telemetry);
@@ -439,7 +441,9 @@ body.touch :is(#position, #lap) {
   font-size: 18px;
 }
 body.touch .hud-label {
-  font-size: 8px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
 }
 body.touch .lap-time:not(.current),
 body.touch #map {

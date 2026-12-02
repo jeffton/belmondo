@@ -2,7 +2,12 @@ import * as THREE from "three";
 import type { Race } from "./race.ts";
 import type { Craft } from "./craft.ts";
 
-const SAMPLES = 18;
+// Fixed world-space sampling resolution covering up to ~45 m under boost
+// independent of frame rate (20 Hz -> 240 Hz).
+const ANCHOR_STEP = 1.6;
+const MAX_SEGMENTS = 28;
+const MAX_NODES = MAX_SEGMENTS + 1;
+const TELEPORT_DISTANCE_SQ = 35 * 35;
 const ENGINES = 2;
 const NOZZLE_OFFSETS = [
   new THREE.Vector3(-2.55, -0.08, -3.32),
@@ -67,16 +72,16 @@ function ribbonTexture() {
 
 function makeBuffer(): RibbonBuffer {
   return {
-    points: Array.from({ length: SAMPLES }, () => new THREE.Vector3()),
-    rights: Array.from({ length: SAMPLES }, () => new THREE.Vector3(1, 0, 0)),
-    ups: Array.from({ length: SAMPLES }, () => new THREE.Vector3(0, 1, 0)),
+    points: Array.from({ length: MAX_NODES }, () => new THREE.Vector3()),
+    rights: Array.from({ length: MAX_NODES }, () => new THREE.Vector3(1, 0, 0)),
+    ups: Array.from({ length: MAX_NODES }, () => new THREE.Vector3(0, 1, 0)),
     count: 0,
   };
 }
 
 /**
  * Single-draw-call world-space twin plasma trails for all racers.
- * Traces real 3D turns, banking and jumps while keeping player sightlines clean.
+ * Resamples by world arc length so ribbon length is invariant across frame rates.
  */
 export class CraftTrails {
   private readonly maxRacers = 8;
@@ -91,6 +96,10 @@ export class CraftTrails {
   private readonly nozzleWorld = new THREE.Vector3();
   private readonly rightWorld = new THREE.Vector3();
   private readonly upWorld = new THREE.Vector3();
+  private readonly stepDelta = new THREE.Vector3();
+  private readonly tailPoint = new THREE.Vector3();
+  private readonly tailRight = new THREE.Vector3();
+  private readonly tailUp = new THREE.Vector3();
   private readonly colorA = new THREE.Color();
   private readonly colorB = new THREE.Color();
 
@@ -98,8 +107,8 @@ export class CraftTrails {
     this.buffers = Array.from({ length: this.maxRacers }, () =>
       Array.from({ length: ENGINES }, makeBuffer),
     );
-    // 2 crossed planes * (SAMPLES - 1) quads * 6 vertices per quad
-    const quadsPerEngine = (SAMPLES - 1) * 2;
+    // 2 crossed planes * MAX_SEGMENTS quads * 6 vertices per quad
+    const quadsPerEngine = MAX_SEGMENTS * 2;
     const totalVertices = this.maxRacers * ENGINES * quadsPerEngine * 6;
     this.positions = new Float32Array(totalVertices * 3);
     this.colors = new Float32Array(totalVertices * 3);
@@ -107,9 +116,9 @@ export class CraftTrails {
 
     let uvOffset = 0;
     for (let r = 0; r < this.maxRacers * ENGINES * 2; r++) {
-      for (let s = 0; s < SAMPLES - 1; s++) {
-        const u0 = s / (SAMPLES - 1);
-        const u1 = (s + 1) / (SAMPLES - 1);
+      for (let s = 0; s < MAX_SEGMENTS; s++) {
+        const u0 = s / MAX_SEGMENTS;
+        const u1 = (s + 1) / MAX_SEGMENTS;
         uvs[uvOffset++] = u0;
         uvs[uvOffset++] = 0;
         uvs[uvOffset++] = u0;
@@ -163,6 +172,52 @@ export class CraftTrails {
     this.geometry.attributes.color.needsUpdate = true;
   }
 
+  private pushSample(buf: RibbonBuffer) {
+    if (
+      buf.count === 0 ||
+      this.nozzleWorld.distanceToSquared(buf.points[0]) > TELEPORT_DISTANCE_SQ
+    ) {
+      for (let i = 0; i < MAX_NODES; i++) {
+        buf.points[i].copy(this.nozzleWorld);
+        buf.rights[i].copy(this.rightWorld);
+        buf.ups[i].copy(this.upWorld);
+      }
+      buf.count = 1;
+      return;
+    }
+
+    if (buf.count === 1) {
+      if (this.nozzleWorld.distanceToSquared(buf.points[0]) < 1e-6) return;
+      buf.points[1].copy(buf.points[0]);
+      buf.rights[1].copy(buf.rights[0]);
+      buf.ups[1].copy(buf.ups[0]);
+      buf.count = 2;
+    }
+
+    // Subdivide coarse frame jumps and accumulate fine frame steps to fixed ANCHOR_STEP spacing.
+    let guard = 0;
+    while (guard < MAX_SEGMENTS) {
+      this.stepDelta.subVectors(this.nozzleWorld, buf.points[1]);
+      const dist = this.stepDelta.length();
+      if (dist < ANCHOR_STEP) break;
+      const frac = ANCHOR_STEP / dist;
+      for (let i = MAX_NODES - 1; i > 1; i--) {
+        buf.points[i].copy(buf.points[i - 1]);
+        buf.rights[i].copy(buf.rights[i - 1]);
+        buf.ups[i].copy(buf.ups[i - 1]);
+      }
+      buf.points[1].copy(buf.points[2]).addScaledVector(this.stepDelta, frac);
+      buf.rights[1].copy(buf.rights[2]).lerp(this.rightWorld, frac).normalize();
+      buf.ups[1].copy(buf.ups[2]).lerp(this.upWorld, frac).normalize();
+      buf.count = Math.min(MAX_NODES, buf.count + 1);
+      guard++;
+    }
+
+    buf.points[0].copy(this.nozzleWorld);
+    buf.rights[0].copy(this.rightWorld);
+    buf.ups[0].copy(this.upWorld);
+  }
+
   update(race: Race, ships: Craft[], demo: boolean, night: boolean) {
     let cursor = 0;
     const writeZero = (quads: number) => {
@@ -172,7 +227,7 @@ export class CraftTrails {
       cursor += floats;
     };
 
-    const quadsPerEngine = (SAMPLES - 1) * 2;
+    const quadsPerEngine = MAX_SEGMENTS * 2;
     for (let id = 0; id < this.maxRacers; id++) {
       const racer = race.racers[id];
       const ship = ships[id];
@@ -187,14 +242,15 @@ export class CraftTrails {
       const boost = racer.boost;
       const isPlayer = !demo && racer === race.player;
       const palette = TRAIL_PALETTES[racer.craft % TRAIL_PALETTES.length];
-      // Step spacing controls visible ribbon length: ~24m at cruise, ~40m under boost.
-      const stepDist = 1.3 + speedFactor * 0.55 + boost * 1.05;
+      // Exact world-space trail length: ~30 m at cruise, ~42 m under boost (tighter on player).
+      const targetLength =
+        (14 + speedFactor * 16 + boost * 12) * (isPlayer ? 0.82 : 1.0);
       const baseHalfWidth =
-        (0.18 + speedFactor * 0.19 + boost * 0.22) * (isPlayer ? 0.68 : 1.0);
+        (0.17 + speedFactor * 0.17 + boost * 0.21) * (isPlayer ? 0.68 : 0.94);
       const intensity =
         speedFactor *
-        (night ? 0.86 : 0.72) *
-        (isPlayer ? 0.52 : 0.94) *
+        (night ? 0.84 : 0.7) *
+        (isPlayer ? 0.5 : 0.88) *
         (1 + boost * 0.42);
 
       this.rightWorld.set(1, 0, 0).applyQuaternion(ship.quaternion);
@@ -206,53 +262,60 @@ export class CraftTrails {
           .copy(NOZZLE_OFFSETS[e])
           .applyQuaternion(ship.quaternion)
           .add(ship.position);
-
-        if (
-          buf.count === 0 ||
-          this.nozzleWorld.distanceToSquared(buf.points[0]) > 35 * 35
-        ) {
-          for (let i = 0; i < SAMPLES; i++) {
-            buf.points[i].copy(this.nozzleWorld);
-            buf.rights[i].copy(this.rightWorld);
-            buf.ups[i].copy(this.upWorld);
-          }
-          buf.count = 1;
-        } else {
-          const moved = this.nozzleWorld.distanceTo(buf.points[1]);
-          if (buf.count === 1 || moved >= stepDist) {
-            for (let i = SAMPLES - 1; i > 0; i--) {
-              buf.points[i].copy(buf.points[i - 1]);
-              buf.rights[i].copy(buf.rights[i - 1]);
-              buf.ups[i].copy(buf.ups[i - 1]);
-            }
-            buf.count = Math.min(SAMPLES, buf.count + 1);
-          }
-          buf.points[0].copy(this.nozzleWorld);
-          buf.rights[0].copy(this.rightWorld);
-          buf.ups[0].copy(this.upWorld);
-        }
+        this.pushSample(buf);
 
         if (speedFactor <= 0.01 || buf.count < 2) {
           writeZero(quadsPerEngine);
           continue;
         }
 
-        const activeSegs = buf.count - 1;
+        const availableSegs = buf.count - 1;
         for (let plane = 0; plane < 2; plane++) {
           const axisScale = plane === 0 ? 1 : 0.68;
-          for (let s = 0; s < SAMPLES - 1; s++) {
-            if (s >= activeSegs) {
+          let cumDist = 0;
+          let done = false;
+          for (let s = 0; s < MAX_SEGMENTS; s++) {
+            if (done || s >= availableSegs) {
               writeZero(1);
               continue;
             }
-            const t0 = s / activeSegs;
-            const t1 = (s + 1) / activeSegs;
+            const p0 = buf.points[s];
+            const rawP1 = buf.points[s + 1];
+            const segLen = p0.distanceTo(rawP1);
+            if (segLen < 1e-5) {
+              writeZero(1);
+              continue;
+            }
+
+            let p1 = rawP1;
+            let d1 = plane === 0 ? buf.rights[s + 1] : buf.ups[s + 1];
+            let nextDist = cumDist + segLen;
+            if (nextDist >= targetLength) {
+              const frac = (targetLength - cumDist) / segLen;
+              this.tailPoint.copy(p0).lerp(rawP1, frac);
+              this.tailRight
+                .copy(buf.rights[s])
+                .lerp(buf.rights[s + 1], frac)
+                .normalize();
+              this.tailUp
+                .copy(buf.ups[s])
+                .lerp(buf.ups[s + 1], frac)
+                .normalize();
+              p1 = this.tailPoint;
+              d1 = plane === 0 ? this.tailRight : this.tailUp;
+              nextDist = targetLength;
+              done = true;
+            }
+
+            const t0 = cumDist / targetLength;
+            const t1 = nextDist / targetLength;
+            cumDist = nextDist;
+
             const w0 = baseHalfWidth * axisScale * (1 - t0 * 0.92);
             const w1 = baseHalfWidth * axisScale * (1 - t1 * 0.92);
-            const a0 = Math.pow(1 - t0, 1.95) * intensity;
-            const a1 = Math.pow(1 - t1, 1.95) * intensity;
+            const a0 = Math.pow(1 - t0, 2.15) * intensity;
+            const a1 = Math.pow(1 - t1, 2.15) * intensity;
 
-            // Brief bright core -> rich saturated team hue -> translucent ionized tail.
             this.colorA
               .copy(t0 < 0.12 ? palette.core : palette.mid)
               .lerp(
@@ -268,10 +331,7 @@ export class CraftTrails {
               )
               .multiplyScalar(a1);
 
-            const p0 = buf.points[s];
-            const p1 = buf.points[s + 1];
             const d0 = plane === 0 ? buf.rights[s] : buf.ups[s];
-            const d1 = plane === 0 ? buf.rights[s + 1] : buf.ups[s + 1];
 
             const ax = p0.x - d0.x * w0;
             const ay = p0.y - d0.y * w0;
