@@ -364,8 +364,8 @@ export function getTrackPickups(track: Track): TrackPickup[] {
           branch,
           lateral,
           type,
-          width: 8,
-          length: type === "boost" ? 22 : 8,
+          width: 9,
+          length: type === "boost" ? 24.75 : 9,
           purpose,
         } as TrackPickup;
         pad.outline = pickupOutline(pad).map(([x, z]) =>
@@ -398,7 +398,7 @@ export function pickupOutline(
 ): [number, number][] {
   const x = pad.width / 2,
     z = pad.length / 2;
-  const cut = pad.type === "boost" ? 0.65 : 2;
+  const cut = (pad.type === "boost" ? 0.65 : 2) * (pad.width / 8);
   return [
     [-x + cut, -z],
     [x - cut, -z],

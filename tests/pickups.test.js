@@ -59,15 +59,38 @@ for (let course = 0; course < TRACKS.length; course++) {
       const before = hoverPoint(track, pad, 0, -20),
         after = hoverPoint(track, pad, 0, 20);
       assert(crossesPickup(track, pad, before, after, pad.branch), pad.id);
-      assert(
-        !crossesPickup(
-          track,
-          pad,
-          hoverPoint(track, pad, 6, -20),
-          hoverPoint(track, pad, 6, 20),
-          pad.branch,
-        ),
-      );
+      const oldOutline = pickupOutline({
+        type: pad.type,
+        width: 8,
+        length: pad.type === "boost" ? 22 : 8,
+      });
+      for (const [x, z] of oldOutline) {
+        const oldEdge = hoverPoint(track, pad, x, z);
+        assert(
+          crossesPickup(track, pad, oldEdge, oldEdge, pad.branch),
+          `${pad.id}: the original contact footprint stays inside the larger pad`,
+        );
+      }
+      for (const side of [-1, 1]) {
+        const edgeBefore = hoverPoint(track, pad, side * 4.2, -0.5);
+        const edgeAfter = hoverPoint(track, pad, side * 4.2, 0.5);
+        assert(
+          crossesPickup(track, pad, edgeBefore, edgeAfter, pad.branch),
+          `${pad.id}: contact extends past the original nominal width`,
+        );
+      }
+      for (let z = -20; z < 20; z++) {
+        assert(
+          !crossesPickup(
+            track,
+            pad,
+            hoverPoint(track, pad, 6, z),
+            hoverPoint(track, pad, 6, z + 1),
+            pad.branch,
+          ),
+          `${pad.id}: flying past on a parallel line does not collect`,
+        );
+      }
       if (Math.abs(pad.lateral) > pad.width / 2)
         assert(
           !crossesPickup(
@@ -92,7 +115,7 @@ for (let course = 0; course < TRACKS.length; course++) {
       );
       // Clipped socket corners are not invisible square pickup regions.
       if (pad.type === "weapon") {
-        const corner = hoverPoint(track, pad, 3.8, 3.8);
+        const corner = hoverPoint(track, pad, 4.25, 4.25);
         assert(!crossesPickup(track, pad, corner, corner, pad.branch));
       }
     }
@@ -194,7 +217,7 @@ test("Race grants the aimed pickup once per earned lap, preserving miss and bran
     place(6);
     race.update(1 / 120, {});
     assert.equal(r.collectedPickups.size, 0);
-    place(0);
+    place(4.25);
     race.update(1 / 120, {});
     assert.equal(r.collectedPickups.size, 1);
     assert(type === "boost" ? r.surge > 0 : r.weapon !== null);
