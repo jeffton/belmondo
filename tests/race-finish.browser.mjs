@@ -37,6 +37,14 @@ const scenes = [
   ["noctilucent-weapon", "NOCTILUCENT", 0.205, false],
 ];
 const selection = process.env.SCENES?.split(",");
+const motion = process.env.MOTION === "1";
+const devices = motion
+  ? [["desktop", 1000, 624, false]]
+  : [
+      ["desktop", 1280, 800, false],
+      ["phone", 390, 844, true],
+      ["compact", 320, 568, true],
+    ];
 const samples = [];
 const errors = [];
 
@@ -64,12 +72,26 @@ function luminance(style) {
     }, 0);
 }
 
+function edgeMetrics(frames) {
+  return [0, 1].map((side) => {
+    const values = frames.map((frame) => frame.edge[side]);
+    assert(
+      values.every(Number.isFinite),
+      "edge probe is visible throughout the replay",
+    );
+    return {
+      mean: values.reduce((sum, value) => sum + value, 0) / values.length,
+      delta:
+        values
+          .slice(1)
+          .reduce((sum, value, i) => sum + Math.abs(value - values[i]), 0) /
+        (values.length - 1),
+    };
+  });
+}
+
 try {
-  for (const [device, width, height, touch] of [
-    ["desktop", 1280, 800, false],
-    ["phone", 390, 844, true],
-    ["compact", 320, 568, true],
-  ]) {
+  for (const [device, width, height, touch] of devices) {
     const page = await browser.newPage({
       viewport: { width, height },
       isMobile: touch,
@@ -98,6 +120,7 @@ try {
         { makeTrack, TRACK_INDEX },
         { playerPilot },
         { createRaceHUD, createWeaponDisplay },
+        { roadFrame, roadEdgeProfile, roadPoint },
         THREE,
       ] = await Promise.all([
         import("/src/world.ts"),
@@ -105,6 +128,7 @@ try {
         import("/src/track.ts"),
         import("/tests/helpers/player-pilot.js"),
         import("/src/app-race-displays.ts"),
+        import("/src/road-cross-section.ts"),
         import(threePath),
       ]);
       document.querySelector("#menu").hidden = true;
@@ -119,7 +143,13 @@ try {
       let track;
       let world;
       const updateHUD = createRaceHUD(createWeaponDisplay());
-      window.raceFinishSample = async (course, u, mode) => {
+      window.raceFinishSample = async (
+        course,
+        u,
+        mode,
+        quality = "retro",
+        frames = 0,
+      ) => {
         if (trackIndex !== TRACK_INDEX[course]) {
           trackIndex = TRACK_INDEX[course];
           track = makeTrack(trackIndex);
@@ -135,9 +165,9 @@ try {
           world ??= new World(canvas);
           world.build(track);
           if (loading) await textures;
-          world.quality = "retro";
-          world.resize();
         }
+        world.quality = quality;
+        world.resize();
 
         const race = new Race(
           track,
@@ -171,19 +201,77 @@ try {
         const player = race.player;
         let controls;
         let step = 0;
-        do {
+        const advance = () => {
           controls = playerPilot(track, player, 0, 0);
+          if (frames && player.speed >= 151) controls.throttle = 0;
           race.update(1 / 120, controls);
           if (player.recoveredThisStep)
             throw new Error("Unexpected rescue at test station");
           if (++step % 4 === 0) world.draw(race, 1 / 30);
-        } while (player.contactS < target && step < 240);
+        };
+        do advance();
+        while (player.contactS < target && step < 240);
         player.shield = mode === "critical" ? 24 : 100;
         race.updateCriticalShield();
         updateHUD(race, track, controls);
         world.draw(race, 0);
         const gl = world.renderer.getContext();
         gl.finish();
+
+        if (frames) {
+          const output = [];
+          const pixels = new Uint8Array(4 * 3 * 3);
+          const edgeScore = (side) => {
+            const frame = roadFrame(track, player.contactS + 32, player.branch);
+            const { toe, x, rise } = roadEdgeProfile(frame, side);
+            const ndc = roadPoint(
+              frame,
+              toe + 0.075 * (x - toe),
+              0.075 * rise,
+            ).project(world.camera);
+            const px = Math.floor(((ndc.x + 1) * canvas.width) / 2);
+            const py = Math.floor(((ndc.y + 1) * canvas.height) / 2);
+            if (
+              px < 1 ||
+              py < 1 ||
+              px >= canvas.width - 1 ||
+              py >= canvas.height - 1
+            )
+              return null;
+            gl.readPixels(
+              px - 1,
+              py - 1,
+              3,
+              3,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              pixels,
+            );
+            let peak = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+              const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+              const contrast = course === "COAST" ? r - b : Math.min(g, b) - r;
+              peak = Math.max(peak, contrast);
+            }
+            return peak;
+          };
+          for (let i = 0; i < frames; i++) {
+            do advance();
+            while (step % 4);
+            output.push({
+              image: canvas.toDataURL("image/webp", 0.85).split(",")[1],
+              speed: player.speed,
+              progress: player.contactS / track.length,
+              grounded: player.grounded,
+              camera: world.camera.position.toArray(),
+              cameraQ: world.camera.quaternion.toArray(),
+              edge: [-1, 1].map(edgeScore),
+              calls: world.renderer.info.render.calls,
+              triangles: world.renderer.info.render.triangles,
+            });
+          }
+          return { quality, canvas: [canvas.width, canvas.height], output };
+        }
 
         const visual = (selector) => {
           const element = document.querySelector(selector);
@@ -231,6 +319,74 @@ try {
 
     for (const [name, course, u, critical] of scenes) {
       if (selection && !selection.includes(name)) continue;
+      if (motion) {
+        if (!["palm-chevron", "noctilucent-floodlight"].includes(name))
+          continue;
+        for (const quality of ["retro", "clean"]) {
+          const { canvas, output } = await page.evaluate(
+            ([course, u, critical, quality]) =>
+              window.raceFinishSample(
+                course,
+                u,
+                critical ? "critical" : "normal",
+                quality,
+                48,
+              ),
+            [course, u, critical, quality],
+          );
+          const scale = quality === "retro" ? 0.55 : 1;
+          assert.deepEqual(canvas, [
+            Math.round(width * scale),
+            Math.round(height * scale),
+          ]);
+          const dir = resolve(out, `${name}-${quality}`);
+          await mkdir(dir, { recursive: true });
+          const frames = [];
+          for (const [i, { image, ...frame }] of output.entries()) {
+            assert.ok(
+              toKilometresPerHour(frame.speed) >= 350 &&
+                toKilometresPerHour(frame.speed) <= 500,
+              `${name}/${quality} frame ${i}: ${toKilometresPerHour(frame.speed).toFixed(1)} km/h`,
+            );
+            assert.ok(frame.grounded);
+            await writeFile(
+              resolve(dir, `${String(i).padStart(3, "0")}.webp`),
+              Buffer.from(image, "base64"),
+            );
+            frames.push(frame);
+          }
+          const edges = edgeMetrics(frames);
+          if (baseline) {
+            const original = baseline.samples.find(
+              (row) => row.name === name && row.quality === quality,
+            );
+            assert.deepEqual(canvas, original.canvas);
+            assert.deepEqual(
+              frames.map(({ edge, ...match }) => match),
+              original.frames.map(({ edge, ...match }) => match),
+            );
+            const oldEdges = edgeMetrics(original.frames);
+            for (const [side, edge] of edges.entries()) {
+              assert.ok(
+                edge.delta < oldEdges[side].delta,
+                "the rendered edge pulses less while driving",
+              );
+              assert.ok(
+                edge.mean >= oldEdges[side].mean,
+                "the rendered edge remains luminous",
+              );
+            }
+          }
+          samples.push({ name, quality, canvas, edges, frames });
+          console.log(
+            name,
+            quality,
+            `${frames.length} simulated 30 Hz frames`,
+            edges,
+          );
+        }
+        continue;
+      }
       if (device === "compact" && name !== "noctilucent-chevron") continue;
       const sample = await page.evaluate(
         ([course, u, critical]) =>
@@ -337,7 +493,7 @@ try {
 } finally {
   await writeFile(
     resolve(out, "report.json"),
-    JSON.stringify({ source, root, samples, errors }, null, 2),
+    JSON.stringify({ source, root, motion, samples, errors }, null, 2),
   );
   await browser.close();
   await server.close();

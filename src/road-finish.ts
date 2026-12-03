@@ -10,8 +10,8 @@ interface RoadPaintStyle {
   field: number;
   pigment: number;
   trim: number;
-  reflector: number;
-  reflectorGlow: number;
+  edgeLight: number;
+  edgeGlow: number;
   duty: number;
   slant: number;
 }
@@ -28,8 +28,8 @@ export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
     field: 0x2a363f,
     pigment: 0xf4ecdb,
     trim: 0xf05a42,
-    reflector: 0xffb347,
-    reflectorGlow: 0.65,
+    edgeLight: 0xffb347,
+    edgeGlow: 0.65,
     duty: 0.42,
     slant: 12.0,
   },
@@ -39,8 +39,8 @@ export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
     field: 0x243248,
     pigment: 0xc2d8ec,
     trim: 0x4be6f2,
-    reflector: 0xffac52,
-    reflectorGlow: 1.15,
+    edgeLight: 0xffac52,
+    edgeGlow: 1.15,
     duty: 0.38,
     slant: 14.0,
   },
@@ -50,8 +50,8 @@ export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
     field: 0x223338,
     pigment: 0xdde8e2,
     trim: 0x7ef0c8,
-    reflector: 0x76f2d8,
-    reflectorGlow: 0.72,
+    edgeLight: 0x76f2d8,
+    edgeGlow: 0.72,
     duty: 0.44,
     slant: 11.0,
   },
@@ -61,8 +61,8 @@ export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
     field: 0x283a5c,
     pigment: 0xc8dcf2,
     trim: 0xff61a2,
-    reflector: 0x6ce8ff,
-    reflectorGlow: 1.15,
+    edgeLight: 0x6ce8ff,
+    edgeGlow: 1.15,
     duty: 0.37,
     slant: 15.0,
   },
@@ -72,8 +72,8 @@ export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
     field: 0x342c2b,
     pigment: 0xf2dfc2,
     trim: 0xff7b38,
-    reflector: 0xffb852,
-    reflectorGlow: 0.75,
+    edgeLight: 0xffb852,
+    edgeGlow: 0.75,
     duty: 0.41,
     slant: 13.0,
   },
@@ -83,8 +83,8 @@ export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
     field: 0x2f3733,
     pigment: 0xe6e5d5,
     trim: 0xc0eb63,
-    reflector: 0xf2c85b,
-    reflectorGlow: 0.62,
+    edgeLight: 0xf2c85b,
+    edgeGlow: 0.62,
     duty: 0.43,
     slant: 11.5,
   },
@@ -94,8 +94,8 @@ export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
     field: 0x213244,
     pigment: 0xf0f6fa,
     trim: 0xff5b36,
-    reflector: 0x7ce6ff,
-    reflectorGlow: 0.78,
+    edgeLight: 0x7ce6ff,
+    edgeGlow: 0.78,
     duty: 0.4,
     slant: 12.5,
   },
@@ -105,8 +105,8 @@ export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
     field: 0x2a2428,
     pigment: 0xe8d9cb,
     trim: 0xff6b3d,
-    reflector: 0xff9745,
-    reflectorGlow: 0.92,
+    edgeLight: 0xff9745,
+    edgeGlow: 0.92,
     duty: 0.39,
     slant: 13.5,
   },
@@ -123,12 +123,13 @@ const diagonalLivery = `
     diffuseColor.rgb = mix(coated, bankLiveryPigment, ink * field * pigment);
     float trimBand = bankBand(upslope, 0.865, 0.935, across) * bank;
     diffuseColor.rgb = mix(diffuseColor.rgb, bankTrimColor, trimBand * mix(0.45, 0.88, retention));
-    float reflectorBand = bankBand(upslope, 0.032, 0.095, across) * bank;
-    float refPhase = station / bankLiveryPitch + step(vBankLivery.y, 0.0) * 0.44;
-    float refPixel = clamp(fwidth(refPhase), 0.002, 1.0);
-    float refDash = (repeatCoverage(fract(refPhase) + refPixel * 0.5, 0.16) - repeatCoverage(fract(refPhase) - refPixel * 0.5, 0.16)) / refPixel;
-    curbReflector = reflectorBand * refDash;
-    diffuseColor.rgb = mix(diffuseColor.rgb, bankReflectorColor, curbReflector * 0.72);
+`;
+
+const edgeLighting = `
+    float edgeCore = bankBand(upslope, 0.054, 0.133, across);
+    float edgeSpill = bankBand(upslope, 0.019, 0.182, across);
+    curbLight = bank * (0.50 * edgeCore + 0.13 * edgeSpill);
+    diffuseColor.rgb = mix(diffuseColor.rgb, bankEdgeLight, curbLight * 0.56);
 `;
 
 function bankLiveryPitch(style: RoadPaintStyle, trackLength: number) {
@@ -161,17 +162,15 @@ function applySurfacePaint(
   const { length } = track;
   const [approach, landing] = getJumpMarkingLayout(track);
   material.customProgramCacheKey = () =>
-    `worn-road-paint-v2:${Boolean(approach)}:${Boolean(fork)}`;
+    `worn-road-paint-v3:${Boolean(approach)}:${Boolean(fork)}`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.bankLiveryField = { value: new THREE.Color(style.field) };
     shader.uniforms.bankLiveryPigment = {
       value: new THREE.Color(style.pigment),
     };
     shader.uniforms.bankTrimColor = { value: new THREE.Color(style.trim) };
-    shader.uniforms.bankReflectorColor = {
-      value: new THREE.Color(style.reflector),
-    };
-    shader.uniforms.bankReflectorGlow = { value: style.reflectorGlow };
+    shader.uniforms.bankEdgeLight = { value: new THREE.Color(style.edgeLight) };
+    shader.uniforms.bankEdgeGlow = { value: style.edgeGlow };
     shader.uniforms.bankLiveryDuty = { value: style.duty };
     shader.uniforms.bankLiverySlant = { value: style.slant };
     shader.uniforms.bankLiveryPitch = { value: bankLiveryPitch(style, length) };
@@ -224,8 +223,8 @@ function applySurfacePaint(
       uniform vec3 bankLiveryField;
       uniform vec3 bankLiveryPigment;
       uniform vec3 bankTrimColor;
-      uniform vec3 bankReflectorColor;
-      uniform float bankReflectorGlow;
+      uniform vec3 bankEdgeLight;
+      uniform float bankEdgeGlow;
       uniform float bankLiveryDuty;
       uniform float bankLiverySlant;
       uniform float bankLiveryPitch;
@@ -241,7 +240,7 @@ function applySurfacePaint(
         "#include <color_fragment>",
         `
       #include <color_fragment>
-      float curbReflector = 0.0;
+      float curbLight = 0.0;
       {
         float upslope = vBankLivery.x;
         float station = vBankLivery.w;
@@ -257,6 +256,7 @@ function applySurfacePaint(
         diffuseColor.rgb = mix(diffuseColor.rgb, cueAggregate * sqrt(vColor.rgb),
                                cue * (1.0 - bank) * mix(0.18, 0.65, retention));
         ${diagonalLivery}
+        ${edgeLighting}
       }
     `,
       )
@@ -264,7 +264,7 @@ function applySurfacePaint(
         "#include <emissivemap_fragment>",
         `
       #include <emissivemap_fragment>
-      totalEmissiveRadiance += bankReflectorColor * (curbReflector * bankReflectorGlow);
+      totalEmissiveRadiance += bankEdgeLight * (curbLight * bankEdgeGlow);
     `,
       );
   };
