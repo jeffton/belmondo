@@ -253,19 +253,22 @@
         </div>
       </div>
       <div class="hud-bottom">
-        <div class="shield">
+        <div class="shield" id="shield">
           <div class="shield-instrument">
-            <span class="hud-label"
-              ><i class="shield-mark" aria-hidden="true"></i> SHIELD
+            <div class="shield-readout">
+              <i class="shield-mark" aria-hidden="true"></i>
+              <span class="shield-label">
+                <span>SHIELD</span>
+                <span id="shield-warning" aria-label="Shield critical" hidden
+                  >CRITICAL</span
+                >
+              </span>
               <span class="shield-value"
                 ><b id="shield-num">100</b><small>%</small></span
-              ></span
-            >
+              >
+            </div>
             <div class="bar shield-cells"><i id="shield-bar"></i></div>
           </div>
-          <span id="shield-warning" aria-label="Shield critical" hidden
-            >CRITICAL</span
-          >
           <canvas
             id="map"
             width="180"

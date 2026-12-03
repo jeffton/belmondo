@@ -143,6 +143,13 @@ function surfaceSamples(part: InfrastructurePart, spacing = 2) {
   return samples;
 }
 
+export function infrastructureRoadClear(
+  parts: InfrastructurePart[],
+  clear: ReturnType<typeof infrastructureCorridors>,
+) {
+  return parts.every((part) => surfaceSamples(part).every(clear));
+}
+
 /** Reserve board envelopes, close approaches and the curated 160/45 m face grid. */
 export function infrastructureAdClear(
   parts: InfrastructurePart[],
@@ -278,7 +285,7 @@ export function buildRacingInfrastructure(
     // Fail visibly if a route edit invalidates an authored structure; do not
     // silently remove a member or move a landmark into another district.
     if (
-      !parts.every((p) => surfaceSamples(p).every(clear)) ||
+      !infrastructureRoadClear(parts, clear) ||
       !infrastructureAdClear(parts, ads, track)
     ) {
       throw new Error(

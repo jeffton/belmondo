@@ -109,12 +109,15 @@ for (const [index, config] of TRACKS.entries()) {
       heights.at(-1) - heights[0] > 3.2 && heights.at(-1) - heights[0] < 3.75,
       "the lower civil shoulder has real relief beyond the rail",
     );
+    const floorMaterial = cast(roads, frame, toe - 1)[0].object.material;
+    assert.equal(floorMaterial.map.name, "deck-asphalt");
+    assert.notEqual(
+      floorMaterial.map,
+      roadMap,
+      "scenery keeps its existing texture",
+    );
     assert.ok(
-      hits.every(
-        ({ object }) =>
-          object.material === hits[0].object.material &&
-          object.material.map === roadMap,
-      ),
+      hits.every(({ object }) => object.material === floorMaterial),
       "lane and bank use the same finish and draw material",
     );
     const { geometry } = hits[0].object;

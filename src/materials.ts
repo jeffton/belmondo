@@ -305,86 +305,51 @@ export function circuitTextures(accent: string, palmBreaker = false) {
       ctx.fillRect(random() * 128, random() * 128, 3 + random() * 10, 1);
     }
   });
-  const pad = (boost: boolean) =>
-    raster(256, 128, (ctx) => {
-      // Quiet graphite inserts, one signal colour and broad unlettered symbols.
-      // Canvas up is forward; UVs preserve both image axes from chase view.
-      const signal = boost ? "#74e5ec" : "#f1b865";
-      const bed = boost ? "#173740" : "#3b2d30";
-      const polygon = (points: [number, number][], fill: string) => {
-        ctx.fillStyle = fill;
-        ctx.beginPath();
-        points.forEach(([x, authoredY], i) => {
-          const y = 128 - authoredY;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        ctx.closePath();
-        ctx.fill();
+  const pad = (boost: boolean) => {
+    const texture = raster(256, 128, (ctx) => {
+      const strip = (
+        color: string,
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+      ) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, width, height);
       };
-      const panel = (inset: number, cut: number, fill: string) =>
-        polygon(
-          [
-            [inset + cut, inset],
-            [256 - inset - cut, inset],
-            [256 - inset, inset + cut],
-            [256 - inset, 128 - inset - cut],
-            [256 - inset - cut, 128 - inset],
-            [inset + cut, 128 - inset],
-            [inset, 128 - inset - cut],
-            [inset, inset + cut],
-          ],
-          fill,
-        );
-      panel(0, 14, "#65747b");
-      panel(3, 13, "#101d25");
-      panel(11, 10, bed);
+      strip("#57616b", 0, 0, 256, 128);
+      strip("#252b31", 7, 7, 242, 114);
+      strip("#151c25", 19, 13, 218, 102);
+
       if (boost) {
-        // Two solid induction vanes: their points face the direction of travel.
-        for (const y of [27, 69])
-          polygon(
-            [
-              [43, y],
-              [128, y + 17],
-              [213, y],
-              [213, y + 16],
-              [128, y + 34],
-              [43, y + 16],
-            ],
-            signal,
-          );
+        for (const x of [27, 189]) {
+          strip("#1b5060", x, 18, 40, 92);
+          strip("#63d6df", x + 7, 18, 26, 92);
+          strip("#b4eff0", x + 11, 18, 7, 92);
+        }
+        // Three transverse stator banks widen toward the exit.
+        for (const [x, y, width] of [
+          [74, 30, 108],
+          [83, 58, 90],
+          [92, 86, 72],
+        ]) {
+          strip("#304451", 67, y - 4, 122, 18);
+          strip("#75c3c4", x, y, width, 8);
+        }
       } else {
-        // A split armament socket, not a bolt, cross or second boost arrow.
-        // The long forward point and open rear identify its approach direction.
-        polygon(
-          [
-            [116, 24],
-            [116, 44],
-            [86, 59],
-            [116, 77],
-            [116, 101],
-            [53, 62],
-          ],
-          signal,
-        );
-        polygon(
-          [
-            [140, 24],
-            [203, 62],
-            [140, 101],
-            [140, 77],
-            [170, 59],
-            [140, 44],
-          ],
-          signal,
-        );
+        strip("#70482d", 24, 21, 208, 86);
+        strip("#f3ba71", 24, 24, 208, 23);
+        strip("#d99b58", 24, 81, 208, 21);
+        strip("#251f20", 47, 45, 162, 37);
+        for (const x of [56, 106, 156]) {
+          strip("#3e3530", x, 47, 44, 35);
+          strip("#9a7951", x, 48, 44, 5);
+        }
       }
-      // Recessed side channels; no lettering, bolts, chips or thin scanlines.
-      ctx.fillStyle = "#101d25";
-      for (const x of [19, 225]) ctx.fillRect(x, 30, 12, 68);
-      ctx.fillStyle = signal;
-      for (const x of [20, 226]) ctx.fillRect(x, 30, 10, 14);
     });
+    texture.magFilter = THREE.LinearFilter;
+    return texture;
+  };
   return {
     concrete,
     rock,

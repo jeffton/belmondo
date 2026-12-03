@@ -1,15 +1,13 @@
-import type { Track, TrackFrame } from "./track.ts";
+import type { Track } from "./track.ts";
 import type { circuitTextures } from "./materials.ts";
 import * as THREE from "three";
 import {
-  boostGuidePolygons,
   getTrackPickups,
   pickupOutline,
-  pickupPaintHeight,
+  PICKUP_INSERT_HEIGHT,
   pickupPoint,
 } from "./pickups.ts";
 
-// Opaque road inserts and side-mounted approach marks share spatial batches.
 export function buildTrackPads(
   scene: THREE.Object3D,
   track: Track,
@@ -53,12 +51,12 @@ export function buildTrackPads(
       0.5 + z / pad.length,
     ];
     const perimeter = pickupOutline(pad);
-    const center = point([0, 0], pickupPaintHeight.insert);
+    const center = point([0, 0], PICKUP_INSERT_HEIGHT);
     for (let i = 0; i < perimeter.length; i++) {
       const a = perimeter[i],
         b = perimeter[(i + 1) % perimeter.length];
-      const topA = point(a, pickupPaintHeight.insert),
-        topB = point(b, pickupPaintHeight.insert);
+      const topA = point(a, PICKUP_INSERT_HEIGHT),
+        topB = point(b, PICKUP_INSERT_HEIGHT);
       triangle(pad.type, [center, topB, topA], [[0.5, 0.5], uv(b), uv(a)]);
       const lowerA = point(a, 0.045),
         lowerB = point(b, 0.045);
@@ -83,42 +81,6 @@ export function buildTrackPads(
         ],
         steel,
       );
-    }
-    const mark = (
-      polygon: [number, number][],
-      color: THREE.ColorRepresentation,
-    ) => {
-      const vertices = polygon.map((xz) => point(xz, pickupPaintHeight.guide));
-      for (let i = 1; i < vertices.length - 1; i++)
-        triangle(
-          "trim",
-          [vertices[0], vertices[i + 1], vertices[i]],
-          [
-            [0, 0],
-            [1, 1],
-            [1, 0],
-          ],
-          new THREE.Color(color),
-        );
-    };
-    if (pad.type === "boost") {
-      boostGuidePolygons(pad.width).forEach((polygon, i) =>
-        mark(polygon, i % 2 ? 0xdcffff : 0x74faff),
-      );
-    } else {
-      for (const side of [-1, 1]) {
-        const x = side * (pad.width / 2 + 0.8);
-        for (const z of [-28, -21, -14])
-          mark(
-            [
-              [x - 0.18, z - 1.5],
-              [x + 0.18, z - 1.5],
-              [x + 0.18, z + 1.5],
-              [x - 0.18, z + 1.5],
-            ],
-            0xd3a35a,
-          );
-      }
     }
   }
   for (const chunk of chunks.values()) {

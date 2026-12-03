@@ -5,6 +5,9 @@ import { CraftTrails } from "../src/craft-trails.ts";
 import { buildCourseGraphics } from "../src/course-graphics.ts";
 import { makeTrack, TRACKS } from "../src/track.ts";
 import { roadFrame } from "../src/road-cross-section.ts";
+import { createTerrain } from "../src/terrain.ts";
+import { vesperPodium } from "../src/vesper-podium.ts";
+import { infrastructureCorridors } from "../src/racing-infrastructure.ts";
 
 function measureRacerTrailSpanZ(trails, racerIndex) {
   const arr = trails.mesh.geometry.attributes.position.array;
@@ -141,18 +144,30 @@ test("CraftTrails preserves consistent bounded world length across 20 Hz, 30 Hz,
   );
 });
 
-test("buildCourseGraphics places clear structures, keeps Whiteout horizon open, and aligns every turn chevron outside and into the bend", () => {
+test("course graphics leave the road overhead open and every billboard-sized chevron points into its bend", () => {
   let totalChevrons = 0;
 
   for (let i = 0; i < TRACKS.length; i++) {
     const track = makeTrack(i);
     const scene = new THREE.Scene();
-    const env = {
-      terrain: {
-        cameraHeightAt: (_x, _z, y) => y - 14,
-      },
+    const terrain = createTerrain(track);
+    buildCourseGraphics(scene, track, { terrain });
+    const terrainMaterial = new THREE.MeshBasicMaterial({
+      side: THREE.DoubleSide,
+    });
+    const ground = [
+      ...terrain.geometries,
+      ...(track.config.biome === "metropolis" ? vesperPodium(track).tops : []),
+    ].map((geometry) => new THREE.Mesh(geometry, terrainMaterial));
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(),
+      new THREE.Vector3(0, -1, 0),
+    );
+    const groundAt = (point) => {
+      ray.ray.origin.copy(point).y += 500;
+      return ray.intersectObjects(ground)[0]?.point.y;
     };
-    buildCourseGraphics(scene, track, env);
+    const corridorClear = infrastructureCorridors(track);
     const group = scene.getObjectByName("course-graphics");
     assert.ok(group, `${track.config.name}: course-graphics group added`);
     const steel = group.getObjectByName("course-graphics-steel");
@@ -161,13 +176,11 @@ test("buildCourseGraphics places clear structures, keeps Whiteout horizon open, 
       `${track.config.name}: placed course graphic structures`,
     );
 
-    if (track.config.name === "WHITEOUT") {
-      assert.equal(
-        group.getObjectByName("course-graphics-sectors"),
-        undefined,
-        "WHITEOUT omits generic dark overhead sector portals to preserve open glacial horizon",
-      );
-    }
+    assert.deepEqual(
+      group.children.map((mesh) => mesh.name),
+      ["course-graphics-steel", "course-graphics-chevrons"],
+      "only bend billboards and their posts; no overhead portals",
+    );
 
     const samples = [];
     const stepCount = Math.ceil(track.length / 4);
@@ -192,6 +205,20 @@ test("buildCourseGraphics places clear structures, keeps Whiteout horizon open, 
         `${track.config.name}: finite structure transform`,
       );
       const bottomY = pos.y - scale.y * 0.5;
+      if (k % 3 !== 0) {
+        const groundY = groundAt(pos);
+        assert.ok(
+          bottomY <= groundY && pos.y + scale.y * 0.5 > groundY,
+          `${track.config.name}: post ${k} is seated in the actual terrain`,
+        );
+      }
+      for (const x of [-0.5, -0.25, 0, 0.25, 0.5])
+        for (const y of [-0.5, 0, 0.5])
+          for (const z of [-0.5, 0.5])
+            assert.ok(
+              corridorClear(new THREE.Vector3(x, y, z).applyMatrix4(m)),
+              `${track.config.name}: structure ${k} stays clear of every deck`,
+            );
       for (const frame of samples) {
         const dx = pos.x - frame.p.x;
         const dz = pos.z - frame.p.z;
@@ -215,6 +242,11 @@ test("buildCourseGraphics places clear structures, keeps Whiteout horizon open, 
       const pAttr = chevrons.geometry.attributes.position;
       const uvAttr = chevrons.geometry.attributes.uv;
       const quadCount = pAttr.count / 6;
+      assert.equal(
+        steel.count,
+        3 * quadCount,
+        "one back and two posts per board",
+      );
       totalChevrons += quadCount;
       for (let q = 0; q < quadCount; q++) {
         const base = q * 6;
@@ -233,6 +265,17 @@ test("buildCourseGraphics places clear structures, keeps Whiteout horizon open, 
           .multiplyScalar(0.25);
         const e1 = v1.clone().sub(v0);
         const e2 = v2.clone().sub(v0);
+        for (let t = 0; t <= 1; t += 1 / 16) {
+          const point = v0.clone().lerp(v1, t);
+          assert.ok(
+            point.y > groundAt(point) + 0.5,
+            `${track.config.name} chevron ${q}: full face is above the rendered terrain`,
+          );
+        }
+        assert.ok(
+          e1.length() >= 15 && v3.distanceTo(v0) >= 6,
+          `${track.config.name} chevron ${q}: racing-distance face, not a roadside marker`,
+        );
         const normal = new THREE.Vector3().crossVectors(e1, e2).normalize();
         // Chevrons in makeChevronTexture point toward +U.
         const arrowDir = e1
@@ -292,6 +335,8 @@ test("buildCourseGraphics places clear structures, keeps Whiteout horizon open, 
         );
       }
     }
+    for (const mesh of ground) mesh.geometry.dispose();
+    terrainMaterial.dispose();
   }
 
   assert.ok(

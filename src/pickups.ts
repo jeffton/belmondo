@@ -411,27 +411,7 @@ export function pickupOutline(
   ];
 }
 
-export const pickupPaintHeight = { insert: 0.14, guide: 0.075 };
-
-export function boostGuidePolygons(width: number): [number, number][][] {
-  return [-1, 1].flatMap((side) => {
-    const x = side * (width / 2 + 0.8);
-    return [
-      [
-        [x - 0.18, -32],
-        [x + 0.18, -32],
-        [x + 0.18, -14],
-        [x - 0.18, -14],
-      ],
-      [
-        [x - 0.35, -15],
-        [x + 0.35, -15],
-        [x + 0.35, -12],
-        [x - 0.35, -12],
-      ],
-    ];
-  });
-}
+export const PICKUP_INSERT_HEIGHT = 0.14;
 
 // Continuous centre-path contact: a fast ship cannot tunnel through a short
 // socket, and merely crossing the same longitudinal station awards nothing.

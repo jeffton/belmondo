@@ -15,6 +15,7 @@ import {
 } from "./road-architecture.ts";
 import { BANK_INLAYS, createRoadFinish } from "./road-finish.ts";
 import { forkCueDistance, forkCueLayout } from "./fork-cues.ts";
+import { asphaltTexture } from "./asphalt-texture.ts";
 
 type RoadKind = "road" | RoadArchitectureFace["kind"];
 type SurfaceQuad = Omit<RoadArchitectureFace, "kind"> & {
@@ -140,7 +141,7 @@ function materialFor(
   textures: CircuitTextures,
   fork: ReturnType<typeof forkCueLayout>,
 ) {
-  if (kind === "road") return createRoadFinish(track, textures.road, fork);
+  if (kind === "road") return createRoadFinish(track, asphaltTexture(), fork);
   if (kind === "light")
     return new THREE.MeshBasicMaterial({
       vertexColors: true,

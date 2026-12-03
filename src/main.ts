@@ -586,7 +586,7 @@ function beginRace() {
   $("pause-panel").close();
   updateWeaponHUD(race.player.weapon);
   $("shield-warning").hidden = true;
-  $("shield-warning").parentElement!.classList.remove("critical");
+  $("shield").classList.remove("critical");
   $("hud").hidden = false;
   $("hud-track").textContent =
     `${TRACKS[selectedTrack].name} / ${race.classSpec.id.toUpperCase()}`;

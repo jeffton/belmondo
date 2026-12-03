@@ -4,17 +4,6 @@ import type { forkCueLayout } from "./fork-cues.ts";
 import { getJumpMarkingLayout } from "./jump-markings.ts";
 import type { Track } from "./track.ts";
 
-export const ROAD_FINISH = {
-  "PALM BREAKER": { specular: 0x5c6f7c, shininess: 18 },
-  "VESPER CIRCUIT": { specular: 0x6f8fa8, shininess: 28 },
-  MONSOON: { specular: 0x5d7a82, shininess: 22 },
-  NOCTILUCENT: { specular: 0x7ca2c8, shininess: 26 },
-  "SOLAR ARRAY": { specular: 0x735b49, shininess: 16 },
-  FAULTLINE: { specular: 0x505a57, shininess: 14 },
-  WHITEOUT: { specular: 0x708b9e, shininess: 24 },
-  CINDERLINE: { specular: 0x70584c, shininess: 17 },
-} as const;
-
 interface RoadPaintStyle {
   asphalt: number;
   pitch: number;
@@ -283,12 +272,10 @@ function applySurfacePaint(
 
 export function createRoadFinish(track: Track, map: THREE.Texture, fork: Fork) {
   const course = track.config.name;
-  const finish = ROAD_FINISH[course as keyof typeof ROAD_FINISH];
-  const material = new THREE.MeshPhongMaterial({
+  const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     map,
     side: THREE.DoubleSide,
-    ...finish,
   });
   applySurfacePaint(material, BANK_INLAYS[course], track, fork);
   return material;

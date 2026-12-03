@@ -122,7 +122,7 @@ test("instance UV uses each rotated building's dimensions, preserving shared pri
   );
 });
 
-test("all course decks use specular road finish with per-course varied diagonal bank stripes", () => {
+test("all course decks use a diffuse road finish with per-course varied diagonal bank stripes", () => {
   const map = new THREE.Texture();
   const shoulders = new Set(),
     dividerTints = new Set(),
@@ -130,11 +130,14 @@ test("all course decks use specular road finish with per-course varied diagonal 
   for (const [index, config] of TRACKS.entries()) {
     const track = makeTrack(index);
     const material = createRoadFinish(track, map, null);
-    assert.equal(material.type, "MeshPhongMaterial");
+    assert.ok(
+      material.isMeshLambertMaterial,
+      "deck responds diffusely to the existing track lights",
+    );
     assert.equal(material.map, map);
     assert.equal(material.vertexColors, true);
     assert.equal(material.transparent, false);
-    const shader = THREE.ShaderLib.phong;
+    const shader = THREE.ShaderLib.lambert;
     const compiled = {
       vertexShader: shader.vertexShader,
       fragmentShader: shader.fragmentShader,
@@ -186,7 +189,7 @@ test("Palm diagonal stripes compose with independent fork and jump asphalt", () 
   const track = makeTrack(TRACK_INDEX.COAST);
   const fork = forkCueLayout(track, roadStations(track));
   const material = createRoadFinish(track, new THREE.Texture(), fork);
-  const shader = THREE.ShaderLib.phong;
+  const shader = THREE.ShaderLib.lambert;
   const compiled = {
     vertexShader: shader.vertexShader,
     fragmentShader: shader.fragmentShader,

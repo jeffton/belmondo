@@ -103,6 +103,14 @@ for (let course = 0; course < TRACKS.length; course++) {
       boost: new THREE.Texture(),
       arms: new THREE.Texture(),
     });
+    const vertices = scene.children
+      .filter((mesh) => mesh.name === "track-pads-trim")
+      .reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count, 0);
+    assert.equal(
+      vertices,
+      pads.reduce((sum, pad) => sum + pickupOutline(pad).length * 6, 0),
+      "paint is limited to the pickup's physical insert, with no approach markings",
+    );
     for (const pad of pads) {
       const rendered = scene.children.filter(
         (m) => m.name === `track-pads-${pad.type}`,

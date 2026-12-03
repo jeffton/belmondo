@@ -6,10 +6,9 @@ import {
   buildTimingStripe,
 } from "../src/finish-district.ts";
 import {
-  boostGuidePolygons,
   getTrackPickups,
   pickupOutline,
-  pickupPaintHeight,
+  PICKUP_INSERT_HEIGHT,
   pickupPoint,
 } from "../src/pickups.ts";
 import { makeTrack, TRACKS } from "../src/track.ts";
@@ -31,20 +30,13 @@ function meshFaces(mesh) {
 
 function padFootprint(track, pad) {
   const point = ([x, z], height) => pickupPoint(track, pad, x, z, height);
-  const center = point([0, 0], pickupPaintHeight.insert);
+  const center = point([0, 0], PICKUP_INSERT_HEIGHT);
   const perimeter = pickupOutline(pad).map((xz) =>
-    point(xz, pickupPaintHeight.insert),
+    point(xz, PICKUP_INSERT_HEIGHT),
   );
-  const insert = perimeter.map((p, i) =>
+  return perimeter.map((p, i) =>
     face([center, p, perimeter[(i + 1) % perimeter.length]]),
   );
-  const guides = boostGuidePolygons(pad.width).flatMap((polygon) => {
-    const [a, b, c, d] = polygon.map((xz) =>
-      point(xz, pickupPaintHeight.guide),
-    );
-    return [face([a, b, c]), face([a, c, d])];
-  });
-  return { insert, guides };
 }
 
 const crossXZ = (p, q, v) =>
@@ -77,7 +69,7 @@ function heightAt(face, point) {
 function paintOverlaps(a, b) {
   const x = a.bounds,
     y = b.bounds;
-  const paintLayer = pickupPaintHeight.insert + 0.001;
+  const paintLayer = PICKUP_INSERT_HEIGHT + 0.001;
   if (
     x.min.x > y.max.x ||
     x.max.x < y.min.x ||
@@ -107,7 +99,7 @@ for (let i = 0; i < TRACKS.length; i++) {
   const track = makeTrack(i);
   const boosts = getTrackPickups(track).filter((pad) => pad.type === "boost");
 
-  test(`${track.config.name}: boost inserts and guide paint clear the actual finish markings`, () => {
+  test(`${track.config.name}: boost inserts clear the actual finish markings`, () => {
     const root = new THREE.Group();
     const road = new THREE.Texture();
     const meshes = [
@@ -118,10 +110,12 @@ for (let i = 0; i < TRACKS.length; i++) {
     for (const mesh of meshes) {
       const finish = meshFaces(mesh);
       for (const pad of boosts) {
-        for (const [part, patch] of Object.entries(padFootprint(track, pad))) {
-          if (patch.some((a) => finish.some((b) => paintOverlaps(a, b))))
-            hits.push(`${pad.id} ${part} overlaps ${mesh.name}`);
-        }
+        if (
+          padFootprint(track, pad).some((a) =>
+            finish.some((b) => paintOverlaps(a, b)),
+          )
+        )
+          hits.push(`${pad.id} overlaps ${mesh.name}`);
       }
       mesh.geometry.dispose();
       mesh.material.dispose();
@@ -133,9 +127,7 @@ for (let i = 0; i < TRACKS.length; i++) {
   test(`${track.config.name}: branch-neutral boosts stay on shared deck, away from fork necks and launch lips`, () => {
     const { split, jump, gapLength, ramp } = track.config;
     for (const pad of boosts) {
-      const offsets = [pickupOutline(pad), ...boostGuidePolygons(pad.width)]
-        .flat()
-        .map(([, z]) => z);
+      const offsets = pickupOutline(pad).map(([, z]) => z);
       const lo = (pad.s + Math.min(...offsets)) / track.length;
       const hi = (pad.s + Math.max(...offsets)) / track.length;
       assert(

@@ -159,10 +159,7 @@ export function createRaceHUD(
     $("shield-num").textContent = String(Math.ceil(p.shield));
     $("shield-bar").style.width = `${p.shield}%`;
     $("shield-warning").hidden = !race.criticalShield;
-    $("shield-warning").parentElement!.classList.toggle(
-      "critical",
-      race.criticalShield,
-    );
+    $("shield").classList.toggle("critical", race.criticalShield);
     updateWeaponHUD(p.weapon);
     drawMap(race, track);
   }
