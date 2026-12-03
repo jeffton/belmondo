@@ -582,9 +582,22 @@ try {
           course,
           meshCount: meshes.length,
           names: [...new Set(meshes.map((m) => m.name))],
-          opaque: meshes.every(
-            (m) => !m.material.transparent && m.material.opacity === 1,
+          inlays: meshes.every(
+            ({ material, renderOrder }) =>
+              material.transparent &&
+              material.depthTest &&
+              !material.depthWrite &&
+              renderOrder < 0,
           ),
+          cutouts: meshes.every(({ material }) => {
+            const texture = material.map;
+            const ink = texture.image.getContext("2d");
+            return (
+              ink.getImageData(8, 8, 1, 1).data[3] === 0 &&
+              texture.generateMipmaps &&
+              texture.minFilter === f.THREE.LinearMipmapLinearFilter
+            );
+          }),
           finite: meshes.every((m) =>
             [
               ...m.geometry.attributes.position.array,
@@ -599,11 +612,11 @@ try {
       });
     });
     for (const course of coursePads) {
-      expect(course.opaque).toBe(true);
+      expect(course.inlays).toBe(true);
+      expect(course.cutouts).toBe(true);
       expect(course.finite).toBe(true);
       expect(course.names.sort()).toEqual([
         "track-pads-boost",
-        "track-pads-trim",
         "track-pads-weapon",
       ]);
     }
@@ -647,7 +660,7 @@ try {
     signsOnly
       ? "Pierre advertising approach and both split-route source fixture screenshots captured on desktop/mobile."
       : padsOnly
-        ? "Pad fixtures: authored lateral placements on both branches, physical Race crossings and all-course opaque geometry passed on desktop/mobile viewports."
+        ? "Pad fixtures: authored lateral placements on both branches, physical Race crossings and transparent artwork on course geometry passed on desktop/mobile viewports."
         : "Weapon fixtures: all five Race.fire effects/HUD, grayscale icons, orientation, expiration/pool reuse and physical pad crossings passed on desktop/mobile viewports.",
   );
 } finally {

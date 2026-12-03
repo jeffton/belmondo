@@ -14,22 +14,21 @@ const NOZZLE_OFFSETS = [
   new THREE.Vector3(2.55, -0.08, -3.32),
 ];
 
-// Team-coded luminous plasma palettes: brief hot core -> saturated team ribbon -> ionized tail.
 const TRAIL_PALETTES = [
   {
-    core: new THREE.Color(0xffc99e),
-    mid: new THREE.Color(0xff5a28),
-    tail: new THREE.Color(0xb81e18),
+    core: new THREE.Color(0xffd5b6),
+    mid: new THREE.Color(0xeb8e65),
+    tail: new THREE.Color(0xb54833),
   },
   {
-    core: new THREE.Color(0xb8eeff),
-    mid: new THREE.Color(0x24b4ff),
-    tail: new THREE.Color(0x1448bf),
+    core: new THREE.Color(0xcfe8ee),
+    mid: new THREE.Color(0x73b6c8),
+    tail: new THREE.Color(0x385d87),
   },
   {
-    core: new THREE.Color(0xd2ffbe),
-    mid: new THREE.Color(0x52f27a),
-    tail: new THREE.Color(0x168868),
+    core: new THREE.Color(0xdce9c7),
+    mid: new THREE.Color(0x8fc29e),
+    tail: new THREE.Color(0x477f68),
   },
 ];
 

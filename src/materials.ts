@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { makePadInlay } from "./pad-inlays.ts";
 
 // Small raster surfaces: painted infrastructure, aggregate, joints and wear.
 // Shared across the circuit; no per-frame texture generation or network requests.
@@ -305,51 +306,6 @@ export function circuitTextures(accent: string, palmBreaker = false) {
       ctx.fillRect(random() * 128, random() * 128, 3 + random() * 10, 1);
     }
   });
-  const pad = (boost: boolean) => {
-    const texture = raster(256, 128, (ctx) => {
-      const strip = (
-        color: string,
-        x: number,
-        y: number,
-        width: number,
-        height: number,
-      ) => {
-        ctx.fillStyle = color;
-        ctx.fillRect(x, y, width, height);
-      };
-      strip("#57616b", 0, 0, 256, 128);
-      strip("#252b31", 7, 7, 242, 114);
-      strip("#151c25", 19, 13, 218, 102);
-
-      if (boost) {
-        for (const x of [27, 189]) {
-          strip("#1b5060", x, 18, 40, 92);
-          strip("#63d6df", x + 7, 18, 26, 92);
-          strip("#b4eff0", x + 11, 18, 7, 92);
-        }
-        // Three transverse stator banks widen toward the exit.
-        for (const [x, y, width] of [
-          [74, 30, 108],
-          [83, 58, 90],
-          [92, 86, 72],
-        ]) {
-          strip("#304451", 67, y - 4, 122, 18);
-          strip("#75c3c4", x, y, width, 8);
-        }
-      } else {
-        strip("#70482d", 24, 21, 208, 86);
-        strip("#f3ba71", 24, 24, 208, 23);
-        strip("#d99b58", 24, 81, 208, 21);
-        strip("#251f20", 47, 45, 162, 37);
-        for (const x of [56, 106, 156]) {
-          strip("#3e3530", x, 47, 44, 35);
-          strip("#9a7951", x, 48, 44, 5);
-        }
-      }
-    });
-    texture.magFilter = THREE.LinearFilter;
-    return texture;
-  };
   return {
     concrete,
     rock,
@@ -358,7 +314,7 @@ export function circuitTextures(accent: string, palmBreaker = false) {
     facade,
     paint,
     water,
-    boost: pad(true),
-    arms: pad(false),
+    boost: makePadInlay(true),
+    arms: makePadInlay(false),
   };
 }

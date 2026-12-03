@@ -97,19 +97,20 @@ for (let course = 0; course < TRACKS.length; course++) {
       }
     }
   });
-  test(`${track.config.name}: renderer uses the shared collision silhouette and opaque batches`, () => {
+  test(`${track.config.name}: inlays retain the shared pickup silhouette and travel orientation`, () => {
     const scene = new THREE.Scene();
     buildTrackPads(scene, track, {
       boost: new THREE.Texture(),
       arms: new THREE.Texture(),
     });
-    const vertices = scene.children
-      .filter((mesh) => mesh.name === "track-pads-trim")
-      .reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count, 0);
+    const vertices = scene.children.reduce(
+      (sum, mesh) => sum + mesh.geometry.attributes.position.count,
+      0,
+    );
     assert.equal(
       vertices,
-      pads.reduce((sum, pad) => sum + pickupOutline(pad).length * 6, 0),
-      "paint is limited to the pickup's physical insert, with no approach markings",
+      pads.reduce((sum, pad) => sum + pickupOutline(pad).length * 3, 0),
+      "one artwork surface per pickup, without casings or approach paint",
     );
     for (const pad of pads) {
       const rendered = scene.children.filter(
@@ -159,7 +160,15 @@ for (let course = 0; course < TRACKS.length; course++) {
         );
       }
     }
-    for (const mesh of scene.children) assert(!mesh.material.transparent);
+    for (const { material, renderOrder } of scene.children) {
+      assert(
+        material.transparent && material.depthTest && !material.depthWrite,
+      );
+      assert(
+        renderOrder < 0,
+        "apply the decal before transparent shadows and effects",
+      );
+    }
   });
 }
 
