@@ -125,7 +125,6 @@ test("instance UV uses each rotated building's dimensions, preserving shared pri
 test("all course decks use a diffuse road finish with per-course varied diagonal bank stripes", () => {
   const map = new THREE.Texture();
   const shoulders = new Set(),
-    dividerTints = new Set(),
     apronTints = new Set();
   for (const [index, config] of TRACKS.entries()) {
     const track = makeTrack(index);
@@ -144,7 +143,7 @@ test("all course decks use a diffuse road finish with per-course varied diagonal
       uniforms: {},
     };
     material.onBeforeCompile(compiled, {});
-    const { bankLiveryField, bankLiveryPigment, bankTrimColor, cueAggregate } =
+    const { bankLiveryField, bankLiveryPigment, bankTrimColor } =
       compiled.uniforms;
     shoulders.add(
       bankLiveryField.value.getHexString() +
@@ -153,7 +152,6 @@ test("all course decks use a diffuse road finish with per-course varied diagonal
         "/" +
         bankTrimColor.value.getHexString(),
     );
-    dividerTints.add(cueAggregate.value.getHexString());
     if (compiled.uniforms.jumpAggregate)
       apronTints.add(compiled.uniforms.jumpAggregate.value.getHexString());
     const repeats = track.length / compiled.uniforms.bankLiveryPitch.value;
@@ -173,16 +171,10 @@ test("all course decks use a diffuse road finish with per-course varied diagonal
     "each course has a distinct bank stripe palette while keeping the shared bank profile",
   );
   assert.equal(
-    dividerTints.size,
-    1,
-    "dividers use one road marking across all tracks",
-  );
-  assert.equal(
     apronTints.size,
     1,
     "all actual gaps use the same brighter aggregate",
   );
-  assert.notDeepEqual(dividerTints, apronTints);
 });
 
 test("Palm diagonal stripes compose with independent fork and jump asphalt", () => {

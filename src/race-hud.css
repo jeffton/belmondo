@@ -24,24 +24,16 @@
   font: 700 12px/1.1 var(--interface);
   font-variant-numeric: tabular-nums;
 }
-/* Minimal peripheral nose/horizon brackets only in first-person cockpit view. */
 body[data-view="first-person"] #hud::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(255, 240, 209, 0.34), transparent)
-      calc(50% - 132px) 52% / 44px 2px no-repeat,
-    linear-gradient(270deg, rgba(255, 240, 209, 0.34), transparent)
-      calc(50% + 88px) 52% / 44px 2px no-repeat,
-    linear-gradient(rgba(251, 77, 43, 0.65), rgba(251, 77, 43, 0.65)) center
-      calc(52% + 26px) / 14px 2px no-repeat,
-    radial-gradient(
-      ellipse 78% 68% at 50% 52%,
-      transparent 72%,
-      rgba(10, 16, 24, 0.32) 100%
-    );
+  background: radial-gradient(
+    ellipse 78% 68% at 50% 52%,
+    transparent 72%,
+    rgba(10, 16, 24, 0.32) 100%
+  );
 }
 #hud button {
   pointer-events: auto;

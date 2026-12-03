@@ -16,10 +16,10 @@ interface RoadPaintStyle {
   slant: number;
 }
 
-const bankGraphite = new THREE.Color(0x404449);
-const bankChalk = new THREE.Color(0xdddedb);
-const dividerAggregate = bankChalk.clone().lerp(bankGraphite, 0.19);
-const apronAggregate = bankChalk.clone().lerp(new THREE.Color(0xffffff), 0.47);
+const apronAggregate = new THREE.Color(0xdddedb).lerp(
+  new THREE.Color(0xffffff),
+  0.47,
+);
 
 export const BANK_INLAYS: Record<string, RoadPaintStyle> = {
   "PALM BREAKER": {
@@ -128,8 +128,7 @@ const diagonalLivery = `
 const edgeLighting = `
     float edgeCore = bankBand(upslope, 0.054, 0.133, across);
     float edgeSpill = bankBand(upslope, 0.019, 0.182, across);
-    curbLight = bank * (0.50 * edgeCore + 0.13 * edgeSpill);
-    diffuseColor.rgb = mix(diffuseColor.rgb, bankEdgeLight, curbLight * 0.56);
+    edgePaintLight = bank * (0.50 * edgeCore + 0.13 * edgeSpill);
 `;
 
 function bankLiveryPitch(style: RoadPaintStyle, trackLength: number) {
@@ -138,11 +137,12 @@ function bankLiveryPitch(style: RoadPaintStyle, trackLength: number) {
 
 type Fork = ReturnType<typeof forkCueLayout>;
 
-const forkMask = `
+const forkLighting = `
   float width = min((station - forkCueWindow.x) * forkCueWindow.w / (forkCueWindow.y - forkCueWindow.x),
                     (forkCueWindow.z - station) * forkCueWindow.w / (forkCueWindow.z - forkCueWindow.y));
   float footprint = max(fwidth(vForkDistance) + fwidth(width), 0.00001);
-  cue = max(cue, forkCueOpacity * bankBand(vForkDistance, -max(width,0.0), max(width,0.0), footprint));
+  float cue = forkCueOpacity * bankBand(vForkDistance, -max(width,0.0), max(width,0.0), footprint);
+  edgePaintLight += cue * (1.0 - bank) * mix(0.22, 0.48, retention);
 `;
 
 const jumpMask = `
@@ -162,7 +162,7 @@ function applySurfacePaint(
   const { length } = track;
   const [approach, landing] = getJumpMarkingLayout(track);
   material.customProgramCacheKey = () =>
-    `worn-road-paint-v3:${Boolean(approach)}:${Boolean(fork)}`;
+    `worn-road-paint-v4:${Boolean(approach)}:${Boolean(fork)}`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.bankLiveryField = { value: new THREE.Color(style.field) };
     shader.uniforms.bankLiveryPigment = {
@@ -175,7 +175,6 @@ function applySurfacePaint(
     shader.uniforms.bankLiverySlant = { value: style.slant };
     shader.uniforms.bankLiveryPitch = { value: bankLiveryPitch(style, length) };
     shader.uniforms.bankWearMap = { value: bankPaintWear };
-    shader.uniforms.cueAggregate = { value: dividerAggregate };
     if (approach) {
       shader.uniforms.jumpAggregate = { value: apronAggregate };
       shader.uniforms.jumpAprons = {
@@ -215,7 +214,6 @@ function applySurfacePaint(
     );
     shader.fragmentShader = `
       varying vec4 vBankLivery;
-      uniform vec3 cueAggregate;
       ${approach ? "uniform vec4 jumpAprons; uniform vec3 jumpAggregate;" : ""}
       ${fork ? "varying float vForkDistance; uniform vec4 forkCueWindow; uniform float forkCueOpacity;" : ""}
       uniform sampler2D bankWearMap;
@@ -240,7 +238,7 @@ function applySurfacePaint(
         "#include <color_fragment>",
         `
       #include <color_fragment>
-      float curbLight = 0.0;
+      float edgePaintLight = 0.0;
       {
         float upslope = vBankLivery.x;
         float station = vBankLivery.w;
@@ -250,13 +248,11 @@ function applySurfacePaint(
         diffuseColor.rgb *= 1.0 - toe * bank * 0.22;
         float acrossWear = mix(vBankLivery.z / 15.0, upslope * 0.84 + 0.08, bank);
         float retention = texture2D(bankWearMap, vec2(station / bankWearPeriod + vBankLivery.y * 0.27, acrossWear)).r;
-        float cue = 0.0;
         ${approach ? jumpMask : ""}
-        ${fork ? forkMask : ""}
-        diffuseColor.rgb = mix(diffuseColor.rgb, cueAggregate * sqrt(vColor.rgb),
-                               cue * (1.0 - bank) * mix(0.18, 0.65, retention));
         ${diagonalLivery}
         ${edgeLighting}
+        ${fork ? forkLighting : ""}
+        diffuseColor.rgb = mix(diffuseColor.rgb, bankEdgeLight, edgePaintLight * 0.56);
       }
     `,
       )
@@ -264,7 +260,7 @@ function applySurfacePaint(
         "#include <emissivemap_fragment>",
         `
       #include <emissivemap_fragment>
-      totalEmissiveRadiance += bankEdgeLight * (curbLight * bankEdgeGlow);
+      totalEmissiveRadiance += bankEdgeLight * (edgePaintLight * bankEdgeGlow);
     `,
       );
   };
