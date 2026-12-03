@@ -83,7 +83,9 @@ for (const [index, config] of TRACKS.entries()) {
         shader.uniforms.jumpAprons.value.toArray(),
         getJumpMarkingLayout(track).flatMap(({ start, end }) => [start, end]),
       );
-      const paint = shader.fragmentShader.indexOf("cueAggregate * sqrt");
+      const paint = shader.fragmentShader.indexOf(
+        "diffuseColor.rgb = mix(diffuseColor.rgb, limestone",
+      );
       assert(paint > shader.fragmentShader.indexOf("#include <map_fragment>"));
       assert(
         paint <
