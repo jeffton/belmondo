@@ -163,7 +163,8 @@ for (const [legacyIndex, index] of [
         materials = new Set();
       scene.traverse((o) => {
         if (o.geometry) geometries.add(o.geometry);
-        if (o.material) materials.add(o.material);
+        if (o.material)
+          for (const material of [o.material].flat()) materials.add(material);
         o.dispose?.();
       });
       geometries.forEach((g) => g.dispose());
