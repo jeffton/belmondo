@@ -293,6 +293,35 @@ export function buildMonsoonPumpChamber(
     [quayWidth + 2, 2, quayDepth + 2],
     quayYaw,
   );
+  // Flood Office markings on the upstream wall, above the wet concrete.
+  function marking(
+    kind: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) {
+    const distance = quayDepth / 2 + (kind === "machinery" ? 0.17 : 0.38);
+    site.box(
+      kind,
+      quayCenter
+        .clone()
+        .addScaledVector(quayForward, -distance)
+        .addScaledVector(quayRight, -x)
+        .setY(y),
+      [width, height, 0.28],
+      quayYaw,
+    );
+  }
+  marking("machinery", 0, 23, 110, 23);
+  marking("cap", -31, 23, 4, 17);
+  marking("cap", -35, 29.5, 4, 4);
+  for (const height of [16.5, 23, 29.5]) marking("cap", -18, height, 13, 4);
+  marking("cap", -13.5, 26.25, 4, 2.5);
+  marking("cap", -22.5, 19.75, 4, 2.5);
+  for (let i = 0; i < 3; i++) {
+    marking("gate", 18 + i * 5, 29 - i * 6, 39, 2.5);
+  }
   site.root.userData.quay = {
     center: quayCenter,
     forward: quayForward,

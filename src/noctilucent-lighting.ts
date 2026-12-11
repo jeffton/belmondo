@@ -145,7 +145,7 @@ const mounts: readonly Mount[] = [
     kind: "outrigger",
     height: 6.8,
     reach: 1.4,
-    color: 0xa5dcff,
+    color: 0xbee0f6,
     optics: [[-12, -0.12, 10, 29, 0.095]],
   },
   {

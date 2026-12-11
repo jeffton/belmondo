@@ -300,7 +300,8 @@ function nightShiningClouds(u: number) {
     [
       crest + streak,
       0.045 + 0.019 * Math.cos(9 * x + 1),
-      0.67 + 0.15 * Math.sin(28 * x),
+      (0.56 + 0.21 * Math.sin(22 * x)) *
+        smooth(0.01, 0.17, Math.abs(x - 0.055)),
     ],
     [
       crest - 0.037 + 0.022 * Math.cos(19 * x) + streak,
@@ -315,7 +316,7 @@ function nightShiningClouds(u: number) {
     [
       0.225 + 0.08 * x - 0.04 * Math.sin(4 * x - 1) + ripples * 0.52,
       0.036,
-      0.58 * smooth(-0.4, 0.23, x),
+      0.52 * smooth(0.01, 0.34, x),
     ],
     [
       0.19 - 0.04 * x + 0.021 * Math.sin(9 * x),

@@ -41,33 +41,34 @@ export function buildLowtide(parent: THREE.Object3D, track: Track) {
         );
       }
       tier([6, -2, 26], [8, 3, 29], ink, teal);
-      tier([8, 3, 29], [9.4, 9, 31], teal, ink);
-      tier([9.4, 9, 31], [10.5, 16, 34], red, 0xe12d1d);
-      tier([10.5, 16, 34], [8.8, 17, 26], cream, ivory);
-      tier([8.8, 17, 26], [8.8, 18, 23], cream, ivory);
-      tier([8.8, 18, 23], [7.4, 24, 19], ink, teal);
-      for (const z of [4, 10, 16, 21])
+      tier([8, 3, 29], [9.4, 10, 29], teal, ink);
+      tier([9.4, 10, 29], [10.5, 16, 33], red, 0xb6252f);
+      tier([10.5, 16, 33], [10.6, 18, 36], 0xf85135, red);
+      tier([10.6, 18, 36], [8.8, 18.1, 23], 0xba3526, 0xb52525);
+      tier([8.8, 18.1, 23], [8.8, 20, 22], cream, ivory);
+      tier([8.8, 20, 22], [7.4, 26, 19], ink, teal);
+      for (const z of [4, 12, 20])
         face(
-          p(8.95, 18, z),
-          p(8.95, 18, z - 1.2),
-          p(7.55, 24, z - 3.6),
-          p(7.55, 24, z - 2.4),
+          p(8.95, 20, z),
+          p(8.95, 20, z - 1.5),
+          p(7.55, 26, z - 3.9),
+          p(7.55, 26, z - 2.4),
           cream,
         );
-      tier([7.4, 24, 19], [7.9, 25.5, 20], cream, ivory);
-      const roof = p(7.9, 25.5, 20);
-      face(p(0, 25.5, 0), p(7.9, 25.5, 0), roof, p(0, 25.5, 20), ivory);
+      tier([7.4, 26, 19], [7.9, 27.5, 20], cream, ivory);
+      const roof = p(7.9, 27.5, 20);
+      face(p(0, 27.5, 0), p(7.9, 27.5, 0), roof, p(0, 27.5, 20), ivory);
       face(
-        p(0, 25.5, 20),
+        p(0, 27.5, 20),
         roof,
-        p(7.9 * 0.47, 25.5, 26),
-        p(0, 25.5, 26),
+        p(7.9 * 0.47, 27.5, 26),
+        p(0, 27.5, 26),
         ivory,
       );
-      tier([2.4, 25.5, 1.8], [2, 29.5, 0.8], cream, 0xeab072);
-      tier([2, 29.5, 0.8], [2, 31, 0.8], red, red);
-      face(p(0, 31, 0), p(2, 31, 0), p(2, 31, 0.8), p(0, 31, 0.8), ink);
-      face(p(0, 31, 0.8), p(2, 31, 0.8), p(0.94, 31, 6.8), p(0, 31, 6.8), ink);
+      tier([2.4, 27.5, 1.8], [2, 31.5, 0.8], cream, 0xeab072);
+      tier([2, 31.5, 0.8], [2, 33, 0.8], red, red);
+      face(p(0, 33, 0), p(2, 33, 0), p(2, 33, 0.8), p(0, 33, 0.8), ink);
+      face(p(0, 33, 0.8), p(2, 33, 0.8), p(0.94, 33, 6.8), p(0, 33, 6.8), ink);
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -82,16 +83,16 @@ export function buildLowtide(parent: THREE.Object3D, track: Track) {
   );
   ferry.name = "lowtide";
   parent.add(ferry);
-  const channel = track.frame(0.397 * track.length);
+  const channel = track.frame(0.398 * track.length);
   const center = channel.p
     .clone()
-    .addScaledVector(channel.right, 70)
+    .addScaledVector(channel.right, 76)
     .setY(channel.p.y - 7);
-  const crossing = new THREE.Vector3(0.53, 0, 0.85).normalize();
+  const crossing = new THREE.Vector3(0.45, 0, 0.89).normalize();
   ferry.rotation.y = Math.atan2(crossing.x, crossing.z);
   return (time: number) => {
     const phase = time * 0.24;
-    ferry.position.copy(center).addScaledVector(crossing, 18 * Math.sin(phase));
+    ferry.position.copy(center).addScaledVector(crossing, 13 * Math.sin(phase));
     ferry.position.y += 0.16 * Math.sin(time * 1.25);
   };
 }
