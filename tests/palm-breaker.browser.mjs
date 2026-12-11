@@ -87,7 +87,7 @@ try {
         ...world.renderer.info.render,
       };
     };
-    window.startFlight = () => {
+    window.startFlight = (speedClass, baseline) => {
       world.resize();
       world.setView("chase");
       world.camera.up.set(0, 1, 0);
@@ -95,7 +95,7 @@ try {
         track,
         0,
         "trial",
-        0,
+        speedClass,
         world.environment.terrain.simulation,
       );
       flight.countdown = 0;
@@ -110,7 +110,10 @@ try {
       ) {
         const before = flight.player.contactS;
         for (let i = 0; i < 4; i++) {
-          flight.update(1 / 120, playerPilot(track, flight.player, 0, 0));
+          flight.update(
+            1 / 120,
+            playerPilot(track, flight.player, 0, speedClass),
+          );
           if (flight.player.recoveredThisStep)
             throw Error("Runway approach recovery");
         }
@@ -122,7 +125,9 @@ try {
       flight.fire(flight.player);
       let airborne = false;
       let absentDeck = false;
-      window.advanceFlight = (mark, baseline = false) => {
+      const jet = baseline ? null : world.scene.getObjectByName("coral-air");
+      const approachHeight = jet?.position.y;
+      window.advanceFlight = (mark) => {
         for (let step = 0; step < 720; step++) {
           const grounded = flight.player.grounded;
           for (let i = 0; i < 4; i++)
@@ -139,6 +144,9 @@ try {
           }
           world.draw(flight, 1 / 30);
           const status = {
+            approachHeight,
+            height: jet?.position.y,
+            pitch: jet?.rotation.x,
             airborne,
             absentDeck,
             landed: airborne && !grounded && flight.player.grounded,
@@ -149,7 +157,7 @@ try {
           };
           if (mark === "liner" && status.u >= 0.824) {
             if (baseline) return status;
-            const liner = world.scene.getObjectByName("coral-air");
+            const liner = jet;
             const point = new THREE.Vector3();
             const projection = new THREE.Box3();
             const hull = liner.geometry.getAttribute("position");
@@ -201,18 +209,22 @@ try {
         .locator("canvas")
         .screenshot({ path: `${out}/${name}-${zone}.png` });
     }
-    await page.evaluate(() => window.startFlight());
+    const speedClass = name === "desktop" ? 0 : 3;
+    await page.evaluate(
+      ({ speedClass, baseline }) => window.startFlight(speedClass, baseline),
+      { speedClass, baseline: Boolean(process.env.BASELINE) },
+    );
     const air = await page.evaluate(() => window.advanceFlight("air"));
     expect(air.absentDeck).toBe(true);
     await page
       .locator("canvas")
       .screenshot({ path: `${out}/${name}-airborne.png` });
-    const liner = await page.evaluate(
-      (baseline) => window.advanceFlight("liner", baseline),
-      Boolean(process.env.BASELINE),
-    );
+    const liner = await page.evaluate(() => window.advanceFlight("liner"));
     expect(liner.absentDeck).toBe(true);
     if (!process.env.BASELINE) {
+      expect(air.height).toBeGreaterThan(air.approachHeight);
+      expect(liner.height).toBeGreaterThan(air.height);
+      expect(liner.pitch).toBeLessThan(air.pitch);
       const [low, high] = liner.bounds;
       expect(low[1]).toBeGreaterThan(0);
       expect(high[1]).toBeLessThan(1);
@@ -227,7 +239,7 @@ try {
     expect(landing.landed).toBe(true);
     expect(landing.shield).toBe(100);
     expect(landing.u).toBeLessThan(0.9);
-    rows.push({ viewport: name, air, liner, landing });
+    rows.push({ viewport: name, speedClass, air, liner, landing });
   }
   expect(errors).toEqual([]);
 } finally {

@@ -323,7 +323,7 @@ export function buildCoastSolarPlaces(
         // Keep the launch lane open all the way to the terminal. The fins sit
         // below deck level, clear of the departing liner's wing tips.
         box(0, 1, 0, s.width, 2, 78, "panel");
-        box(6, 2.2, 0, 7, 0.4, 78, "roof");
+        box(8, 2.2, 0, 7, 0.4, 78, "roof");
         box(-17, 2.35, 0, 2, 0.7, 78, "accent");
         for (const z of [-18, 12]) box(-16, -5, z, 5, 11, 6, "panel");
         continue;

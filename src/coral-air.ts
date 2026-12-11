@@ -199,25 +199,25 @@ function ramp(distance: number, length: number) {
 }
 
 function fly(liner: THREE.Mesh, seconds: number) {
-  const z = -75 + 110 * ramp(seconds, 1.96);
-  const lift = z + 75;
-  const level = z + 18;
-  const inbound = z + 14;
-  const outbound = z - 188;
+  const run = 110 * ramp(seconds, 1.96);
+  const lift = run - 62;
+  const level = run - 223;
+  const inbound = run - 126;
+  const outbound = run - 267;
   const climb =
-    0.43 * THREE.MathUtils.clamp((lift - 24) / 84, 0, 1) -
-    0.18 * THREE.MathUtils.clamp(outbound / 160, 0, 1);
-  const bank = THREE.MathUtils.clamp(inbound / 110, 0, 1);
+    0.5 * THREE.MathUtils.clamp((run - 107) / 131, 0, 1) -
+    0.25 * THREE.MathUtils.clamp((run - 250) / 120, 0, 1);
+  const bank = THREE.MathUtils.clamp(inbound / 100, 0, 1);
   const turn = THREE.MathUtils.clamp(outbound / 218, 0, 1);
   liner.position.set(
-    74 - 0.46 * ramp(inbound, 110) + 1.12 * ramp(outbound, 218),
-    107 + 0.48 * ramp(lift, 84) - 0.28 * ramp(level, 120),
-    z,
+    76 - 0.62 * ramp(inbound, 100) + 1.28 * ramp(outbound, 218),
+    107 + 0.56 * ramp(lift, 142) - 0.33 * ramp(level, 125),
+    run - 47,
   );
   liner.rotation.set(
     -Math.atan(climb),
-    Math.atan(-0.46 * bank + 1.12 * turn),
-    0.21 * Math.sin(Math.PI * THREE.MathUtils.clamp((z - 68) / 156, 0, 1)) -
+    Math.atan(-0.62 * bank + 1.28 * turn),
+    0.16 * Math.sin(Math.PI * THREE.MathUtils.clamp((run - 180) / 116, 0, 1)) -
       0.57 * Math.sin(Math.PI * turn),
     "YXZ",
   );
