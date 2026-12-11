@@ -34,6 +34,40 @@ export function buildFaultlineEnvironment(
     map: naturalMap,
     flatShading: true,
   });
+  groundMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = (
+      "varying vec4 vQuarry;\n" + shader.vertexShader
+    ).replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\n vQuarry = vec4(position, abs(normal.y));",
+    );
+    shader.fragmentShader = (
+      "varying vec4 vQuarry;\n" + shader.fragmentShader
+    ).replace(
+      "#include <color_fragment>",
+      `
+        #include <color_fragment>
+        float cut = 1.0 - smoothstep(0.55, 0.88, vQuarry.w);
+        float block = vQuarry.z + vQuarry.x * 0.43 > 180.0 ? 1.0 :
+                      vQuarry.x - vQuarry.z * 0.28 < -420.0 ? -1.0 : 0.0;
+        float bed=vQuarry.y+(0.08+block*.055)*vQuarry.x+46.0*block;
+        float slip=dot(vQuarry.xz,vec2(.65,-.76))-1485.0;
+        float fold=9.0*sin(dot(vQuarry.xz,vec2(.008,.004)));
+        bed+=fold+26.0*smoothstep(-1.,1.,slip);
+        float edge=max(0.48,fwidth(bed)*0.6);
+        vec3 beds = mix(vec3(.31,.155,.083),vec3(.081,.109,.13),smoothstep(12.-edge,12.+edge,bed));
+        beds=mix(beds,vec3(.51,.265,.133),smoothstep(94.-edge,94.+edge,bed));
+        beds=mix(beds,vec3(.64,.496,.29),smoothstep(115.-edge,115.+edge,bed));
+        beds=mix(beds,vec3(.118,.132,.142),smoothstep(121.-edge,121.+edge,bed));
+        beds=mix(beds,vec3(.34,.155,.093),smoothstep(137.-edge,137.+edge,bed));
+        beds=mix(beds,vec3(.215,.12,.105),smoothstep(162.-edge,162.+edge,bed));
+        beds=mix(beds,vec3(.68,.46,.25),smoothstep(169.-edge,169.+edge,bed));
+        beds=mix(beds,vec3(.43,.227,.122),smoothstep(183.-edge,183.+edge,bed));
+        beds=mix(beds,vec3(.68,.474,.283),smoothstep(225.-edge,225.+edge,bed));
+        diffuseColor.rgb=mix(diffuseColor.rgb,beds,cut*.86);
+      `,
+    );
+  };
   const surface = new THREE.Group();
   surface.name = "terrain-surface";
   for (const geometry of terrain.geometries)

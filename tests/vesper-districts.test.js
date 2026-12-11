@@ -94,6 +94,28 @@ test("Vesper commuter movement stays inside checked lanes and all tram piers cle
     { terrain, heightAt: terrain.heightAt },
   );
   const root = scene.getObjectByName("metropolis-districts");
+  const sign = root.getObjectByName("yuzu-citrus-fizz");
+  sign.updateWorldMatrix(true, false);
+  const position = sign.geometry.attributes.position;
+  const vertices = Array.from({ length: position.count }, (_, i) =>
+    new THREE.Vector3()
+      .fromBufferAttribute(position, i)
+      .applyMatrix4(sign.matrixWorld),
+  );
+  assert(
+    root.userData.volumes.some((v) =>
+      vertices.every((p) => {
+        const d = p.clone().sub(v.center);
+        return (
+          Math.abs(d.dot(v.right)) <= v.width / 2 &&
+          Math.abs(d.dot(v.forward)) <= v.depth / 2 &&
+          p.y >= v.bottom &&
+          p.y <= v.top
+        );
+      }),
+    ),
+    "Yuzu stays inside the freight tower's checked footprint",
+  );
   const lanes = root.userData.trafficLanes;
   assert.equal(
     lanes.length,

@@ -2,6 +2,7 @@ import type { Track, TrackFrame } from "./track.ts";
 import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
+import { buildYuzuSign } from "./vesper-yuzu.ts";
 import { buildVesperInterchange } from "./vesper-interchange.ts";
 import { buildVesperPodium } from "./vesper-podium.ts";
 import { applyArchitectureInstanceUV } from "./architecture-uv.ts";
@@ -91,6 +92,8 @@ export function buildMetropolis(
     clearsMetropolisRoad,
   );
   const { volumes } = architecture;
+  const tower = volumes.find((v) => v.side === 1 && v.u > 0.84 && v.u < 0.845)!;
+  buildYuzuSign(root, tower, box);
   const traffic = buildVesperTraffic(root, architecture, box);
 
   const { arcadeParts, program } = buildVesperInterchange(
