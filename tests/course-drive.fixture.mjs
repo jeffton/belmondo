@@ -55,11 +55,6 @@ export async function initializeCourseDrive(options) {
   const trackIndex = namedIndex("course", course, TRACKS, TRACK_INDEX);
   const craftIndex = namedIndex("craft", craft, CRAFT);
   const classIndex = namedIndex("class", speedClass, SPEED_CLASSES);
-  let seed = 120158;
-  Math.random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
   const track = makeTrack(trackIndex);
   const assets = new Set();
   const loaded = new Promise((resolve, reject) => {
@@ -204,6 +199,20 @@ export async function initializeCourseDrive(options) {
   }
   const events = [];
   const pending = [];
+  let burstSeed = 120158;
+  function burstRandom() {
+    burstSeed = (Math.imul(burstSeed, 1664525) + 1013904223) >>> 0;
+    return burstSeed / 4294967296;
+  }
+  function burst({ kind, text }) {
+    const random = Math.random;
+    Math.random = burstRandom;
+    try {
+      world.burst(player, kind, text);
+    } finally {
+      Math.random = random;
+    }
+  }
   renderer.render = (...args) => {
     if (!gpuDraw) return;
     gpuDraws++;
@@ -469,8 +478,7 @@ export async function initializeCourseDrive(options) {
               : null;
       if (steps % 2 !== 0 && !error) continue;
       for (const event of pending.splice(0))
-        if (["hit", "scrape", "land"].includes(event.kind))
-          world.burst(player, event.kind, event.text);
+        if (["hit", "scrape", "land"].includes(event.kind)) burst(event);
       const frame = sample();
       draw(
         steps % 2 === 0 ? 1 / 60 : 1 / 120,
