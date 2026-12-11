@@ -2,6 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { collectCraftResources } from "../src/craft.ts";
+import { makeTrack, TRACK_INDEX } from "../src/track.ts";
+import {
+  buildNoctilucentLighting,
+  noctilucentLightingPlan,
+} from "../src/noctilucent-lighting.ts";
 import { World } from "../src/world.ts";
 
 function attachedResources(scene) {
@@ -29,6 +34,7 @@ test("grid switches retire projection buffers but retain hulls and masks until c
   );
   const world = Object.create(World.prototype);
   Object.assign(world, {
+    lighting: { projectorWash: null },
     ships: [],
     sparkData: [],
     weaponEffects: { reset() {} },
@@ -112,5 +118,53 @@ test("grid switches retire projection buffers but retain hulls and masks until c
     };
     collectCraftResources(world.scene, released);
     assert(values(released).length === 0);
+  }
+});
+
+test("projector paint follows a single racer, releases on restart and leaves the atlas shared", (t) => {
+  t.mock.method(
+    THREE.TextureLoader.prototype,
+    "load",
+    () => new THREE.Texture(),
+  );
+  const track = makeTrack(TRACK_INDEX.NOCTILUCENT);
+  const scene = new THREE.Scene();
+  const world = Object.assign(Object.create(World.prototype), {
+    scene,
+    lighting: { projectorWash: buildNoctilucentLighting(scene, track) },
+    ships: [],
+    sparkData: [],
+    weaponEffects: { reset() {} },
+    impactSparks: { reset() {} },
+  });
+  const pair = { racers: [{ craft: 0 }, { craft: 0 }] };
+  const teams = [{ color: 0xe95a42 }];
+  world.setupRacers(pair, teams);
+  const [a, b] = world.ships;
+  const { aimPoint } = noctilucentLightingPlan(track)[0].heads[0];
+  const paints = ["core", "accent"].map((name) => ({
+    own: a.getObjectByName(name).material,
+    other: b.getObjectByName(name).material,
+  }));
+  a.userData.paint.update(aimPoint);
+  for (const { own, other } of paints) {
+    assert.equal(own.map, other.map);
+    assert(own.color.r > other.color.r);
+  }
+  a.userData.paint.update(aimPoint.clone().setY(1000));
+  const counts = new Map();
+  for (const { own, other } of paints) {
+    assert(own.color.equals(other.color));
+    for (const m of [own, other, own.map]) {
+      if (counts.has(m)) continue;
+      counts.set(m, 0);
+      m.addEventListener("dispose", () => counts.set(m, counts.get(m) + 1));
+    }
+  }
+  world.setupRacers(pair, teams);
+  for (const { own, other } of paints) {
+    assert.equal(counts.get(own), 1);
+    assert.equal(counts.get(other), 1);
+    assert.equal(counts.get(own.map), 0);
   }
 });

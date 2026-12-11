@@ -145,8 +145,8 @@ const mounts: readonly Mount[] = [
     kind: "outrigger",
     height: 6.8,
     reach: 1.4,
-    color: 0xffc99b,
-    optics: [[-12, -0.12, 12, 33, 0.095]],
+    color: 0xa5dcff,
+    optics: [[-12, -0.12, 10, 29, 0.095]],
   },
   {
     district: "downhill-service",

@@ -64,11 +64,7 @@ import { buildVegetation } from "./vegetation.ts";
 import { buildTrackAdvertising } from "./advertising.ts";
 import { buildCourseGraphics } from "./course-graphics.ts";
 import { CraftTrails } from "./craft-trails.ts";
-import {
-  createCraft,
-  collectCraftResources,
-  releaseCraftShadow,
-} from "./craft.ts";
+import { createCraft, collectCraftResources, releaseCraft } from "./craft.ts";
 import { buildFlagship, loadFlagshipAssets } from "./flagship.ts";
 import { buildPalmBreakerAirport } from "./palm-breaker-airport.ts";
 import { buildCoralAir } from "./coral-air.ts";
@@ -352,7 +348,7 @@ export class World {
     this.scene.add(mesh);
   }
   makeShip(color: THREE.ColorRepresentation, variant = 0) {
-    return createCraft(this.scene, color, variant);
+    return createCraft(this.scene, color, variant, this.lighting.projectorWash);
   }
   setupRacers(
     race: Race,
@@ -363,7 +359,7 @@ export class World {
     this.impactSparks.reset();
     for (const ship of this.ships) {
       this.scene.remove(ship, ship.userData.shadow, ship.userData.shield);
-      releaseCraftShadow(this.scene, ship);
+      releaseCraft(this.scene, ship);
     }
     for (const particle of this.sparkData) particle.life = 0;
     this.cameraForward = null;
@@ -554,6 +550,7 @@ export class World {
       ship.userData.updateExhaust(r.speed, r.boost, this.time);
       const projection = ship.userData.shadowProjection;
       if (ship.visible) {
+        ship.userData.paint?.update(ship.position);
         projection.update(
           getRoadSurface(track),
           r.position,

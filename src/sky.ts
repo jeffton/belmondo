@@ -280,6 +280,73 @@ function coralClouds(u: number) {
   };
 }
 
+function nightShiningClouds(u: number) {
+  const x = (u - 0.64) * 5;
+  const dusk = 1 - smooth(0.08, 1.14, Math.abs(x));
+  const ripples = 0.012 * Math.sin(17 * x) + 0.006 * Math.cos(37 * x - 0.8);
+  const crest = 0.31 + 0.13 * x + 0.056 * Math.cos(5 * x + 2) + ripples;
+  const streak = 0.008 * Math.sin(43 * x) + 0.004 * Math.sin(89 * x);
+  const veils = [
+    [
+      crest + 0.15 - 0.19 * x,
+      0.043,
+      0.48 * (1 - smooth(0.05, 0.62, Math.abs(x + 0.29))),
+    ],
+    [
+      crest + 0.054 + 0.015 * Math.sin(23 * x),
+      0.019,
+      0.56 * (1 - smooth(0.06, 0.5, Math.abs(x + 0.13))),
+    ],
+    [
+      crest + streak,
+      0.045 + 0.019 * Math.cos(9 * x + 1),
+      0.67 + 0.15 * Math.sin(28 * x),
+    ],
+    [
+      crest - 0.037 + 0.022 * Math.cos(19 * x) + streak,
+      0.013,
+      0.42 * (1 - smooth(0.06, 0.41, Math.abs(x - 0.33))),
+    ],
+    [
+      crest + 0.012 + 0.013 * Math.sin(18 * x) - streak,
+      0.012,
+      0.46 * (1 - smooth(0.04, 0.52, Math.abs(x + 0.06))),
+    ],
+    [
+      0.225 + 0.08 * x - 0.04 * Math.sin(4 * x - 1) + ripples * 0.52,
+      0.036,
+      0.58 * smooth(-0.4, 0.23, x),
+    ],
+    [
+      0.19 - 0.04 * x + 0.021 * Math.sin(9 * x),
+      0.015,
+      0.53 * (1 - smooth(0.02, 0.45, Math.abs(x + 0.3))),
+    ],
+  ];
+  return (pixel: number[], latitude: number) => {
+    const horizon =
+      smooth(0.015, 0.103, latitude) * (1 - smooth(0.103, 0.23, latitude));
+    const twilight = blend(
+      pixel,
+      [37, 58, 112],
+      dusk * (1 - smooth(0.32, 0.72, latitude)),
+    );
+    let color = blend(twilight, [239, 134, 119], 0.76 * dusk * horizon);
+    for (const [center, width, weight] of veils) {
+      const h = (latitude - center) / width;
+      if (h < -1 || h > 1) continue;
+      const sheen = smooth(-1, -0.65, h) * (1 - smooth(-0.64, 1, h));
+      const ice = blend(
+        [71, 143, 194],
+        [177, 225, 251],
+        1 - smooth(-0.76, -0.32, h),
+      );
+      color = blend(color, ice, sheen * dusk * weight);
+    }
+    return color;
+  };
+}
+
 /** Original full-sphere matte painting; rows run south-to-north for DataTexture. */
 export function paintSky(
   config: { name: string; biome?: string; sky: THREE.ColorRepresentation },
@@ -322,10 +389,12 @@ export function paintSky(
     const u = x / (width - 1),
       angle = (u - 0.5) * TAU;
     const sunDistance = distance(angle, sunAngle);
-    const sunset =
+    const cloudscape =
       config.name === "PALM BREAKER" && u > 0.28 && u < 0.79
         ? coralClouds(u)
-        : null;
+        : config.name === "NOCTILUCENT" && u > 0.41 && u < 0.87
+          ? nightShiningClouds(u)
+          : null;
     // The existing depth-tested celestial body stays in a clear sky pocket.
     // Painted mountains cannot pretend to occlude a foreground sun/moon mesh.
     const pocket = 1 - smooth(0.13, 0.32, sunDistance);
@@ -362,7 +431,7 @@ export function paintSky(
             -((sunDistance / 0.65) ** 2 + ((latitude - sunHeight) / 0.2) ** 2),
           ) * glowStrength;
         if (glow) pixel = blend(pixel, glowColor, glow);
-        if (sunset && latitude < 0.54) pixel = sunset(pixel, latitude);
+        if (cloudscape && latitude < 0.75) pixel = cloudscape(pixel, latitude);
         if (
           story.plume &&
           latitude > story.plume.base &&

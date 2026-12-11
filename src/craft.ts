@@ -23,7 +23,10 @@ type Airframe = {
   engineWidth: number;
 };
 
+type ProjectorWash = (point: THREE.Vector3, light: THREE.Color) => void;
+
 export interface CraftUserData {
+  paint?: ReturnType<typeof illuminatedPaint>;
   variant?: number;
   shield: THREE.Mesh<THREE.SphereGeometry, THREE.MeshPhongMaterial>;
   shadow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -800,8 +803,34 @@ export function collectCraftResources(
   resources.delete(scene);
 }
 
-/** Grid switches retire per-racer projection buffers, retaining shared masks. */
-export function releaseCraftShadow(scene: THREE.Object3D, craft: Craft): void {
+function illuminatedPaint(
+  base: THREE.MeshPhongMaterial,
+  team: THREE.MeshPhongMaterial,
+  sample: ProjectorWash,
+) {
+  const skin = base.clone();
+  const livery = team.clone();
+  const gain = new THREE.Color();
+  return {
+    skin,
+    livery,
+    update(position: THREE.Vector3) {
+      sample(position, gain.setRGB(0, 0, 0));
+      // Catch the bright cores without bleaching team colours in the penumbra.
+      gain.multiply(gain).multiplyScalar(13).addScalar(1);
+      skin.color.copy(base.color).multiply(gain);
+      livery.color.copy(team.color).multiply(gain);
+    },
+    dispose() {
+      skin.dispose();
+      livery.dispose();
+    },
+  };
+}
+
+/** Grid switches retire individual paint and projections, retaining shared maps and hulls. */
+export function releaseCraft(scene: THREE.Object3D, craft: Craft): void {
+  craft.userData.paint?.dispose();
   const projection = craft.userData.shadowProjection;
   resources.get(scene)!.shadows.delete(projection);
   projection.dispose();
@@ -811,6 +840,7 @@ export function createCraft(
   scene: THREE.Object3D,
   color: THREE.ColorRepresentation,
   variant = 0,
+  projectorWash?: ProjectorWash | null,
 ): Craft {
   let shared = resources.get(scene);
   if (!shared) {
@@ -873,12 +903,21 @@ export function createCraft(
   const craft = new THREE.Group() as Craft;
   craft.name = AIRFRAMES[variant].name;
   craft.userData.variant = variant;
+  let skin = shared.skinMaterial;
+  if (projectorWash) {
+    const paint = illuminatedPaint(skin, livery, projectorWash);
+    craft.userData.paint = paint;
+    skin = paint.skin;
+    livery = paint.livery;
+  }
   for (const name of ["core", "mechanical", "canopy"] as const) {
-    const mesh = new THREE.Mesh(hull[name], shared.skinMaterial);
+    const mesh = new THREE.Mesh(hull[name], skin);
     mesh.name = name;
     craft.add(mesh);
   }
-  craft.add(new THREE.Mesh(hull.accent, livery));
+  const accent = new THREE.Mesh(hull.accent, livery);
+  accent.name = "accent";
+  craft.add(accent);
   const flames: THREE.Mesh[] = [];
   const flares: THREE.Mesh[] = [];
   for (const side of [-1, 1]) {
