@@ -101,17 +101,17 @@ try {
     {
       u: 0.102,
       name: "ash-crown",
-      clip: { x: 405, y: 69, width: 90, height: 99 },
+      clip: { x: 455, y: 40, width: 90, height: 99 },
     },
     {
       u: 0.522,
       name: "caldera-furnace",
-      clip: { x: 155, y: 0, width: 135, height: 100 },
+      clip: { x: 295, y: 36, width: 135, height: 100 },
     },
     {
       u: 0.708,
       name: "sulfur-sisters",
-      clip: { x: 310, y: 36, width: 90, height: 110 },
+      clip: { x: 400, y: 53, width: 90, height: 110 },
     },
   ];
   for (const quality of ["retro", "clean"]) {
