@@ -33,6 +33,7 @@ export function createOceanGeometry(shore?: (x: number, z: number) => number) {
     const deep = new THREE.Color(0x2b91ad);
     const shelf = new THREE.Color(0x55d9c0);
     const tint = new THREE.Color();
+    const lagoon = new THREE.Color(0.17, 3.3, 3.25);
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i);
       const z = -position.getY(i);
@@ -40,6 +41,11 @@ export function createOceanGeometry(shore?: (x: number, z: number) => number) {
       const shoal = 1 - THREE.MathUtils.smoothstep(depth, 1.5, 25);
       const ripples = 0.045 * Math.sin(x * 0.017 + z * 0.005);
       tint.copy(deep).lerp(shelf, Math.min(1, shoal * (0.76 + ripples)));
+      const bay = Math.hypot((x + 760) / 830, (z + 1190) / 500);
+      tint.lerp(
+        lagoon,
+        (1 - THREE.MathUtils.smoothstep(bay, 0.23, 1)) * (0.88 + ripples),
+      );
       color.setXYZ(i, tint.r, tint.g, tint.b);
     }
     geometry.setAttribute("color", color);

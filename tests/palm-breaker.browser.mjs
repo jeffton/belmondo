@@ -30,13 +30,19 @@ try {
     const threeURL = source.match(
       /from\s+["']([^"']*\/three\.js[^"']*)["']/,
     )[1];
-    const [THREE, { World }, { Race, CRAFT }, { makeTrack, TRACK_INDEX }] =
-      await Promise.all([
-        import(threeURL),
-        import("/src/world.ts"),
-        import("/src/race.ts"),
-        import("/src/track.ts"),
-      ]);
+    const [
+      THREE,
+      { World },
+      { Race, CRAFT },
+      { makeTrack, TRACK_INDEX },
+      { playerPilot },
+    ] = await Promise.all([
+      import(threeURL),
+      import("/src/world.ts"),
+      import("/src/race.ts"),
+      import("/src/track.ts"),
+      import("/tests/helpers/player-pilot.js"),
+    ]);
     const loaded = new Promise((resolve, reject) => {
       THREE.DefaultLoadingManager.onError = (url) => reject(new Error(url));
       THREE.DefaultLoadingManager.onLoad = resolve;
@@ -93,15 +99,30 @@ try {
         world.environment.terrain.simulation,
       );
       flight.countdown = 0;
-      const s = (track.config.jump - 0.018) * track.length;
-      position(flight.player, s, 0, CRAFT[0].speed * flight.classSpec.pace);
+      const s = 0.75 * track.length;
+      position(flight.player, s, 0, 145 * flight.classSpec.pace);
       flight.player.gate = Math.floor((s / track.length) * 32) + 1;
+      flight.player.checkpoint = { s, branch: 0, gate: flight.player.gate };
+      world.setupRacers(flight, CRAFT);
+      while (
+        flight.player.contactS <
+        (track.config.jump - 0.018) * track.length
+      ) {
+        const before = flight.player.contactS;
+        for (let i = 0; i < 4; i++) {
+          flight.update(1 / 120, playerPilot(track, flight.player, 0, 0));
+          if (flight.player.recoveredThisStep)
+            throw Error("Runway approach recovery");
+        }
+        if (flight.player.contactS <= before)
+          throw Error("Runway approach stalled");
+        world.draw(flight, 1 / 30);
+      }
       flight.player.weapon = "TURBO";
       flight.fire(flight.player);
-      world.setupRacers(flight, CRAFT);
       let airborne = false;
       let absentDeck = false;
-      window.advanceFlight = (mark) => {
+      window.advanceFlight = (mark, baseline = false) => {
         for (let step = 0; step < 720; step++) {
           const grounded = flight.player.grounded;
           for (let i = 0; i < 4; i++)
@@ -126,6 +147,24 @@ try {
             calls: world.renderer.info.render.calls,
             triangles: world.renderer.info.render.triangles,
           };
+          if (mark === "liner" && status.u >= 0.824) {
+            if (baseline) return status;
+            const liner = world.scene.getObjectByName("coral-air");
+            const point = new THREE.Vector3();
+            const projection = new THREE.Box3();
+            const hull = liner.geometry.getAttribute("position");
+            for (let j = 0; j < hull.count; j++) {
+              point
+                .fromBufferAttribute(hull, j)
+                .applyMatrix4(liner.matrixWorld)
+                .project(world.camera);
+              projection.expandByPoint(point);
+            }
+            return {
+              ...status,
+              bounds: [projection.min.toArray(), projection.max.toArray()],
+            };
+          }
           if (
             mark === "air"
               ? absentDeck && !flight.player.grounded
@@ -168,11 +207,27 @@ try {
     await page
       .locator("canvas")
       .screenshot({ path: `${out}/${name}-airborne.png` });
+    const liner = await page.evaluate(
+      (baseline) => window.advanceFlight("liner", baseline),
+      Boolean(process.env.BASELINE),
+    );
+    expect(liner.absentDeck).toBe(true);
+    if (!process.env.BASELINE) {
+      const [low, high] = liner.bounds;
+      expect(low[1]).toBeGreaterThan(0);
+      expect(high[1]).toBeLessThan(1);
+      expect(low[2]).toBeGreaterThan(-1);
+      expect(high[2]).toBeLessThan(1);
+      expect(Math.min(1, high[0]) - Math.max(-1, low[0])).toBeGreaterThan(0.3);
+    }
+    await page
+      .locator("canvas")
+      .screenshot({ path: `${out}/${name}-coral-air.png` });
     const landing = await page.evaluate(() => window.advanceFlight("landing"));
     expect(landing.landed).toBe(true);
     expect(landing.shield).toBe(100);
     expect(landing.u).toBeLessThan(0.9);
-    rows.push({ viewport: name, air, landing });
+    rows.push({ viewport: name, air, liner, landing });
   }
   expect(errors).toEqual([]);
 } finally {

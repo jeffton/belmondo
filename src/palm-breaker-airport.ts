@@ -4,10 +4,10 @@ import type { EnvironmentSurface } from "./environment.ts";
 import type { Track } from "./track.ts";
 
 type Point = [number, number, number];
-const cream = 0xf7e5bf;
+const cream = 0xffedb5;
 const sand = 0xc2ab88;
-const coral = 0xe6765c;
-const coralShadow = 0xb04c41;
+const coral = 0xff614c;
+const coralShadow = 0xb83446;
 const teal = 0x3e8589;
 const ink = 0x24434b;
 const apron = 0x747c78;
@@ -153,18 +153,18 @@ export function buildPalmBreakerAirport(
   // tinted glass, dips onto a coral saddle, then sweeps up toward the bay.
   // Each rib defines z, height on the close/middle/far roof lines, and sweep.
   const ribs = [
-    [-105, 18, 25, 28, 12],
-    [-89, 31, 39, 44, 5],
-    [-68, 44, 52, 49, -3],
-    [-44, 52, 60, 53, -8],
-    [-18, 55, 62, 54, -12],
-    [8, 53, 58, 50, -10],
-    [33, 46, 52, 47, -5],
-    [54, 36, 43, 42, 1],
-    [76, 28, 36, 36, 7],
-    [96, 33, 42, 42, 10],
-    [117, 43, 49, 47, 15],
-    [137, 47, 51, 46, 18],
+    [-110, 30, 42, 74, 15],
+    [-91, 56, 68, 88, 8],
+    [-68, 78, 91, 99, -3],
+    [-44, 91, 102, 98, -8],
+    [-18, 95, 104, 91, -12],
+    [8, 89, 95, 80, -10],
+    [33, 72, 81, 67, -5],
+    [54, 55, 60, 57, 1],
+    [76, 41, 47, 51, 7],
+    [96, 47, 52, 61, 10],
+    [117, 64, 69, 76, 15],
+    [137, 94, 92, 83, 18],
   ];
   const roof = ribs.map(([z, near, middle, far, sweep]): Point[] => [
     [-31, near, z - sweep * 0.22],
@@ -190,7 +190,7 @@ export function buildPalmBreakerAirport(
       THREE.MathUtils.lerp(a[2], b[2], s),
     ];
     const y = (s: number) => THREE.MathUtils.lerp(a[1], b[1], s);
-    const glass = [0x205263, 0x286674, 0x357584, 0x245c70];
+    const glass = [0x18445f, 0x25647b, 0x398d96, 0x20546e];
     face(mix(0, 0.12), mix(0, 4.9), mix(1, 4.9), mix(1, 0.12), sand);
     face(mix(0, 4.9), mix(0, 7), mix(1, 7), mix(1, 4.9), coral);
     for (let i = 0; i < n; i++) {
@@ -216,7 +216,7 @@ export function buildPalmBreakerAirport(
     const a = roof[i];
     const b = roof[i + 1];
     for (let j = 0; j < 2; j++) {
-      face(a[j], b[j], b[j + 1], a[j + 1], j === 0 ? cream : 0xe2ceaa);
+      face(a[j], b[j], b[j + 1], a[j + 1], j === 0 ? cream : 0xffac78);
       face(
         down(a[j], 3),
         down(a[j + 1], 3),
@@ -226,7 +226,7 @@ export function buildPalmBreakerAirport(
       );
     }
     for (const j of [0, 2]) {
-      face(down(a[j], 3), down(b[j], 3), down(b[j], 1), down(a[j], 1), coral);
+      face(down(a[j], 5), down(b[j], 5), down(b[j], 1), down(a[j], 1), coral);
       face(down(a[j], 1), down(b[j], 1), b[j], a[j], cream);
     }
     for (const j of [0, 1]) glazing(shell[i][j], shell[i + 1][j], 3);
@@ -239,7 +239,7 @@ export function buildPalmBreakerAirport(
   for (const i of [0, roof.length - 1]) {
     const rib = roof[i];
     for (let j = 0; j < 2; j++) {
-      face(down(rib[j], 3), rib[j], rib[j + 1], down(rib[j + 1], 3), coral);
+      face(down(rib[j], 5), rib[j], rib[j + 1], down(rib[j + 1], 5), coral);
     }
     // The centre cap meets the raised roof ridge instead of leaving an open gable.
     const [a, b] = shell[i];
@@ -253,7 +253,8 @@ export function buildPalmBreakerAirport(
   const tz = -134;
   drum(tx, tz, 0, 6, 13, 13, sand);
   drum(tx, tz, 6, 44, 10, 7, cream);
-  drum(tx, tz, 44, 62, 7, 15, cream);
+  drum(tx, tz, 44, 55, 7, 12, cream);
+  drum(tx, tz, 55, 62, 12, 15, coral);
   drum(tx, tz, 62, 65, 15, 18, coral);
   drum(tx, tz, 65, 77, 16, 19, ink);
   drum(tx, tz, 77, 80, 19.5, 18, cream);

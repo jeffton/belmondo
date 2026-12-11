@@ -71,6 +71,7 @@ import {
 } from "./craft.ts";
 import { buildFlagship, loadFlagshipAssets } from "./flagship.ts";
 import { buildPalmBreakerAirport } from "./palm-breaker-airport.ts";
+import { buildCoralAir } from "./coral-air.ts";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const mat = (
@@ -99,6 +100,7 @@ export class World {
   declare environment: EnvironmentSurface;
   declare city: ReturnType<typeof buildCity>;
   declare scenery: ReturnType<typeof buildSceneryActivity>;
+  declare coralAir: ReturnType<typeof buildCoralAir> | undefined;
   declare startGantry: ReturnType<typeof buildStartGantry>;
   declare finishDistrict: ReturnType<typeof buildFinishDistrict>;
   declare weaponEffects: WeaponEffects;
@@ -293,6 +295,7 @@ export class World {
       );
       buildPalmBreakerAirport(this.scene, track, environment);
     }
+    this.coralAir = flagship ? buildCoralAir(this.scene, track) : undefined;
     yield;
     buildRoadSupports(this.scene, track, textures, environment);
     buildTrackPads(this.scene, track, textures);
@@ -413,6 +416,7 @@ export class World {
     }
     this.city.update(this.time);
     this.scenery.update(this.time);
+    this.coralAir?.(race, demo);
     this.environment.animateLandmark?.(this.time);
     this.startGantry.update(race, demo);
     this.finishDistrict.update(this.time);

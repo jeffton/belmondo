@@ -47,8 +47,8 @@ const stories: Record<string, import("./expansion-skies.ts").SkyStory> = {
     ],
     clouds: [
       [0.17, 0.15, 0.29, 0.032],
-      [0.45, 0.12, 0.42, 0.025],
-      [0.76, 0.2, 0.26, 0.04],
+      [0.37, 0.115, 0.41, 0.016],
+      [0.795, 0.105, 0.32, 0.023],
     ],
     cities: [
       [0.19, 0.245, 0.055, "terraces"],
@@ -233,6 +233,53 @@ function cityAt(groups: [number, number, number, string][], u: number) {
   return null;
 }
 
+// Two banks frame the airport bearing (.545). These are silhouettes on the
+// existing panorama, not billboard sprites or an extra layer of transparency.
+const tradeWinds = [
+  [0.341, 0.052, 0.15],
+  [0.386, 0.042, 0.16],
+  [0.414, 0.035, 0.15],
+  [0.438, 0.026, 0.128],
+  [0.455, 0.021, 0.076],
+  [0.483, 0.025, 0.045],
+  [0.602, 0.023, 0.075],
+  [0.625, 0.032, 0.142],
+  [0.638, 0.038, 0.217],
+  [0.673, 0.034, 0.31],
+  [0.698, 0.041, 0.28],
+  [0.733, 0.053, 0.15],
+];
+function coralClouds(u: number) {
+  let top = 0;
+  for (const [center, width, height] of tradeWinds) {
+    const x = (u - center) / width;
+    if (Math.abs(x) < 1) top = Math.max(top, height * Math.sqrt(1 - x * x));
+  }
+  const base =
+    0.037 + 0.011 * Math.cos(37 * u) + 0.055 * smooth(0.608, 0.687, u);
+  const sunset = 1 - smooth(0.012, 0.225, Math.abs(u - 0.546));
+  const edge = 0.007 * Math.sin(310 * u) + 0.004 * Math.cos(490 * u);
+  return (pixel: number[], latitude: number) => {
+    const pink =
+      sunset *
+      smooth(0.019, 0.115, latitude) *
+      (1 - smooth(0.115, 0.44, latitude));
+    let sky = blend(pixel, [255, 171, 146], pink * 0.87);
+    if (latitude > base && latitude < top + base) {
+      const h = latitude - base;
+      const shade = smooth(0, 0.009, h - top * 0.58 - edge);
+      const rim = smooth(0, 0.008, h - top * 0.88 - edge);
+      const sunlit = blend([255, 167, 130], [255, 232, 174], rim);
+      sky = blend(
+        sky,
+        blend([212, 129, 149], sunlit, shade),
+        smooth(0, 0.083, h) * smooth(0, 0.005, top - h),
+      );
+    }
+    return sky;
+  };
+}
+
 /** Original full-sphere matte painting; rows run south-to-north for DataTexture. */
 export function paintSky(
   config: { name: string; biome?: string; sky: THREE.ColorRepresentation },
@@ -275,6 +322,10 @@ export function paintSky(
     const u = x / (width - 1),
       angle = (u - 0.5) * TAU;
     const sunDistance = distance(angle, sunAngle);
+    const sunset =
+      config.name === "PALM BREAKER" && u > 0.28 && u < 0.79
+        ? coralClouds(u)
+        : null;
     // The existing depth-tested celestial body stays in a clear sky pocket.
     // Painted mountains cannot pretend to occlude a foreground sun/moon mesh.
     const pocket = 1 - smooth(0.13, 0.32, sunDistance);
@@ -311,6 +362,7 @@ export function paintSky(
             -((sunDistance / 0.65) ** 2 + ((latitude - sunHeight) / 0.2) ** 2),
           ) * glowStrength;
         if (glow) pixel = blend(pixel, glowColor, glow);
+        if (sunset && latitude < 0.54) pixel = sunset(pixel, latitude);
         if (
           story.plume &&
           latitude > story.plume.base &&

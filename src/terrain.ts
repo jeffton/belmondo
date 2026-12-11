@@ -77,6 +77,10 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
     limestoneCoast ||
     ["polar", "hydraulic", "volcanic"].includes(recipe?.biome ?? "");
   const mineralTint = new THREE.Color();
+  const limestone = new THREE.Color(0xffcb95);
+  const mole = limestoneCoast
+    ? track.frame((track.config.jump! + track.config.gapLength!) * track.length)
+    : null;
   function meshSlope(x: number, z: number) {
     if (!slopeColored) return 0;
     const sample = (ix: number, iz: number) =>
@@ -146,6 +150,26 @@ export function createTerrain(track: Track, prepared?: PreparedTerrain) {
       const cliff = smooth(0.24, 0.76, slope);
       const strand = 1 - smooth(-8, 23, h);
       tint.lerp(mineralTint, Math.max(cliff, strand));
+      if (mole) {
+        const dx = x - mole.p.x,
+          dz = z - mole.p.z;
+        const along = dx * mole.tangent.x + dz * mole.tangent.z;
+        const lateral = dx * mole.right.x + dz * mole.right.z;
+        const across = Math.abs(lateral);
+        const inlet = smooth(-440, -140, along) * (1 - smooth(470, 840, along));
+        if (lateral < -60 && inlet) {
+          const reef = smooth(-560, -280, lateral) * inlet;
+          mineralTint.setHex(0x298594).lerp(limestone, smooth(9, 65, h));
+          tint.lerp(mineralTint, reef);
+        }
+        // Only the vertical end cap, not the deck or the whole roadbed.
+        if (Math.abs(along) < 0.2 && across < 65) {
+          tint.setHex(
+            across < 16 ? 0x185465 : across < 20 ? 0x39958e : 0x174151,
+          );
+          tint.multiplyScalar(0.5 + 0.5 * smooth(-16, 104, h));
+        }
+      }
     } else tint.setHSL(0.36, 0.46, 0.34 + h * 0.0005 + variation);
   }
   // Spatial chunks cull distant land instead of drawing the entire heightfield.
