@@ -69,6 +69,29 @@ Design Study pages through original OpenAI Image concept boards (world, league, 
 
 The browser test expects Vite at `http://127.0.0.1:5178`; start it with `npm run dev -- --port 5178`. Set `GAME_URL` to test another deployment. `npx playwright install chromium` installs its browser. SwiftShader is enabled for headless Linux without a GPU.
 
+### Matched course captures
+
+`tests/course-drive.browser.mjs` starts its own Vite and Chromium, drives the production race at 120 Hz and camera at 60 Hz, and writes native canvas PNGs with a `report.json`. For an art A/B, use the same capture settings on two commits that share the course layout and pilot. Set `BASELINE_REF` to the baseline commit and run from the clean candidate checkout after `npm ci` and `npx playwright install chromium`:
+
+```sh
+qa_dir=$(mktemp -d)
+git worktree add --detach "$qa_dir/baseline" "$BASELINE_REF"
+(cd "$qa_dir/baseline" && npm ci)
+capture() {
+  COURSE=NOCTILUCENT CRAFT=STRIKER CLASS=c1 SEED_AT=.706 START=.712 END=.770 \
+    MARKS=.724,.741,.756 CLIP_FPS=12 ARTIFACT_DIR="$1" SOURCE_ROOT="$2" \
+    node tests/course-drive.browser.mjs
+}
+capture "$qa_dir/A" "$qa_dir/baseline"
+capture "$qa_dir/B" "$PWD"
+node tests/course-drive-compare.mjs "$qa_dir/A/report.json" "$qa_dir/B/report.json"
+git worktree remove "$qa_dir/baseline"
+```
+
+`SOURCE_ROOT` defaults to this checkout; for a `git archive` export, install its dependencies and set `SOURCE_REF` explicitly. Capture directories must be new. Use `GRID=1` for the stock grid and a complete lap instead of `SEED_AT`, `START` and `END`; `MARKS` are normalized course positions. `BRANCH=-1` or `1` selects a fork (default `0` follows `-1` at the split), and `MIN_SHIELD` sets the full-lap shield floor. `START_SPEED` overrides the seeded speed; `STALL_SECONDS` sets the forward-progress timeout. Choose `VIEWPORT=desktop|portrait`, `VIEW=chase|cockpit`, and `QUALITY=retro|clean`. `CLIP_FPS=0` disables clip frames; `CLIP_START` sets the first clip position in a seeded run. `GPU=sample` only submits captured frames; `GPU=all` submits every world draw.
+
+The comparator checks exact input, physics and camera traces, matching still/clip frames, and PNG dimensions. It reports art and render-work differences; an optional third JSON argument enforces `requireAssets`, `forbidAssets`, and `samples` (keyed by mark, `grid`, `lap-2`, or clip filename). Sample checks accept `changed`, pixel `regions` (`rect: [x,y,width,height]`, `delta`, `min`, `max`) and `metadata` (`path`, `equals` or `changed`). Install ImageMagick for pixel comparisons; the default report and asset or metadata checks do not require it.
+
 After `npm run build`, run `node tests/race-start-loading.browser.mjs` to hold the real course worker and check queued START, retry and cancellation on desktop keyboard and mobile touch. Run `node tests/supernova.browser.mjs` to check class access and race start on desktop and small-screen touch.
 
 Physics uses 120 Hz fixed steps, gravity, momentum, powered hover, finite grip and separate airbrake drag. Ramps and gaps are road geometry, not scripted launch impulses or landing trajectories. The damped hover spring follows nearby road and cushions fast descents above it; physical pitch retains angular inertia. AI supplies ordinary controls to the same body integrator.
