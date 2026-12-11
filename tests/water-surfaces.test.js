@@ -107,7 +107,50 @@ test("active Monsoon reservoir water uses its own atlas role and 32-unit world U
   );
   assert.deepEqual(textures.water.repeat.toArray(), [1, 1]);
   verifySpillway(scene, track, environment, lock, textures.water);
+  verifyFerry(scene, environment);
 });
+
+function verifyFerry(scene, environment) {
+  const vessel = scene.getObjectByName("lowtide");
+  const water = scene.getObjectByName("monsoon-pump-chamber-water");
+  const gantry = scene.getObjectByName("monsoon-dam-raceway");
+  const down = new THREE.Vector3(0, -1, 0),
+    ray = new THREE.Raycaster();
+  const start = vessel.position.clone();
+  let travel = 0;
+  const position = vessel.geometry.attributes.position;
+  const points = new Map();
+  for (let i = 0; i < position.count; i++) {
+    const p = new THREE.Vector3().fromBufferAttribute(position, i);
+    points.set(p.toArray().join(), p);
+  }
+  const period = (2 * Math.PI) / 0.24;
+  for (let i = 0; i <= 24; i++) {
+    const t = (period * i) / 24;
+    environment.animateLandmark(t);
+    vessel.updateMatrixWorld();
+    travel = Math.max(travel, start.distanceTo(vessel.position));
+    for (const local of points.values()) {
+      const p = local.clone().applyMatrix4(vessel.matrixWorld);
+      ray.set(p.clone().setY(60), down);
+      const deck = ray.intersectObject(water)[0];
+      assert(
+        deck && Math.abs(deck.point.y - 3) < 0.01,
+        "the entire moving silhouette remains above the real lower channel",
+      );
+      assert(
+        environment.heightAt(p.x, p.z) < Math.min(p.y, deck.point.y),
+        "the keel clears terrain",
+      );
+      assert.equal(
+        ray.intersectObject(gantry).length,
+        0,
+        "ferry clears gate supports",
+      );
+    }
+  }
+  assert(travel > 10);
+}
 
 function verifySpillway(scene, track, environment, lock, poolMap) {
   const sheet = scene.getObjectByName("sluice-discharge");

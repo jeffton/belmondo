@@ -178,7 +178,7 @@ export function buildSpillGate(
   );
   sheet.name = "sluice-discharge";
   site.root.add(sheet);
-  environment.animateLandmark = (time) => {
+  return (time: number) => {
     map.offset.y = (time * 0.57) % 1;
   };
 }

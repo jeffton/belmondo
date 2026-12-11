@@ -3,6 +3,7 @@ import type { Track, TrackFrame } from "./track.ts";
 import { roadFrame, roadSurfaceEdge } from "./road-cross-section.ts";
 import { horizontalRoadRight } from "./roadside-placement.ts";
 import { buildSpillGate, SPILL_GATE_STATION } from "./monsoon-spill-gate.ts";
+import { buildLowtide } from "./lowtide.ts";
 import { MONSOON_LOW_RACE } from "./road-ground-profile.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import {
@@ -140,7 +141,13 @@ export function buildMonsoonPumpChamber(
       yaw,
     );
     if (u === SPILL_GATE_STATION) {
-      buildSpillGate(site, track, environment);
+      const discharge = buildSpillGate(site, track, environment);
+      const ferry = buildLowtide(site.root, track);
+      environment.animateLandmark = (time) => {
+        discharge(time);
+        ferry(time);
+      };
+      environment.animateLandmark(0);
       continue;
     }
     for (const side of [-1, 1])
