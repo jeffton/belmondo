@@ -86,8 +86,10 @@ test("the Solar receiver jaw stays seated in its bearings and opens above a fixe
     district.traverse((mesh) => {
       if (!mesh.isMesh) return;
       assets.add(mesh.geometry);
-      assets.add(mesh.material);
-      if (mesh.material.map) assets.add(mesh.material.map);
+      for (const material of [mesh.material].flat()) {
+        assets.add(material);
+        if (material.map) assets.add(material.map);
+      }
     });
     assets.forEach((asset) => asset.dispose());
   });
@@ -134,6 +136,7 @@ test("the Solar receiver jaw stays seated in its bearings and opens above a fixe
   const base = frame.matrixWorld.clone();
   const hinge = jaw.getWorldPosition(new THREE.Vector3());
   const heights = [];
+  const heat = [];
   for (let i = 0; i <= 16; i++) {
     environment.animateLandmark(0.45 + (i * 3.4) / 16);
     district.updateMatrixWorld(true);
@@ -141,6 +144,7 @@ test("the Solar receiver jaw stays seated in its bearings and opens above a fixe
     assert(frame.matrixWorld.equals(base));
     const points = vertices(jaw).map((p) => p.applyMatrix4(jaw.matrix));
     heights.push(Math.max(...points.map((p) => p.y)));
+    heat.push(frame.material[1].color.g);
     assert(
       Math.min(...points.map((p) => p.y)) > -8,
       "jaw crosses the lower scoop",
@@ -171,6 +175,10 @@ test("the Solar receiver jaw stays seated in its bearings and opens above a fixe
     "jaw cannot open wide over the stationary frame",
   );
 
+  assert(
+    heat[8] > heat[0] && heat[8] > heat[16],
+    "the tube heats as the jaw opens",
+  );
   const core = frame.localToWorld(new THREE.Vector3(0, 0, 22));
   for (const [station, time] of [
     [0.644, 0.82],
@@ -192,6 +200,11 @@ test("the Solar receiver jaw stays seated in its bearings and opens above a fixe
       hit?.object,
       frame,
       "the jaw hides the absorber tube on approach",
+    );
+    assert.equal(
+      hit.face.materialIndex,
+      1,
+      "the illuminated absorber faces the jump",
     );
     const facePoint = frame.worldToLocal(hit.point.clone());
     const radius = Math.hypot(facePoint.y, facePoint.z - 22);

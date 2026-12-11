@@ -163,7 +163,6 @@ function receiverFrame() {
       ],
       false,
     ),
-    cylinder(62, 6.5, 0xffdfa8, 0, 22),
     ...[-1, 1].flatMap((side) => {
       const x = side * 30;
       const saddle = side * 43;
@@ -198,7 +197,15 @@ export function buildSolarThermalReceiver(
     .add(new THREE.Vector3(-3, 106, 12).applyAxisAngle(up, landing.yaw));
   root.rotation.y = landing.yaw + THREE.MathUtils.degToRad(145);
   parent.add(root);
-  const frame = new THREE.Mesh(receiverFrame(), material);
+  const support = receiverFrame();
+  const tube = cylinder(62, 6.5, 0xffffff, 0, 22);
+  const assembly = mergeGeometries([support, tube], true)!;
+  support.dispose();
+  tube.dispose();
+  const absorber = new THREE.MeshBasicMaterial();
+  const cold = new THREE.Color(0xff631e);
+  const hot = new THREE.Color(0xfff2ae);
+  const frame = new THREE.Mesh(assembly, [material, absorber]);
   frame.name = "solar-receiver-frame";
   const jaw = new THREE.Mesh(receiverJaw(), material);
   jaw.name = "solar-receiver-jaw";
@@ -207,6 +214,7 @@ export function buildSolarThermalReceiver(
   environment.animateLandmark = (t) => {
     const cycle = 0.5 - 0.5 * Math.cos((t - 0.45) * 1.85);
     jaw.rotation.x = 0.21 - 1.14 * cycle;
+    absorber.color.lerpColors(cold, hot, cycle);
   };
   environment.animateLandmark(0);
 }

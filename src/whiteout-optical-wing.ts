@@ -6,6 +6,60 @@ import {
   courseArchitecture,
 } from "./course-architecture.ts";
 
+function parallaxObjective() {
+  const vertices: number[] = [];
+  const colors: number[] = [];
+  const tint = new THREE.Color();
+  function point(angle: number, radius: number, depth: number, offset = 0) {
+    return [
+      offset + radius * Math.cos(angle),
+      radius * Math.sin(angle),
+      -depth,
+    ];
+  }
+  function ring(
+    a: number,
+    z: number,
+    b: number,
+    w: number,
+    color: number,
+    dx = 0,
+  ) {
+    tint.setHex(color);
+    for (let i = 0; i < 32; i++) {
+      const lo = (i * Math.PI) / 16,
+        hi = ((i + 1) * Math.PI) / 16;
+      const p = point(lo, a, z, dx),
+        q = point(hi, a, z, dx),
+        r = point(lo, b, w, dx),
+        s = point(hi, b, w, dx);
+      vertices.push(...p, ...q, ...r, ...q, ...s, ...r);
+      for (let j = 0; j < 6; j++) colors.push(tint.r, tint.g, tint.b);
+    }
+  }
+  ring(20, -8, 20, 5, 0x142535);
+  ring(20, 5, 18, 8, 0xa2bdc7);
+  ring(18, 8, 18, 13, 0x4b6578);
+  ring(18, 13, 18, 16, 0xe57536);
+  ring(18, 16, 18, 19, 0x374555);
+  ring(18, 19, 16, 19, 0x617c94);
+  ring(16, 19, 15, 12, 0x07121e);
+  ring(15, 12, 12, 11, 0x275374);
+  ring(12, 11, 9, 10, 0x23659c);
+  ring(9, 10, 0, 10, 0x0f2239);
+  ring(3.2, 13, 0, 13, 0xb7ecf8, -8);
+  ring(1.7, 13, 0, 13, 0x629bd6, 6);
+  const lens = new THREE.BufferGeometry();
+  lens.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  lens.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  const mesh = new THREE.Mesh(
+    lens,
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+  );
+  mesh.name = "whiteout-optical-wing-parallax";
+  return mesh;
+}
+
 /** One high instrument house cantilevers from the basin caisson over a bend. */
 export function buildWhiteoutOpticalWing(
   parent: THREE.Object3D,
@@ -119,6 +173,14 @@ export function buildWhiteoutOpticalWing(
   geometry.setIndex(Array.from({ length: vertices.length / 3 }, (_, i) => i));
   geometry.computeVertexNormals();
   site.add("shell", geometry, new THREE.Matrix4());
+  const lens = parallaxObjective();
+  for (const x of [-32, 8]) {
+    box("structure", x, floor + 21, -84, 6, 16, 15);
+    box("seal", x, floor + 21, -92, 5, 12, 2);
+  }
+  lens.position.copy(local(-12, floor + 21, -80));
+  lens.rotation.y = yaw;
+  site.root.add(lens);
   site.root.userData.footing = footing;
   site.root.userData.floor = floor;
   site.root.userData.range = [0.312, 0.36];

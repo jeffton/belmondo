@@ -19,16 +19,22 @@ export function buildSolarCollectorHillside(
     for (let x = 0; x < 64; x++) {
       // One atlas tile is one collector module. A generous structural seam
       // and a broad sky-facing reflection survive the chase-view footprint.
-      const glass = Math.round(193 + 36 * Math.sin((x / 63) * Math.PI));
-      const value =
-        x < 4 || x >= 60 || y < 5 || y >= 59
-          ? 103
-          : x < 8 || x >= 56
-            ? 247
-            : x === 31 || x === 32
-              ? 151
-              : glass;
-      pixels.set([value, value, value, 255], (y * 64 + x) * 4);
+      const h = x + 0.055 * y;
+      const glass =
+        h < 27
+          ? [29, 57, 78]
+          : h < 35
+            ? [235, 184, 114]
+            : h < 40
+              ? [153, 111, 95]
+              : [52, 73, 99];
+      const color =
+        x < 3 || x >= 61 || y < 3 || y >= 61
+          ? [25, 33, 49]
+          : x === 3 || y === 3
+            ? [88, 123, 142]
+            : glass;
+      pixels.set([...color, 255], (y * 64 + x) * 4);
     }
   const cells = new THREE.DataTexture(pixels, 64, 64);
   cells.name = "solar-collector-cells";
@@ -39,10 +45,9 @@ export function buildSolarCollectorHillside(
   cells.magFilter = THREE.NearestFilter;
   cells.needsUpdate = true;
   const materials = {
-    panel: new THREE.MeshLambertMaterial({
-      color: 0x4e8d9e,
-      emissive: 0x192936,
+    panel: new THREE.MeshBasicMaterial({
       map: cells,
+      vertexColors: true,
       side: THREE.DoubleSide,
     }),
     edge: new THREE.MeshLambertMaterial({
@@ -141,6 +146,21 @@ export function buildSolarCollectorHillside(
       new THREE.Float32BufferAttribute(positions, 3),
     );
     geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    if (kind === "panel") {
+      const colors = [];
+      for (let i = 0; i < positions.length; i += 18) {
+        const facing = Math.sin(
+          positions[i] * 0.008 + positions[i + 2] * 0.019,
+        );
+        const gain =
+          0.18 + 0.82 * THREE.MathUtils.smoothstep(facing, -0.48, 0.93);
+        for (let j = 0; j < 6; j++) colors.push(gain, gain, 0.23 + 0.77 * gain);
+      }
+      geometry.setAttribute(
+        "color",
+        new THREE.Float32BufferAttribute(colors, 3),
+      );
+    }
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
     const mesh = new THREE.Mesh(geometry, materials[kind]);
