@@ -30,6 +30,32 @@ test("volcano triangles stay outside both racing branches and root in the actual
           "actual mountain vertices clear every carriageway",
         );
     }
+    // Interior footing cuts can fall below both end points of a long chord.
+    // Probe the submitted skirt triangles, not just the authored ring.
+    const a = new THREE.Vector3(),
+      b = new THREE.Vector3(),
+      point = new THREE.Vector3();
+    const buried = (p) =>
+      Math.abs(p.y + 5 - terrain.heightAt(p.x, p.z)) < 0.001;
+    let skirtEdges = 0;
+    for (let i = 0; i < vertices.count; i += 3) {
+      a.fromBufferAttribute(vertices, i);
+      b.fromBufferAttribute(vertices, i + 2);
+      if (!buried(a) || !buried(b)) continue;
+      skirtEdges++;
+      for (let j = 0; j <= 4; j++) {
+        point.lerpVectors(a, b, j / 4);
+        assert(
+          Math.max(Math.abs(point.x), Math.abs(point.z)) < terrain.extent,
+          "skirt exits the heightfield",
+        );
+        assert(buried(point), "a cliff foot bridges an open ravine");
+      }
+    }
+    assert(
+      skirtEdges >=
+        root.userData.volcanoes.reduce((sum, v) => sum + v.rings[0].length, 0),
+    );
     for (const volcano of root.userData.volcanoes) {
       for (const p of volcano.rings[0])
         assert(

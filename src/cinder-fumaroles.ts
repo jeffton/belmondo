@@ -1,6 +1,11 @@
 import * as THREE from "three";
 
-type Vent = { origin: THREE.Vector3; height: number; phase: number };
+type Vent = {
+  origin: THREE.Vector3;
+  height: number;
+  phase: number;
+  eruption: boolean;
+};
 
 // Three upright, camera-facing impostors in a single batch. The ash field
 // stretches, curls and thins as it drifts; it is not a stack of visible puffs.
@@ -15,8 +20,8 @@ export function buildCinderFumaroles(
   const bounds = new THREE.Box3();
   const min = new THREE.Vector3();
   const max = new THREE.Vector3();
-  for (const { origin, height, phase: seed } of vents) {
-    const halfWidth = height * 0.72;
+  for (const { origin, height, phase: seed, eruption } of vents) {
+    const halfWidth = eruption ? 510 : 235;
     for (const [x, y] of [
       [-1, 0],
       [1, 0],
@@ -27,7 +32,7 @@ export function buildCinderFumaroles(
     ]) {
       position.push(x * halfWidth, y * height, y);
       vent.push(origin.x, origin.y, origin.z);
-      phase.push(seed);
+      phase.push(seed, Number(eruption));
     }
     min.set(origin.x - halfWidth, origin.y, origin.z - halfWidth);
     max.set(origin.x + halfWidth, origin.y + height, origin.z + halfWidth);
@@ -39,7 +44,7 @@ export function buildCinderFumaroles(
     new THREE.Float32BufferAttribute(position, 3),
   );
   geometry.setAttribute("vent", new THREE.Float32BufferAttribute(vent, 3));
-  geometry.setAttribute("phase", new THREE.Float32BufferAttribute(phase, 1));
+  geometry.setAttribute("phase", new THREE.Float32BufferAttribute(phase, 2));
   geometry.boundingBox = bounds;
   geometry.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
 
@@ -54,7 +59,8 @@ export function buildCinderFumaroles(
     depthWrite: false,
     vertexShader: `
       attribute vec3 vent;
-      attribute float phase;
+      attribute vec2 phase;
+      varying float power;
       varying vec2 plume;
       varying float seed;
       varying float drift;
@@ -64,7 +70,8 @@ export function buildCinderFumaroles(
         vec2 right = normalize(vec2(sight.y, -sight.x) + vec2(0.0001, 0.0));
         vec3 point = vent + vec3(right.x * position.x, position.y, right.y * position.x);
         plume = vec2(position.x, position.z);
-        seed = phase;
+        seed = phase.x;
+        power = phase.y;
         drift = dot(right, vec2(0.88, 0.47));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(point, 1.0);
       }
@@ -73,6 +80,7 @@ export function buildCinderFumaroles(
       uniform float time;
       uniform vec3 ash;
       uniform vec3 mist;
+      varying float power;
       varying vec2 plume;
       varying float seed;
       varying float drift;
@@ -98,15 +106,16 @@ export function buildCinderFumaroles(
         float h = plume.y;
         float t = time * 0.7 + seed;
         float curl = sin(h * 13.0 - t * 1.8) * h;
-        float bend = drift * 103.0 * pow(h, 1.45) + curl * 14.0;
-        float spread = 10.0 + h * 51.0;
+        float bend = drift * (76.0 + 97.0 * power) * pow(h, 1.45) + curl * 15.0;
+        float canopy = smoothstep(0.29,0.76,h);
+        float spread = 19.0 + 21.0*power + h * 37.0 + (35.0+94.0*power)*canopy;
         float crosswind = (plume.x - bend) / spread;
         // Move both turbulence bands upward through the stationary silhouette.
         vec2 flow = vec2((plume.x - bend) * 0.035, h * 7.0 - t);
         float wisps = noise(flow) * 0.68 + noise(flow * 2.21 + vec2(seed)) * 0.32;
         float edge = 1.0 - smoothstep(0.18, 1.15, abs(crosswind) + (0.5 - wisps) * 0.72);
-        float lift = smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(0.33, 1.0, h));
-        float density = edge * lift * smoothstep(0.12, 0.76, wisps) * 0.84;
+        float lift = smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(0.61, 1.0, h + 0.22*(1.0-wisps)));
+        float density = edge * lift * (0.44 + 0.56*smoothstep(0.12, 0.76, wisps)) * (0.76+0.21*power);
         if (density < 0.008) discard;
         // A dusky, banded tone suits the game's low-resolution silhouettes.
         float tone = floor(clamp(h * 0.49 + wisps * 0.55, 0.0, 1.0) * 6.0) / 6.0;
