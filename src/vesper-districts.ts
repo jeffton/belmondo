@@ -120,7 +120,11 @@ export function buildVesperDistricts(
   box: VesperBox,
   clearsRoad: RoadClearance,
 ) {
-  const volumes: VesperVolume[] = [];
+  const volumes: (VesperVolume & {
+    u: number;
+    side: number;
+    branch: number;
+  })[] = [];
   const solids: VesperVolume[] = [];
   const inhabitants = [];
   const reservations = [
