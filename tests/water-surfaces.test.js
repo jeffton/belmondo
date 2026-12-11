@@ -107,49 +107,37 @@ test("active Monsoon reservoir water uses its own atlas role and 32-unit world U
   );
   assert.deepEqual(textures.water.repeat.toArray(), [1, 1]);
   verifySpillway(scene, track, environment, lock, textures.water);
-  verifyFerry(scene, environment);
+  verifyRotors(scene, environment);
 });
 
-function verifyFerry(scene, environment) {
-  const vessel = scene.getObjectByName("lowtide");
-  const water = scene.getObjectByName("monsoon-pump-chamber-water");
-  const gantry = scene.getObjectByName("monsoon-dam-raceway");
-  const down = new THREE.Vector3(0, -1, 0),
-    ray = new THREE.Raycaster();
-  const start = vessel.position.clone();
-  let travel = 0;
-  const position = vessel.geometry.attributes.position;
-  const points = new Map();
+function verifyRotors(scene, environment) {
+  const blades = scene.getObjectByName("lock-12-ventilators");
+  assert.equal(blades.count, 4);
+  const rotor = new THREE.Matrix4(),
+    point = new THREE.Vector3();
+  const hubs = [];
+  const position = blades.geometry.attributes.position;
   for (let i = 0; i < position.count; i++) {
-    const p = new THREE.Vector3().fromBufferAttribute(position, i);
-    points.set(p.toArray().join(), p);
+    point.fromBufferAttribute(position, i);
+    assert(
+      Math.hypot(point.y, point.z) < 10.4,
+      "blade tips clear the inside edge of the shroud",
+    );
+    assert(point.x + 7.25 > 6.6, "blades stay in front of the grille");
   }
-  const period = (2 * Math.PI) / 0.24;
-  for (let i = 0; i <= 24; i++) {
-    const t = (period * i) / 24;
-    environment.animateLandmark(t);
-    vessel.updateMatrixWorld();
-    travel = Math.max(travel, start.distanceTo(vessel.position));
-    for (const local of points.values()) {
-      const p = local.clone().applyMatrix4(vessel.matrixWorld);
-      ray.set(p.clone().setY(60), down);
-      const deck = ray.intersectObject(water)[0];
-      assert(
-        deck && Math.abs(deck.point.y - 3) < 0.01,
-        "the entire moving silhouette remains above the real lower channel",
-      );
-      assert(
-        environment.heightAt(p.x, p.z) < Math.min(p.y, deck.point.y),
-        "the keel clears terrain",
-      );
-      assert.equal(
-        ray.intersectObject(gantry).length,
-        0,
-        "ferry clears gate supports",
-      );
+  for (const time of [0, 1.3, 2.6]) {
+    environment.animateLandmark(time);
+    for (let i = 0; i < blades.count; i++) {
+      blades.getMatrixAt(i, rotor);
+      const center = new THREE.Vector3().setFromMatrixPosition(rotor);
+      const tip = point.fromBufferAttribute(position, 1).applyMatrix4(rotor);
+      if (time === 0) hubs.push({ center, tip: tip.clone() });
+      else {
+        assert(center.equals(hubs[i].center), "the axle stays seated");
+        assert(tip.distanceTo(hubs[i].tip) > 1, "each individual rotor turns");
+      }
     }
   }
-  assert(travel > 10);
 }
 
 function verifySpillway(scene, track, environment, lock, poolMap) {

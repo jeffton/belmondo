@@ -3,7 +3,7 @@ import type { Track, TrackFrame } from "./track.ts";
 import { roadFrame, roadSurfaceEdge } from "./road-cross-section.ts";
 import { horizontalRoadRight } from "./roadside-placement.ts";
 import { buildSpillGate, SPILL_GATE_STATION } from "./monsoon-spill-gate.ts";
-import { buildLowtide } from "./lowtide.ts";
+import { buildMonsoonRotors } from "./monsoon-rotors.ts";
 import { MONSOON_LOW_RACE } from "./road-ground-profile.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import {
@@ -125,43 +125,7 @@ export function buildMonsoonPumpChamber(
     );
     site.box("cap", p.clone().setY(top + 0.3), [108, 0.6, 4], yaw);
   }
-  // Controlled overflow faces expose the head difference from the raceway.
-  // The water runs down the retained wall into the low race, with concrete
-  // cheeks tying it to the reservoir rather than floating coloured panels.
-  for (const u of [0.342, SPILL_GATE_STATION, 0.491]) {
-    const f = track.frame(u * track.length);
-    const yaw = Math.atan2(f.tangent.x, f.tangent.z);
-    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-    const p = f.p.clone().addScaledVector(right, f.width + 111.7);
-    site.box(
-      "water",
-      p.clone().setY((42 + f.p.y - 7) / 2),
-      [0.5, 42 - f.p.y + 7, 24],
-      yaw,
-    );
-    if (u === SPILL_GATE_STATION) {
-      const discharge = buildSpillGate(site, track, environment);
-      const ferry = buildLowtide(site.root, track);
-      environment.animateLandmark = (time) => {
-        discharge(time);
-        ferry(time);
-      };
-      environment.animateLandmark(0);
-      continue;
-    }
-    for (const side of [-1, 1])
-      site.box(
-        "cap",
-        p
-          .clone()
-          .addScaledVector(forward, side * 13)
-          .setY((44 + f.p.y - 8) / 2),
-        [3, 44 - f.p.y + 8, 2],
-        yaw,
-      );
-    site.box("gate", p.clone().setY(43), [3, 2, 28], yaw);
-  }
+  const vents: THREE.Matrix4[] = [];
   // One curved, connected structural volume rather than unrelated pump props.
   const hall = segment(0.325, 0.485, 18);
   for (const [i, s] of hall.entries()) {
@@ -235,18 +199,51 @@ export function buildMonsoonPumpChamber(
       new THREE.CylinderGeometry(3.1, 4.1, 3, 8),
       mount(6.7, 29, "cylinder"),
     );
-    for (const angle of [0.3, Math.PI / 3 + 0.3, (Math.PI * 2) / 3 + 0.3]) {
-      const matrix = new THREE.Matrix4()
-        .makeRotationY(yaw)
-        .multiply(new THREE.Matrix4().makeRotationX(angle))
-        .setPosition(
-          face
-            .clone()
-            .addScaledVector(right, 7)
-            .setY(f.p.y + 29),
-        );
-      site.add("concrete", new THREE.BoxGeometry(1.1, 2.1, 22), matrix);
+    vents.push(
+      new THREE.Matrix4().makeRotationY(yaw).setPosition(
+        face
+          .clone()
+          .addScaledVector(right, 7.25)
+          .setY(f.p.y + 29),
+      ),
+    );
+  }
+  const spin = buildMonsoonRotors(site.root, vents);
+  // Controlled overflow faces expose the head difference from the raceway.
+  // The water runs down the retained wall into the low race, with concrete
+  // cheeks tying it to the reservoir rather than floating coloured panels.
+  for (const u of [0.342, SPILL_GATE_STATION, 0.491]) {
+    const f = track.frame(u * track.length);
+    const yaw = Math.atan2(f.tangent.x, f.tangent.z);
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const p = f.p.clone().addScaledVector(right, f.width + 111.7);
+    site.box(
+      "water",
+      p.clone().setY((42 + f.p.y - 7) / 2),
+      [0.5, 42 - f.p.y + 7, 24],
+      yaw,
+    );
+    if (u === SPILL_GATE_STATION) {
+      const discharge = buildSpillGate(site, track, environment);
+      environment.animateLandmark = (time) => {
+        discharge(time);
+        spin(time);
+      };
+      environment.animateLandmark(0);
+      continue;
     }
+    for (const side of [-1, 1])
+      site.box(
+        "cap",
+        p
+          .clone()
+          .addScaledVector(forward, side * 13)
+          .setY((44 + f.p.y - 8) / 2),
+        [3, 44 - f.p.y + 8, 2],
+        yaw,
+      );
+    site.box("gate", p.clone().setY(43), [3, 2, 28], yaw);
   }
   // The inlet gatehouse has a transverse quay face across the low race. Its
   // waterline is seen head-on on the bend approach, not only in a side trench.
