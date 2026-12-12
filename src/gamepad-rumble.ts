@@ -8,6 +8,7 @@ interface RumbleEffect {
   cooldown: number;
 }
 type RumbleArguments = [] | ["dual-rumble", GamepadEffectParameters];
+type DeviceVibration = Partial<Pick<Navigator, "vibrate">>;
 export interface RumbleEvent {
   kind: string;
   text?: string | number;
@@ -99,11 +100,14 @@ export class GamepadRumble {
   declare until: number;
   declare priority: number;
   declare last: Map<string | number | undefined, number>;
+  private readonly deviceVibration: DeviceVibration | undefined;
   constructor(
     reportError: (error: unknown) => void = (error) =>
       console.warn("Controller rumble failed", error),
+    deviceVibration: DeviceVibration | undefined = globalThis.navigator,
   ) {
     this.reportError = reportError;
+    this.deviceVibration = deviceVibration;
     this.actuator = null;
     this.padKey = null;
     this.active = false;
@@ -143,16 +147,24 @@ export class GamepadRumble {
   stop() {
     if (this.active && this.actuator?.reset && !this.failed)
       this.invoke("reset");
+    if (this.padKey === null && this.until > 0)
+      this.deviceVibration?.vibrate?.(0);
     this.active = false;
     this.until = 0;
     this.priority = 0;
     this.last.clear();
   }
   events(events: readonly RumbleEvent[], now: number) {
-    if (!this.active || this.failed || !this.actuator?.playEffect) return;
-    // An actuator exposing only a different effect type is unsupported.
-    if (this.actuator.effects && !this.actuator.effects.includes("dual-rumble"))
-      return;
+    if (!this.active) return;
+    const device = this.padKey === null ? this.deviceVibration : undefined;
+    if (!device?.vibrate) {
+      if (this.failed || !this.actuator?.playEffect) return;
+      if (
+        this.actuator.effects &&
+        !this.actuator.effects.includes("dual-rumble")
+      )
+        return;
+    }
     let candidate;
     for (const event of events) {
       const key = event.kind === "fire" ? event.text : event.kind;
@@ -168,6 +180,10 @@ export class GamepadRumble {
     this.last.set(key, now);
     this.until = now + effect.duration;
     this.priority = effect.priority;
+    if (device?.vibrate) {
+      device.vibrate(effect.duration);
+      return;
+    }
     this.invoke("playEffect", "dual-rumble", {
       startDelay: 0,
       duration: effect.duration,

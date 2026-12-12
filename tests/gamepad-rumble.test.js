@@ -98,9 +98,41 @@ test("pause, device switch, disconnect and explicit stop cancel and gate effects
   assert.equal(next.calls.length, 2);
 });
 
+test("device vibration shares race cues and stops for pause or a connected controller", () => {
+  const vibration = {
+    calls: [],
+    vibrate(duration) {
+      this.calls.push(duration);
+      return true;
+    },
+  };
+  const rumble = new GamepadRumble(undefined, vibration);
+  rumble.connect(null, true);
+  rumble.events([{ kind: "scrape" }, { kind: "boost" }], 0);
+  rumble.events([{ kind: "scrape" }], 20);
+  rumble.events([{ kind: "hit" }], 30);
+  rumble.connect(null, false);
+  rumble.events([{ kind: "land" }], 400);
+  assert.deepEqual(vibration.calls, [160, 180, 0]);
+
+  rumble.connect(null, true);
+  rumble.events([{ kind: "fire", text: "TURBO" }], 500);
+  rumble.connect({ index: 0, id: "no haptics" }, true);
+  rumble.events([{ kind: "hit" }], 600);
+  assert.deepEqual(vibration.calls, [160, 180, 0, 240, 0]);
+
+  rumble.connect(null, true);
+  rumble.events([{ kind: "land" }], 700);
+  rumble.stop();
+  rumble.stop();
+  assert.deepEqual(vibration.calls.slice(5), [95, 0]);
+});
+
 test("missing or unsupported haptics are quiet; API failures are reported once", async () => {
   const errors = [];
-  const rumble = new GamepadRumble((error) => errors.push(error.message));
+  const rumble = new GamepadRumble((error) => errors.push(error.message), {});
+  rumble.connect(null, true);
+  rumble.events([{ kind: "hit" }], 0);
   rumble.connect({ index: 0, id: "no haptics" }, true);
   rumble.events([{ kind: "hit" }], 0);
   const pad = device();
