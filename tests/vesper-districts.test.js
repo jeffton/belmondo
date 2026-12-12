@@ -13,6 +13,36 @@ import {
   VESPER_DISTRICTS,
 } from "../src/vesper-districts.ts";
 
+function assertMountedLights(block, parts) {
+  const bounds = ({ center, dims }) => {
+    const offset = center.clone().sub(block.center);
+    return new THREE.Box3().setFromCenterAndSize(
+      new THREE.Vector3(
+        offset.dot(block.right),
+        center.y,
+        offset.dot(block.forward),
+      ),
+      new THREE.Vector3(...dims),
+    );
+  };
+  const supports = parts
+    .filter((p) => p.material === "facade")
+    .map((p) => bounds(p).expandByScalar(1e-5));
+  for (const part of parts.filter((p) => p.material === "neon")) {
+    const light = bounds(part);
+    const [width, height, depth] = part.dims;
+    const strip = width < height && height < depth;
+    assert(
+      supports.some(
+        (wall) =>
+          wall.intersectsBox(light) &&
+          (!strip || (wall.min.z <= light.min.z && wall.max.z >= light.max.z)),
+      ),
+      `${block.kind} at ${block.u}: lights must touch their structure and strips need backing to both ends`,
+    );
+  }
+}
+
 test("Vesper inhabited districts preserve road, advertising views and complete architectural footprints", () => {
   const track = makeTrack(TRACK_INDEX.VESPER);
   const terrain = createTerrain(track);
@@ -51,7 +81,7 @@ test("Vesper inhabited districts preserve road, advertising views and complete a
   }
   // Test the submitted decorative geometry, not only its declared envelopes.
   // All box/cylinder/crown shapes fit their unit cube before the supplied scale.
-  for (const part of parts) {
+  const blocks = Map.groupBy(parts, (part) => {
     const corners = [-1, 1].flatMap((x) =>
       [-1, 1].flatMap((y) =>
         [-1, 1].map((z) =>
@@ -65,21 +95,24 @@ test("Vesper inhabited districts preserve road, advertising views and complete a
         ),
       ),
     );
+    const block = architecture.volumes.find((v) =>
+      corners.every((p) => {
+        const d = p.clone().sub(v.center);
+        return (
+          Math.abs(d.dot(v.right)) <= v.width / 2 + 0.001 &&
+          Math.abs(d.dot(v.forward)) <= v.depth / 2 + 0.001 &&
+          p.y >= v.bottom - 0.001 &&
+          p.y <= v.top + 0.001
+        );
+      }),
+    );
     assert(
-      architecture.volumes.some((v) =>
-        corners.every((p) => {
-          const d = p.clone().sub(v.center);
-          return (
-            Math.abs(d.dot(v.right)) <= v.width / 2 + 0.001 &&
-            Math.abs(d.dot(v.forward)) <= v.depth / 2 + 0.001 &&
-            p.y >= v.bottom - 0.001 &&
-            p.y <= v.top + 0.001
-          );
-        }),
-      ),
+      block,
       "every facade, balcony, planter, person and machine fits an actually checked road-clear building",
     );
-  }
+    return block;
+  });
+  for (const [block, fixtures] of blocks) assertMountedLights(block, fixtures);
   terrain.geometries.forEach((g) => g.dispose());
 });
 

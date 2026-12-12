@@ -266,6 +266,7 @@ export function buildVesperDistricts(
             top: high,
           });
           part(x, (low + high) / 2, z, span, high - low, length, color);
+          return x - side * (span / 2);
         };
         const face = -side * (width / 2 - 1.2);
         const light =
@@ -391,7 +392,7 @@ export function buildVesperDistricts(
           const low = bottom + (top - bottom) * 0.48;
           const middle = bottom + (top - bottom) * 0.76;
           mass(0, bottom, low, 0, width, depth);
-          mass(
+          const terraceFace = mass(
             side * width * 0.09,
             low,
             middle,
@@ -454,7 +455,16 @@ export function buildVesperDistricts(
             );
           }
           occupied(Math.min(low - 6, f.p.y - 5), depth * 0.7, true);
-          part(face, middle - 2.2, 0, 0.9, 1.8, depth * 0.58, light, "neon");
+          part(
+            terraceFace,
+            middle - 2.2,
+            0,
+            0.9,
+            1.8,
+            depth * 0.58,
+            light,
+            "neon",
+          );
           part(
             side * width * 0.16,
             top - 11,
@@ -478,8 +488,10 @@ export function buildVesperDistricts(
           );
           // Stacked cantilevered shop balconies and canvas canopies establish a
           // warmer human scale under the enormous elevated racing structure.
-          for (const level of [f.p.y - 12, f.p.y + 6, f.p.y + 23]) {
+          for (const offset of [-12, 6, 23]) {
+            const level = f.p.y + offset;
             if (level + 7 > roof) continue;
+            const canopy = level + 6.5;
             part(
               -side * (width / 2 - 8),
               level,
@@ -491,13 +503,26 @@ export function buildVesperDistricts(
             );
             part(
               -side * (width / 2 - 7),
-              level + 6.5,
+              canopy,
               0,
               14,
               1.6,
               depth * 0.8,
               variant % 2 ? 0x8e635b : 0x586a78,
             );
+            if (offset === 6) {
+              for (const z of [-0.3, 0.3])
+                part(
+                  face + side,
+                  canopy + 2.7,
+                  z * depth,
+                  2.2,
+                  4.4,
+                  3.8,
+                  0xff9a62,
+                  "neon",
+                );
+            }
             for (let stall = 0; stall < 3; stall++) {
               const z = (stall - 1) * depth * 0.25;
               part(
@@ -550,18 +575,6 @@ export function buildVesperDistricts(
             depth * 0.45,
             0x313f50,
           );
-          // A few large hanging lantern housings, never a curtain of tiny dots.
-          for (const z of [-0.3, 0.3])
-            part(
-              face + side,
-              f.p.y + 16,
-              z * depth,
-              2.2,
-              4.4,
-              3.8,
-              0xff9a62,
-              "neon",
-            );
         } else if (district.name === "civic-canyon") {
           const podium = Math.min(top - 48, f.p.y + 15);
           mass(0, bottom, podium, 0, width, depth, 0x2e374d);
@@ -656,9 +669,16 @@ export function buildVesperDistricts(
           occupied(roof - 11, depth * 0.52, true);
           if (transferTower) {
             const shaft = side * width * 0.09;
-            mass(shaft, roof, top - 5, 0, width * 0.58, depth * 0.52, 0x677889);
+            const cab = mass(
+              shaft,
+              roof,
+              top - 5,
+              0,
+              width * 0.58,
+              depth * 0.52,
+              0x677889,
+            );
             part(shaft, top - 3, 0, width * 0.69, 6, depth * 0.62, cladding);
-            const cab = shaft - side * width * 0.3;
             part(cab, top - 10, 0, 0.8, 5, depth * 0.4, 0x92b8b5, "neon");
             for (const z of [-0.27, 0.27]) {
               part(shaft, top - 10, z * depth, width * 0.48, 5, 0.8, 0x9dabae);
