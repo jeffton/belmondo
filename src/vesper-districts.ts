@@ -2,6 +2,7 @@ import type { Track, TrackFrame } from "./track.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { vesperFrontage } from "./vesper-landscape.ts";
 import { getTrackAdvertisingLayout } from "./advertising.ts";
 import { vesperInterchangeReservations } from "./vesper-interchange.ts";
 
@@ -22,6 +23,7 @@ export type VesperBox = (
   dimensions: [number, number, number],
   color: number,
   shape?: string,
+  rise?: number,
 ) => void;
 export type RoadClearance = (
   volume: VesperVolume,
@@ -244,7 +246,8 @@ export function buildVesperDistricts(
           color = district.wall,
           material = "facade",
           shape = "box",
-        ) => box(material, point(x, y, z), yaw, [w, h, d], color, shape);
+          rise = 0,
+        ) => box(material, point(x, y, z), yaw, [w, h, d], color, shape, rise);
         const mass = (
           x: number,
           low: number,
@@ -269,10 +272,7 @@ export function buildVesperDistricts(
           return x - side * (span / 2);
         };
         const face = -side * (width / 2 - 1.2);
-        const light =
-          district.name === "civic-canyon" && variant % 3 === 0
-            ? 0xd7b381
-            : district.light;
+        const light = district.light;
         const occupied = (y: number, span: number, warm = false) => {
           // Recessed window banks with dark mullions, not bright floor wireframes.
           part(
@@ -289,109 +289,17 @@ export function buildVesperDistricts(
             part(face - side * 0.5, y, z * span, 0.9, 5.7, 1.8, 0x273344);
         };
 
+        const frontage = vesperFrontage(volume, part);
         if (district.name === "skyport") {
           const roof = top - 20;
           mass(0, bottom, roof, 0, width, depth);
-          // Stepped aviation tower, glowing collar band and twin comms spires.
-          part(
-            0,
-            roof + 5.5,
-            depth * 0.08,
-            width * 0.56,
-            11,
-            width * 0.56,
-            0x4b6274,
-            "facade",
-            "drum",
-          );
-          part(
-            0,
-            roof + 11.4,
-            depth * 0.08,
-            width * 0.6,
-            1.2,
-            width * 0.6,
-            light,
-            "neon",
-            "drum",
-          );
-          part(
-            side * width * 0.28,
-            roof + 9.5,
-            -depth * 0.24,
-            2.4,
-            19,
-            2.4,
-            0x465668,
-          );
-          part(
-            side * width * 0.28,
-            top - 0.5,
-            -depth * 0.24,
-            2.8,
-            1,
-            2.8,
-            0xff9f5c,
-            "neon",
-          );
-          if (variant % 2 === 0) {
-            part(
-              -side * width * 0.24,
-              roof + 7,
-              depth * 0.28,
-              1.6,
-              14,
-              1.6,
-              0x384b5c,
-            );
-            part(
-              -side * width * 0.24,
-              roof + 14.4,
-              depth * 0.28,
-              2,
-              0.9,
-              2,
-              light,
-              "neon",
-            );
-          }
           occupied(Math.min(roof - 9, f.p.y + 5), depth * 0.65);
-          // Crisp illuminated parapet band + vertical architectural light spine.
-          part(
-            face,
-            roof - 1.8,
-            0,
-            1,
-            2.4,
-            depth * (variant % 3 === 0 ? 0.68 : 0.44),
-            variant % 3 === 0 ? light : 0x5ea6b8,
-            "neon",
-          );
-          part(
-            face,
-            (Math.max(bottom + 14, f.p.y) + roof - 4) / 2,
-            -depth * 0.34,
-            0.9,
-            Math.max(8, roof - 4 - Math.max(bottom + 14, f.p.y)),
-            1.4,
-            light,
-            "neon",
-          );
-          // Ground-rooted loading buttresses give the roof deck a purpose.
-          for (const z of [-0.36, 0.36])
-            mass(
-              -side * width * 0.33,
-              bottom,
-              roof + 1,
-              z * depth,
-              width * 0.18,
-              depth * 0.1,
-              0x3a4859,
-            );
+          frontage.skyport(roof);
         } else if (district.name === "terraces") {
           const low = bottom + (top - bottom) * 0.48;
           const middle = bottom + (top - bottom) * 0.76;
           mass(0, bottom, low, 0, width, depth);
+          frontage.residences(low, middle);
           const terraceFace = mass(
             side * width * 0.09,
             low,
@@ -486,12 +394,15 @@ export function buildVesperDistricts(
             depth,
             variant % 2 ? 0x59464c : 0x48535c,
           );
+          frontage.market(roof);
           // Stacked cantilevered shop balconies and canvas canopies establish a
           // warmer human scale under the enormous elevated racing structure.
           for (const offset of [-12, 6, 23]) {
             const level = f.p.y + offset;
             if (level + 7 > roof) continue;
             const canopy = level + 6.5;
+            const lacquer =
+              u < 0.49 ? 0xcd4755 : u < 0.56 ? 0x50898e : 0xd77949;
             part(
               -side * (width / 2 - 8),
               level,
@@ -508,7 +419,7 @@ export function buildVesperDistricts(
               14,
               1.6,
               depth * 0.8,
-              variant % 2 ? 0x8e635b : 0x586a78,
+              offset === 6 ? lacquer : 0x765672,
             );
             if (offset === 6) {
               for (const z of [-0.3, 0.3])
@@ -532,7 +443,7 @@ export function buildVesperDistricts(
                 0.7,
                 3.8,
                 depth * 0.17,
-                light,
+                stall === 1 ? 0xffcf84 : side > 0 ? 0xdf6864 : light,
                 "neon",
               );
               // Open-air balconies sit in front of the recessed shop wall.
@@ -557,7 +468,7 @@ export function buildVesperDistricts(
               );
               part(
                 face + side * 5,
-                level + 4,
+                level + 3.9,
                 z + 2,
                 0.65,
                 0.7,
@@ -566,86 +477,11 @@ export function buildVesperDistricts(
               );
             }
           }
-          part(
-            side * width * 0.16,
-            roof + 3,
-            0,
-            width * 0.35,
-            6,
-            depth * 0.45,
-            0x313f50,
-          );
         } else if (district.name === "civic-canyon") {
           const podium = Math.min(top - 48, f.p.y + 15);
           mass(0, bottom, podium, 0, width, depth, 0x2e374d);
-          mass(
-            side * width * 0.06,
-            podium,
-            top - 18,
-            depth * 0.04,
-            width * 0.8,
-            depth * 0.76,
-          );
-          mass(
-            side * width * 0.12,
-            top - 18,
-            top - 6,
-            depth * 0.1,
-            width * 0.56,
-            depth * 0.5,
-            0x3c4c64,
-          );
-          // Sharp skyline crown spire + glowing horizon band inside volume.
-          part(
-            side * width * 0.18,
-            top - 3,
-            depth * 0.12,
-            width * 0.16,
-            6,
-            depth * 0.34,
-            0x4c627d,
-          );
-          part(
-            side * width * 0.12,
-            top - 6.8,
-            depth * 0.1,
-            width * 0.58,
-            1.6,
-            depth * 0.52,
-            light,
-            "neon",
-          );
-          // Solid asymmetric blade and a single deep-lit central atrium.
-          mass(
-            -side * width * 0.37,
-            podium,
-            top - 22,
-            -depth * 0.25,
-            width * 0.12,
-            depth * 0.16,
-            0x4e586d,
-          );
-          part(
-            -side * width * 0.345,
-            (podium + top - 22) / 2,
-            depth * 0.08,
-            0.8,
-            (top - 22 - podium) * 0.78,
-            depth * 0.19,
-            light,
-            "neon",
-          );
           occupied(podium - 7, depth * 0.6);
-          part(
-            side * width * 0.18,
-            top - 0.5,
-            depth * 0.12,
-            width * 0.18,
-            1,
-            depth * 0.34,
-            0x8df0ff,
-            "neon",
-          );
+          frontage.civic(podium);
         } else {
           const roof = top - (transferTower ? 37 : 17);
           mass(0, bottom, roof, 0, width, depth, 0x575c6c);
@@ -653,7 +489,7 @@ export function buildVesperDistricts(
           const fascia = (y: number, h: number, color: number) => {
             part(face, y, 0, 0.8, h, depth * 0.92, color);
             for (const z of [-0.5, 0.5])
-              part(0, y, z * (depth - 2), width * 0.92, h, 0.75, color);
+              part(0, y, z * (depth - 2.5), width * 0.92, h, 0.75, color);
           };
           fascia(roof - 4, 6, cladding);
           for (const z of [-0.34, 0, 0.34])
@@ -667,6 +503,7 @@ export function buildVesperDistricts(
               0x313b4b,
             );
           occupied(roof - 11, depth * 0.52, true);
+          frontage.freight(roof, transferTower);
           if (transferTower) {
             const shaft = side * width * 0.09;
             const cab = mass(
@@ -680,7 +517,7 @@ export function buildVesperDistricts(
             );
             part(shaft, top - 3, 0, width * 0.69, 6, depth * 0.62, cladding);
             part(cab, top - 10, 0, 0.8, 5, depth * 0.4, 0x92b8b5, "neon");
-            for (const z of [-0.27, 0.27]) {
+            for (const z of [-0.26, 0.26]) {
               part(shaft, top - 10, z * depth, width * 0.48, 5, 0.8, 0x9dabae);
               part(
                 cab + side * 0.5,
@@ -692,18 +529,6 @@ export function buildVesperDistricts(
                 cladding,
               );
             }
-          } else {
-            const setback = side * width * 0.12;
-            mass(
-              setback,
-              roof,
-              top - 5,
-              0,
-              width * 0.61,
-              depth * 0.76,
-              0x606f7b,
-            );
-            part(setback, top - 3, 0, width * 0.69, 4, depth * 0.82, 0x8999a0);
           }
         }
       }

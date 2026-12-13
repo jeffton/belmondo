@@ -64,6 +64,10 @@ export function buildVesperInterchange(
     soffit: { color: 0x7c8991, map: "concrete" },
     glass: { color: 0x7b9fae, map: "facade" },
     warm: { color: 0xc6a485, map: "facade" },
+    jade: { color: 0x79d4db, map: "paint" },
+    honey: { color: 0xffae69, map: "paint" },
+    indigo: { color: 0x5d6084, map: "paint" },
+    enamel: { color: 0xaebed2, map: "concrete" },
   });
   const p = profiles(track, environment.heightAt);
   const arcadeParts: (VesperVolume & { branch: number; depth: number })[] = [];
@@ -75,12 +79,22 @@ export function buildVesperInterchange(
     covered: boolean;
   }[] = [];
   function prism(
-    kind: "podium" | "ceramic" | "soffit" | "steel",
+    kind:
+      | "podium"
+      | "ceramic"
+      | "soffit"
+      | "steel"
+      | "jade"
+      | "honey"
+      | "indigo"
+      | "enamel",
     corners: THREE.Vector3[],
   ) {
     const [tileU, tileV] =
       ARCHITECTURE_TILE_WORLD_UNITS[
-        kind === "podium" || kind === "steel" ? "paint" : "concrete"
+        kind === "ceramic" || kind === "enamel" || kind === "soffit"
+          ? "concrete"
+          : "paint"
       ];
     const faces = [
       [1, 0, 3, 2],
@@ -297,6 +311,84 @@ export function buildVesperInterchange(
         canopy(b, 44, 1),
         canopy(a, 44, 1),
       ]);
+      // Section coordinates follow the same ruled underside as the roof.
+      // Each hanger reaches the concrete and each lens beds into a carrier.
+      const ceiling = (t: number, x: number, h: number) => {
+        const local = (f: typeof a) =>
+          f.lower.p
+            .clone()
+            .addScaledVector(f.lower.right, x)
+            .setY(f.lower.p.y + h);
+        return local(a).lerp(local(b), t);
+      };
+      const rail = (
+        kind: Parameters<typeof prism>[0],
+        start: number,
+        end: number,
+        left: number,
+        right: number,
+        y0: number,
+        y1: number,
+        thickness: number,
+      ) => {
+        const course = (dy: number) => [
+          ceiling(start, left, y0 + dy),
+          ceiling(end, left, y0 + dy),
+          ceiling(end, right, y1 + dy),
+          ceiling(start, right, y1 + dy),
+        ];
+        prism(kind, [...course(0), ...course(thickness)]);
+      };
+      const arrival = i < 2;
+      const lens = arrival ? "jade" : "honey";
+      for (const side of [-1, 1]) {
+        const edge = side * 31;
+        rail("indigo", 0, 1, edge - 2.6, edge + 2.6, 30, 30, 10.6);
+        rail(lens, 0.03, 0.97, edge - 2, edge + 2, 29.3, 29.3, 1.3);
+        const outer = side * 29;
+        const inner = side * (arrival ? 17 : 23);
+        const ends =
+          side < 0 ? [outer, inner, 30.5, 37] : [inner, outer, 37, 30.5];
+        const [l, r, lo, hi] = ends;
+        rail("enamel", 0, 1, l, r, lo, hi, 4.2);
+        for (const t of [0.1, 0.73])
+          rail(lens, t, t + 0.1, l, r, lo - 0.54, hi - 0.54, 0.86);
+      }
+      if (arrival) {
+        // Cool transverse coffers over the arrivals platform.
+        for (const t of [0.07, 0.43, 0.79]) {
+          rail("indigo", t, t + 0.14, -18, 18, 36.5, 36.5, 4);
+          rail("jade", t + 0.014, t + 0.106, -14, 14, 35.9, 35.9, 0.95);
+        }
+      } else {
+        // A continuous liner, with a crosshead at each end of the pendant trays.
+        rail("enamel", 0, 1, -24, 24, 38.5, 38.5, 2);
+        for (const t of [0.005, 0.925])
+          rail("enamel", t, t + 0.07, -24, 24, 32.1, 32.1, 6.8);
+        for (const x of [-15, 0, 15]) {
+          const drop = x === 0 ? 32.8 : 35.4;
+          rail("indigo", 0, 1, x - 5, x + 5, drop, drop, 40.5 - drop);
+          rail(
+            "honey",
+            0.09,
+            0.91,
+            x - 3.3,
+            x + 3.3,
+            drop - 0.55,
+            drop - 0.55,
+            1,
+          );
+        }
+      }
+      if (i === 0 || i === 6) {
+        rail("enamel", -0.02, 0.05, -33, 33, 35, 35, 8.6);
+        rail(lens, -0.032, -0.01, -29, 29, 36.4, 36.4, 2.4);
+        for (const side of [-1, 1]) {
+          const x = side * 31;
+          rail("enamel", -0.018, 0.056, x - 2.7, x + 2.7, -1, -1, 36.3);
+          rail(lens, -0.032, -0.01, x - 1.25, x + 1.25, 4, 4, 26);
+        }
+      }
       arcadeParts.push({
         center: mid,
         right,
@@ -322,7 +414,31 @@ export function buildVesperInterchange(
     );
     if (!recessed && !terminalHall)
       glazing(i % 3 === 0 ? "warm" : "glass", a, b, false);
-    if (!terminalHall) glazing("glass", a, b, true);
+    if (!terminalHall) {
+      glazing("glass", a, b, true);
+      const gallery = (f: typeof a, z: number, y: number) =>
+        new THREE.Vector3(
+          f.center.x,
+          f.upper.p.y + y,
+          f.center.z + f.halfWidth + z,
+        );
+      const ledge = (
+        kind: "steel" | "jade" | "honey",
+        y: number,
+        height: number,
+        depth: number,
+      ) => {
+        const edge = (h: number) => [
+          gallery(a, -0.4, h),
+          gallery(b, -0.4, h),
+          gallery(b, depth, h),
+          gallery(a, depth, h),
+        ];
+        prism(kind, [...edge(y), ...edge(y + height)]);
+      };
+      ledge("steel", 0.35, 1, 2.3);
+      ledge(court ? "jade" : "honey", 1.3, 0.75, 1.2);
+    }
     if (terminalHall) {
       // Lit rooms are one full bay behind the entrance. The upper gallery
       // is seen through its open side aperture, not an opaque window decal.
@@ -363,11 +479,18 @@ export function buildVesperInterchange(
     }
   }
   const root = arch.finish();
-  const warm = root.getObjectByName("vesper-interchange-warm") as THREE.Mesh<
-    THREE.BufferGeometry,
-    THREE.MeshLambertMaterial
-  >;
-  warm.material.emissive.setHex(0x765439);
+  for (const [role, tint] of [
+    ["warm", 0x765439],
+    ["indigo", 0x312c50],
+    ["enamel", 0x48536d],
+    ["jade", 0x65e5ee],
+    ["honey", 0xff9254],
+  ] as const) {
+    const panel = root.getObjectByName(
+      "vesper-interchange-" + role,
+    ) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+    panel.material.emissive.setHex(tint);
+  }
   root.userData.profiles = p;
   root.userData.arcadeParts = arcadeParts;
   root.userData.program = program;

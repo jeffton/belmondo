@@ -2,6 +2,7 @@ import type { Track, TrackFrame } from "./track.ts";
 import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
+import { buildVesperLandscape } from "./vesper-landscape.ts";
 import { buildYuzuSign } from "./vesper-yuzu.ts";
 import { buildVesperInterchange } from "./vesper-interchange.ts";
 import { buildVesperPodium } from "./vesper-podium.ts";
@@ -75,13 +76,17 @@ export function buildMetropolis(
     dims: [number, number, number],
     color: number,
     shape = "box",
+    rise = 0,
   ) {
     const key = `${material}:${shape}:${Math.floor(center.x / 512)}:${Math.floor(center.z / 512)}`;
     if (!batches.has(key)) batches.set(key, { material, shape, parts: [] });
     transform.position.copy(center);
     transform.rotation.set(0, yaw, 0);
-    transform.scale.set(...dims);
+    // A raked panel still occupies the declared box; its two ends share
+    // the available height between the rise and the panel thickness.
+    transform.scale.set(dims[0], dims[1] - Math.abs(rise), dims[2]);
     transform.updateMatrix();
+    transform.matrix.elements[1] = rise;
     batches.get(key)!.parts.push({ matrix: transform.matrix.clone(), color });
   }
   const samples = environment.terrain.samples;
@@ -104,6 +109,7 @@ export function buildMetropolis(
   );
 
   buildVesperPodium(root, track, textures.concrete);
+  buildVesperLandscape(root, track, textures, environment);
   const gleams = [],
     gleamColors = [];
   const stations = Math.ceil(track.length / 18);
