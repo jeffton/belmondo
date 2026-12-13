@@ -104,7 +104,7 @@ export function buildCoastSolarPlaces(
     }
   >();
   const cube = new THREE.BoxGeometry(1, 1, 1);
-  const drum = coast ? new THREE.CylinderGeometry(0.5, 0.5, 1, 14) : cube;
+  const drum = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
   const transform = new THREE.Object3D();
   const sites: {
     name: string;
@@ -390,7 +390,7 @@ export function buildCoastSolarPlaces(
     for (const [i, u] of processStations.entries()) {
       const process = u < 0.81;
       const pressureHouse =
-        u < 0.4 || (u > 0.754 && u < 0.778) || (u > 0.79 && u < 0.803);
+        u < 0.4 || (u > 0.76 && u < 0.766) || (u > 0.797 && u < 0.803);
       const s = site(
         `PROCESS ${i}`,
         u,
@@ -402,7 +402,28 @@ export function buildCoastSolarPlaces(
       );
       if (!s) continue;
       const { box, near } = s;
-      if (process) {
+      if (u >= 0.749 && !pressureHouse && process) {
+        box(0, 2, 0, 80, 4, s.depth, "base");
+        if (u < 0.76) {
+          box(-11, 12, 0, 49, 16, 62, "panel");
+          box(-11, 25, -5, 50, 10, 52, "glass");
+          box(-4, 31, -5, 70, 5, 62, "wall");
+          box(22, 28, -35, 16, 2, 6, "accent");
+          for (const z of [-29, 19]) box(21, 16, z, 4, 26, 4, "wall");
+        } else if (u < 0.78) {
+          const h = u < 0.77 ? 28 : 41;
+          box(-9, h / 2 + 4, 0, 52, h, 52, "wall", drum);
+          box(-9, h + 4, 0, 55, 5, 55, "accent", drum);
+          box(-9, h + 8, 0, 47, 3, 47, "roof", drum);
+        } else {
+          for (const z of [-22, 22]) {
+            box(-16, 13, z, 32, 18, 18, "roof");
+            box(-16, 23, z, 34, 3, 19, "wall");
+          }
+        }
+        for (const z of [-27, 27]) box(30, 8, z, 8, 8, 9, "roof");
+        box(30, 13, 0, 6, 5, s.depth, "accent");
+      } else if (process) {
         box(0, 8, 0, 80, 16, s.depth, "wall");
         box(near * 27, 20, 0, 21, 8, s.depth - 4, "roof");
         box(near * 38, 20, 0, 1, 4, s.depth - 10, "glass");
@@ -420,6 +441,24 @@ export function buildCoastSolarPlaces(
         box(0, 3, 0, 36, 6, 80, "wall");
         box(-near * 9, 8, 0, 8, 4, 80, "accent");
         box(near * 9, 7, 0, 6, 2, 80, "roof");
+        if (u > 0.81 && u < 0.828) {
+          const vent = u > 0.82;
+          box(-4, 17, 0, 27, 24, 58, "panel");
+          box(-4, 30, 0, 28, 4, 61, "roof");
+          if (vent) {
+            box(-4, 42, -7, 24, 21, 33, "wall");
+            box(-4, 47, -8, 25, 7, 34, "glass");
+            box(-4, 55, -8, 31, 5, 41, "accent");
+          } else {
+            for (const z of [-17, 17]) box(11, 18, z, 4, 24, 7, "wall");
+          }
+        }
+        if (u > 0.874 && u < 0.894) {
+          box(-10, 26, 0, 9, 38, 53, "roof");
+          box(-1, 43, 0, 31, 8, 66, "wall");
+          box(2, 38, 0, 26, 4, 63, "accent");
+          for (const z of [-21, 21]) box(10, 24, z, 4, 30, 4, "panel");
+        }
         if (u === transmissionU) {
           box(0, 37, 0, 12, 68, 12, "wall");
           box(0, 72, 0, 34, 5, 10, "accent");
