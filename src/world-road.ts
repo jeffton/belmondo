@@ -20,6 +20,7 @@ import { asphaltTexture } from "./asphalt-texture.ts";
 type RoadKind = "road" | RoadArchitectureFace["kind"];
 type SurfaceQuad = Omit<RoadArchitectureFace, "kind"> & {
   kind: RoadKind;
+  tunnelTints?: number[];
   normalPlane?: number;
   bankPaint?: Array<readonly [number, number]>;
   forkDistance?: number[];
@@ -95,7 +96,10 @@ function quadGeometry(
     bank: number[] = [],
     forkDistance: number[] = [];
   for (const q of quads) {
-    const shades = q.p.map((p) => new THREE.Color(lighting.shade(p, q.color)));
+    const shades = q.p.map(
+      (p, i) =>
+        new THREE.Color(lighting.shade(p, q.tunnelTints?.[i] ?? q.color)),
+    );
     const directions =
       normals && q.p.map((p) => normals.at(p, q.normalPlane ?? 0).normalize());
     for (const i of q.indices ?? QUAD_INDICES) {
@@ -142,9 +146,13 @@ function materialFor(
   fork: ReturnType<typeof forkCueLayout>,
 ) {
   if (kind === "road") return createRoadFinish(track, asphaltTexture(), fork);
-  if (kind === "light")
+  if (
+    kind === "light" ||
+    (kind === "tunnel" && track.config.name === "FAULTLINE")
+  )
     return new THREE.MeshBasicMaterial({
       vertexColors: true,
+      map: kind === "tunnel" ? textures.rock : null,
       side: THREE.DoubleSide,
     });
   return new THREE.MeshLambertMaterial({
