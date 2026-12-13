@@ -351,7 +351,7 @@ export function buildWhiteoutLandscape(
     -12,
   );
   drift.finish();
-  const core = place("core-extraction", 0.646, -58);
+  const core = place("core-extraction", 0.646, 58);
   fieldLab(core, 0, -19, 76, orange);
   fieldLab(core, 1, 53, 48, ceramic);
   beacon(core, -5, 98, 53);
