@@ -53,7 +53,7 @@ export const pressureConduit: Section = (w, side, s, mid) => {
   const vault = Math.min(1, gate / 39);
   const glow = falloff(distance(s, lamps), 29);
   const glass = distance(mid, lamps) < 9;
-  const well = w + 1.65 + 4.2 * spring;
+  const well = w + 2.5 + 4.2 * spring;
   const head = 9 + 3.8 * spring;
   const jade = tint(0x28746d, 0x9deacb, glow);
   const crown = tint(0x153b3e, 0x49736a, vault);
@@ -65,8 +65,7 @@ export const pressureConduit: Section = (w, side, s, mid) => {
   const glassEdge = tint(0x244640, 0x64b89f, eye);
   return [
     [w + toe, 4, 0x142932, 0x4f706b, "edge"],
-    [w + 1.5, 5, 0x988353, 0xf3cb72, "edge"],
-    [well, 5.85, 0x857f5b, 0x162f35],
+    [well, 5.85, 0x988353, 0xf3cb72, "edge"],
     [well, head - 1.65, stone ? 0x859284 : 0x142d35, stone ? 0xc3bb93 : jade],
     [
       well - 0.3,
@@ -75,27 +74,12 @@ export const pressureConduit: Section = (w, side, s, mid) => {
       glass ? 0xd8ffe0 : 0x0b222d,
       glass ? "light" : "edge",
     ],
-    [w + 1.25, head + 1, 0x18272a, stone ? 0xc99642 : 0x668878, "edge"],
-    [w + 0.6, 16, stone ? 0xe7d2a2 : 0x91a897, stone ? 0x9c895c : 0x3e645d],
-    [
-      w * 0.68,
-      16.65 + 4.6 * vault,
-      stone ? 0x78623b : reflected,
-      stone ? 0xbd9660 : 0x132732,
-      "light",
-    ],
+    [w + 6.95, 17.25, stone ? 0xe7d2a2 : 0x91a897, stone ? 0x9c895c : 0x3e645d],
     [
       1.35 + 8.5 * eye,
       17.7 + 7.5 * vault + eye * 3,
       stone ? 0x9d7846 : 0x1d343a,
       stone ? 0x644331 : reflected,
-      "light",
-    ],
-    [
-      0.7 + 7.3 * eye,
-      17 + 7.5 * vault + eye * 2.6,
-      0x60492a,
-      stone ? 0xc4994f : 0x835e32,
       "light",
     ],
     [
@@ -123,9 +107,8 @@ export const transmissionBore: Section = (w, side, s, mid) => {
   const stone = tint(0x713b33, 0xcca782, chamber);
   const wall = w + 1 + cast * 1.9;
   const foot = 6.4 + (bus ? 0.8 : 2.8) * cast;
-  const cable = w + (bus ? 0.55 : 1.1) + 0.5 * cast;
+  const cable = w + (bus ? 1.4 : 1.8) + 0.5 * cast;
   const ceramic = socket ? 0xffe6bd : bus ? 0xe16e2c : 0xaf8b6a;
-  const heat = tint(0x754025, 0xf6c482, wash);
   const cover = 17.9 + cast * 2.15;
   const copper = tint(0x492329, 0xb35831, wash);
   const lining = tint(0x36323c, 0x955c47, chamber);
@@ -133,7 +116,7 @@ export const transmissionBore: Section = (w, side, s, mid) => {
   const grille = relay < 28 && (relay > 14 || relay < 6);
   const lamp = grille || (light && bus);
   const duct = bus ? 8.25 : 6.25;
-  const under = 16.35 + 0.65 * cast;
+  const under = 17.15 + 0.65 * cast;
   return [
     [w + toe, 4, 0x251d25, 0x6a5651, "edge"],
     [
@@ -143,7 +126,6 @@ export const transmissionBore: Section = (w, side, s, mid) => {
       socket ? 0xa39b88 : bus ? 0x55282c : tint(0x735145, 0xc68142, wash),
       bus ? "concrete" : "light",
     ],
-    [cable, foot + 0.6, 0x171b26, heat, "edge"],
     [
       cable - 0.16,
       foot + (bus ? 1.95 : 1.55),
@@ -152,21 +134,13 @@ export const transmissionBore: Section = (w, side, s, mid) => {
       light ? "light" : "edge",
     ],
     [
-      wall,
-      12.35,
+      w + 5.3,
+      17.4,
       bus ? ceramic : copper,
-      bus ? 0x572a22 : 0x221829,
-      bus ? "edge" : "light",
-    ],
-    [
-      w + 0.32,
-      16,
-      socket ? 0xceaa8a : mantle,
       socket ? 0x614843 : stone,
       bus ? "concrete" : "light",
     ],
-    [duct + 3.3, cover, socket ? 0xbc8b68 : copper, 0x211c2c, "light"],
-    [duct + 1.9, under + 0.35, 0x382630, socket ? 0xada08f : 0xad5424, "light"],
+    [duct + 2.6, under + 0.35, 0x382630, socket ? 0xada08f : 0xad5424, "light"],
     [
       duct - 0.7,
       under,
@@ -174,7 +148,6 @@ export const transmissionBore: Section = (w, side, s, mid) => {
       lamp ? 0xffe59b : 0xc27b42,
       "light",
     ],
-    [duct - 1.8, cover, socket ? 0xb4815d : 0x743c26, 0x1d1922, "light"],
     [0, cover, 0x201c2b, socket ? 0x846e59 : lining, "light"],
   ];
 };
@@ -197,7 +170,7 @@ export const haulGallery: Section = (w, side, s, mid) => {
   const band = falloff(distance(cut, [93, 164, 299, 317, 468, 603, 672]), 44);
   const lode = 14.5 + 6 * band + 5.2 * slip - 2 * pool;
   const fall = 1.1 + 4.3 * falloff(distance(cut, [76, 182, 373, 564, 659]), 62);
-  const rock = w + 1.32 + 0.52 * (1 - support) - 0.22 * slip;
+  const rock = w + 2.4 + 0.52 * (1 - support) - 0.22 * slip;
   const flood = tint(0x265150, 0xbff3d8, pool);
   const steel = brace ? 0xb4804b : 0x245352;
   const retaining = distance(mid, docks) < 17;
@@ -213,8 +186,7 @@ export const haulGallery: Section = (w, side, s, mid) => {
   const crown = tint(0x48424a, 0x6e5c4d, support);
   return [
     [w + toe, 4, 0x152e33, 0x456360, "edge"],
-    [rock - 0.7 * pool, 6, 0x283933, dock ? 0xe18b4d : 0x795635],
-    [rock, 8.6, 0x131f26, flood],
+    [rock, 8.1, dock ? 0xe18b4d : 0x131f26, flood],
     [
       rock - 0.65,
       9.5,
@@ -236,25 +208,10 @@ export const haulGallery: Section = (w, side, s, mid) => {
       lamp ? 0x83dbc7 : vein,
       retaining ? "light" : "tunnel",
     ],
-    [
-      rock - 0.4,
-      lode + fall + 0.8 + band * 1.9,
-      retaining ? steel : 0xcc9554,
-      retaining ? 0x956236 : 0x6e4937,
-      masonry,
-    ],
-    [rock + 0.1, 32 + 3 * slip - 2 * band, ore, shoulder, "tunnel"],
-    [w + 0.45, 40, retaining ? 0xd98949 : shoulder, 0x48414a, masonry],
-    [
-      w * (0.36 + 0.32 * band),
-      40.2 + (1 - support) * 2.8,
-      brace ? 0x805638 : 0x4e4045,
-      tint(0x635655, 0x7c624d, band),
-      "tunnel",
-    ],
+    [w + 4.4 + slip, 41.2, retaining ? 0xd98949 : shoulder, 0x48414a, masonry],
     [
       0,
-      40.1 + (1 - support) * 4.4,
+      41.15 + (1 - support) * 3.35,
       tint(0x52484a, 0x77614e, band),
       crown,
       "tunnel",
@@ -284,15 +241,14 @@ export const freightUnderpass: Section = (w, side, s, mid) => {
   const duct = side < 0 ? 3.2 : 7.6;
   const pocket = Math.min(1, distance(s, freightBeams) / 8);
   const web = w + 1.2 + 1.8 * pocket;
-  const soffit = 16.2 + 3.5 * pocket;
+  const soffit = 17.4 + 3.5 * pocket;
   const cornice = tint(0x56628e, 0x94d8ea, cold);
   const shutter = tint(0x4c6388, 0xc76c49, warm);
   const bridge = Math.max(0, Math.min(1, (warm - 0.26) * 4));
-  const recess = web - (web - w - 0.65) * bridge;
+  const recess = web - (web - w - 1.15) * bridge;
   const cobalt = tint(0x1c2a48, 0x6799ba, cold);
   return [
     [w + toe, 4, 0x0f1729, 0x543653, "edge"],
-    [recess, 5.5, room ? 0x743347 : 0x536386, 0x162139, "edge"],
     [
       recess,
       8.6,
@@ -307,8 +263,7 @@ export const freightUnderpass: Section = (w, side, s, mid) => {
       glass ? 0xffedbe : 0x223653,
       glass ? "light" : "edge",
     ],
-    [w + 0.35, 12, 0x192139, beam ? 0xb04459 : cornice, "edge"],
-    [w + 0.5, 16, beam ? 0xb46572 : cornice, beam ? 0x663141 : 0x2c324d],
+    [w + 3.2, 17.3, beam ? 0xb46572 : cornice, beam ? 0x663141 : 0x2c324d],
     [
       duct + 2.5 - pocket,
       soffit,
@@ -316,15 +271,13 @@ export const freightUnderpass: Section = (w, side, s, mid) => {
       beam ? 0x421f36 : cobalt,
       "light",
     ],
-    [duct + 1.15, 16, 0x131a29, 0x657991, "edge"],
     [
       duct - 0.25,
-      16,
+      17.1,
       lamp ? 0xa3d7fa : 0x751f3b,
       lamp ? 0xd8faff : 0x90344e,
       lamp ? "light" : "edge",
     ],
-    [duct - 1.65 + pocket, soffit, beam ? 0x834354 : cornice, 0x19253a, "edge"],
     [0, soffit, beam ? 0x9e425d : cobalt, beam ? 0x56263b : 0x1e2338, "light"],
   ];
 };

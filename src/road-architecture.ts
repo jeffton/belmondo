@@ -14,7 +14,7 @@ import { tunnelSegment } from "./tunnel-architecture.ts";
 export interface RoadArchitectureFace {
   p: THREE.Vector3[];
   color: THREE.ColorRepresentation;
-  kind: "structure" | "concrete" | "edge" | "light" | "tunnel";
+  kind: "structure" | "concrete" | "edge" | "light" | "tunnel" | "glass";
   uv?: number[][];
   indices?: number[];
 }

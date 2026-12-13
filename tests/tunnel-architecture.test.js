@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import { tunnelSegment } from "../src/tunnel-architecture.ts";
+import { tunnelSegment as innerShell } from "../src/simulation-tunnel-architecture.ts";
 import { roadFrame, roadSurfaceEdge } from "../src/road-cross-section.ts";
 import { railPoint } from "../src/rail-geometry.ts";
 import { RAIL_PROFILE } from "../src/rail-profile.ts";
@@ -22,6 +23,14 @@ for (const [index, branch] of [
       const a = roadFrame(track, s, branch);
       const b = roadFrame(track, s + 5, branch);
       const panels = tunnelSegment(a, b, track);
+      const glass = panels.filter((q) => q.kind === "glass");
+      for (const face of innerShell(a, b, track)) {
+        if (face.kind !== "tunnel") continue;
+        assert.ok(
+          glass.some(({ p }) => p.every((v, i) => v.equals(face.p[i]))),
+          `missing glazing on the physical vault at s=${s}`,
+        );
+      }
       quads += panels.length;
       litBays += panels.filter((q) => q.kind === "light").length;
       for (const side of [-1, 1]) {
@@ -47,7 +56,9 @@ for (const [index, branch] of [
         assert(roadSurfaceEdge(b, side).distanceTo(point(b)) < 1e-8);
       }
       for (const q of panels) {
-        assert.ok(["concrete", "edge", "light", "tunnel"].includes(q.kind));
+        assert.ok(
+          ["concrete", "edge", "light", "tunnel", "glass"].includes(q.kind),
+        );
         assert.equal(q.p.length, 4);
         for (const p of q.p) {
           assert.ok(p.toArray().every(Number.isFinite));

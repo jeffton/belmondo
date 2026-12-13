@@ -139,6 +139,39 @@ function quadGeometry(
   return geometry;
 }
 
+function safetyGlass() {
+  const panel = document.createElement("canvas");
+  panel.width = panel.height = 256;
+  const ctx = panel.getContext("2d")!;
+  const sky = ctx.createLinearGradient(0, 0, 203, 121);
+  for (const [offset, alpha] of [
+    [0, 0.1],
+    [0.23, 0.05],
+    [0.28, 0.15],
+    [0.31, 0.06],
+    [0.36, 0.06],
+    [0.37, 0.1],
+    [0.7, 0.045],
+    [1, 0.1],
+  ])
+    sky.addColorStop(offset, `rgba(255,255,255,${alpha})`);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = "rgba(240,255,255,0.42)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(0, 0, 256, 256);
+  const map = new THREE.CanvasTexture(panel);
+  map.wrapS = THREE.RepeatWrapping;
+  return new THREE.MeshBasicMaterial({
+    map,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+  });
+}
+
 function materialFor(
   kind: RoadKind,
   track: Track,
@@ -146,6 +179,7 @@ function materialFor(
   fork: ReturnType<typeof forkCueLayout>,
 ) {
   if (kind === "road") return createRoadFinish(track, asphaltTexture(), fork);
+  if (kind === "glass") return safetyGlass();
   if (
     kind === "light" ||
     (kind === "tunnel" && track.config.name === "FAULTLINE")

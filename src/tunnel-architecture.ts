@@ -3,6 +3,7 @@ import type { RoadSurfaceFrame } from "./road-cross-section.ts";
 import { railPoint } from "./rail-geometry.ts";
 import { RAIL_PROFILE } from "./rail-profile.ts";
 import type { Track } from "./track.ts";
+import { tunnelSegment as innerShell } from "./simulation-tunnel-architecture.ts";
 import {
   freightUnderpass,
   haulGallery,
@@ -18,7 +19,7 @@ interface TunnelQuad {
   p: THREE.Vector3[];
   color: number;
   tunnelTints: number[];
-  kind: Finish;
+  kind: Finish | "glass";
   uv: number[][];
 }
 
@@ -77,7 +78,7 @@ function trace(f: TunnelFrame, side: number, section: Fold[]) {
 
 function face(
   p: THREE.Vector3[],
-  kind: Finish,
+  kind: TunnelQuad["kind"],
   tints: number[],
   start: number,
   end: number,
@@ -216,10 +217,13 @@ function wrapFitting(
   const inset = (f: TunnelFrame, [x, y]: Fold) => {
     if (ceiling === 40) {
       const knee = y > 9.5 && y < 32 ? 0.25 : 0;
-      return point(f, side * (f.width + depth + knee), y);
+      return point(f, side * (f.width + 1 + depth + knee), y);
     }
-    if (y <= 16) return point(f, side * (f.width + depth), y);
-    return point(f, side * x, 16 + (y - 16) * depth);
+    if (y <= 16) {
+      const haunch = Math.max(0, y - 10);
+      return point(f, side * (f.width + 1 + depth + haunch), y);
+    }
+    return point(f, side * x, 17 + (y - 17) * depth);
   };
   const trim = (
     p: THREE.Vector3[],
@@ -233,10 +237,7 @@ function wrapFitting(
   for (let i = first + 1; i <= last; i++) {
     const nextP = inset(a, from[i]);
     const nextQ = inset(b, to[i]);
-    const front =
-      i === last || from[i][1] === 16 || from[i][1] === 9.5
-        ? head
-        : returnColor;
+    const front = i === last || from[i][1] === 9.5 ? head : returnColor;
     trim([left[i], left[i + 1], nextP, p], front, web, "light");
     trim([right[i], right[i + 1], nextQ, q], web, front, "edge");
     trim(
@@ -252,13 +253,58 @@ function wrapFitting(
     trim([p, q, right[last + 1], left[last + 1]], head, returnColor, "edge");
 }
 
+function glazedLiner(a: TunnelFrame, b: TunnelFrame, track: Track, bore: Bore) {
+  const shell = innerShell(a, b, track);
+  const quads: TunnelQuad[] = [];
+  const s = (a.u * track.length) / 43;
+  const t = (b.u * track.length) / 43;
+  const rim = bore.trim;
+  const pane = (p: THREE.Vector3[]) =>
+    quads.push(face(p, "glass", [rim, rim, 0xe9ffff, 0xe9ffff], s, t, 0, 1));
+  // Use the physical vault for the glazing and its closed returns; the
+  // coloured galleries sit behind it, not in place of its inner surface.
+  for (const panel of shell) {
+    if (!panel.uv) {
+      quads.push(
+        face(panel.p, "edge", [bore.reveal, bore.reveal, rim, rim], 0, 1, 0, 1),
+      );
+    } else if (panel.kind === "tunnel") pane(panel.p);
+  }
+  const [left, right] = shell.filter((panel) => panel.kind === "tunnel");
+  for (const [side, cheek] of [
+    [-1, left],
+    [1, right],
+  ] as const) {
+    const [topA, topB] = cheek.p;
+    const foot = (f: TunnelFrame, top: THREE.Vector3) =>
+      top.clone().addScaledVector(f.up, 4 - top.clone().sub(f.p).dot(f.up));
+    const baseA = foot(a, topA);
+    const baseB = foot(b, topB);
+    pane([baseA, baseB, topB, topA]);
+    const sill = (f: TunnelFrame) =>
+      point(f, side * (f.width + RAIL_PROFILE.topOutset), 4);
+    quads.push(
+      face(
+        [baseA, baseB, sill(b), sill(a)],
+        "edge",
+        [rim, rim, bore.reveal, bore.reveal],
+        s,
+        t,
+        0,
+        1,
+      ),
+    );
+  }
+  return quads;
+}
+
 export function tunnelSegment(a: TunnelFrame, b: TunnelFrame, track: Track) {
   const bore = bores[track.config.name];
   const [start, end] = track.config.tunnel!;
   const s = (a.u - start) * track.length;
   const t = (b.u - start) * track.length;
   const mid = (s + t) / 2;
-  const quads: TunnelQuad[] = [];
+  const quads = glazedLiner(a, b, track, bore);
   for (const side of [-1, 1]) {
     const from = bore.section(a.width, side, s, mid);
     const to = bore.section(b.width, side, t, mid);
