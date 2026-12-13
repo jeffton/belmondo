@@ -80,6 +80,29 @@ function assertDeckClear(track, terrain) {
   }
 }
 
+test("FAULTLINE: bench earthworks leave the full lower vault open", () => {
+  const track = makeTrack(TRACK_INDEX.FAULTLINE);
+  const terrain = createTerrain(track);
+  const formation = terrainOverRoad(terrain);
+  const [start, end] = track.config.tunnel;
+  for (let s = start * track.length; s < end * track.length; s += 3) {
+    const frame = roadFrame(track, s, -1);
+    for (const t of [-0.75, -0.5, 0, 0.5, 0.75]) {
+      const p = frame.p.clone().addScaledVector(frame.right, t * frame.width);
+      const floor = formation.heightAt(
+        p.x,
+        p.z,
+        terrain.baseHeightAt(p.x, p.z),
+        p.y + 44.5,
+      );
+      assert(
+        floor < p.y,
+        `upper verge breaks through vault at ${s}, offset ${t}`,
+      );
+    }
+  }
+});
+
 for (const [index, u, side] of profiles) {
   const track = makeTrack(index);
   test(`${track.config.name}: a true cut stands higher than the racing crown and meets its paved edge`, () => {

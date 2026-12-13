@@ -154,6 +154,8 @@ function subtract(
 export function roadFormationReserve(track: Track, stations: number[]) {
   const buckets = new Map<string, ReserveFace[]>();
   const bridgeHeadroom = track.config.name === "WHITEOUT" ? HEADROOM : 16;
+  // The banked, 44.5 m quarry vault needs a taller vertical cut through the upper bench.
+  const boreHeadroom = track.config.name === "FAULTLINE" ? 46 : HEADROOM;
   const [splitStart, splitEnd] = track.config.split;
   for (let i = 0; i + 1 < stations.length; i++) {
     const start = stations[i],
@@ -239,7 +241,7 @@ export function roadFormationReserve(track: Track, stations: number[]) {
     // A bore can have actual occupied land above its protected airspace.
     // Extending a grade over an open route would instead create a fake roof.
     const ceiling =
-      roadStructure(track, u, branch) === "enclosed" ? HEADROOM : Infinity;
+      roadStructure(track, u, branch) === "enclosed" ? boreHeadroom : Infinity;
     const planes = clearancePlanes(points, floor, ceiling);
     if (!planes.length) return;
     const face = {
@@ -339,7 +341,7 @@ export function roadFormationReserve(track: Track, stations: number[]) {
           const [a, b, c, d, , high] = face.bounds;
           if (
             face.legacy ||
-            face.ceiling === HEADROOM ||
+            Number.isFinite(face.ceiling) ||
             high > crown.y + 6 ||
             b < lowX ||
             a > highX ||
