@@ -8,6 +8,7 @@ import { retainsCoastGallery } from "./coast-solar-landform.ts";
 import { vegetationGeometry } from "./vegetation.ts";
 import { buildCoastSkywayQuay } from "./coast-skyway-quay.ts";
 import { frontageAnchor } from "./waterfront-frontage.ts";
+import { buildPalmLandscape } from "./palm-landscape.ts";
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -287,21 +288,6 @@ export function buildFlagship(
       material,
     );
   }
-  function pier(
-    f: TrackFrame,
-    x: number,
-    z: number,
-    top: number,
-    size = 1.5,
-  ): void {
-    const p = point(f, x, top, z);
-    const foot = new THREE.Vector3(
-      p.x,
-      environment.heightAt(p.x, p.z) - 2,
-      p.z,
-    );
-    beam(ceramic, foot, p, size, size * 1.3);
-  }
   function sign(
     f: TrackFrame,
     side: number,
@@ -335,6 +321,11 @@ export function buildFlagship(
     variant = 0,
   ): void {
     const bays = Math.ceil(((end - start) * track.length) / 25);
+    const workshop = variant === 2;
+    const roofHeight = (i: number) => {
+      const court = Math.cos(((i / bays) * 3 + side * 0.28) * Math.PI);
+      return workshop ? 15 + (i % 2) * 3 : 27 + Math.round(court * 3) * 3;
+    };
     for (let i = 0; i < bays; i++) {
       const a = frame(start + ((end - start) * i) / bays, branch);
       const b = frame(start + ((end - start) * (i + 1)) / bays, branch);
@@ -349,10 +340,7 @@ export function buildFlagship(
           branch,
           side,
         );
-      const workshop = variant === 2;
-      const tall = workshop
-        ? 15 + (i % 2) * 3
-        : 22 + ((i + variant * 2) % 4) * 6;
+      const tall = roofHeight(i);
       const profile = [
         [5, -5],
         [5, 9],
@@ -378,6 +366,55 @@ export function buildFlagship(
             point(a, side * (a.width + x2), y2),
           ],
           j === 2 || j === 3 ? vermilion : ceramic,
+        );
+      }
+      const back = (section: TrackFrame, y: number) =>
+        point(section, side * (section.width + 16.5), y);
+      sheet(
+        [back(a, 10), back(b, 10), back(b, tall - 1.5), back(a, tall - 1.5)],
+        glass,
+      );
+      for (const end of [a, b]) {
+        const gable = (x: number, y: number) =>
+          point(end, side * (end.width + x), y);
+        const exposed = end === a ? i === 0 : i === bays - 1;
+        if (exposed) {
+          const left = gable(5, -5),
+            right = gable(34, -5);
+          const foot = (p: THREE.Vector3) =>
+            p.clone().setY(environment.heightAt(p.x, p.z) - 1);
+          sheet([foot(left), foot(right), right, left], dark);
+          sheet([left, right, gable(34, 9), gable(5, 9)], ceramic);
+          sheet(
+            [gable(5, 9), gable(34, 9), gable(34, 10), gable(3.5, 10)],
+            vermilion,
+          );
+          sheet(
+            [gable(3.5, 10), gable(34, 10), gable(34, 11), gable(3.5, 11)],
+            metal,
+          );
+        }
+        if (end === a && i > 0) continue;
+        const ridge = exposed ? tall : Math.max(tall, roofHeight(i + 1));
+        const lintel = Math.max(11, ridge - 5);
+        if (lintel > 11)
+          sheet(
+            [
+              gable(13, 11),
+              gable(34, 11),
+              gable(34, lintel),
+              gable(13, lintel),
+            ],
+            ceramic,
+          );
+        sheet(
+          [
+            gable(13, lintel),
+            gable(34, lintel),
+            gable(34, ridge),
+            gable(18, ridge),
+          ],
+          ceramic,
         );
       }
       // The corner radius is actual geometry; the turquoise soffit still
@@ -604,7 +641,7 @@ export function buildFlagship(
         }
       }
       // Roof services and sloping vent fins break the parapet silhouette.
-      for (let j = 0; j < (workshop ? 0 : 3); j++) {
+      for (let j = 0; !workshop && tall >= 30 && j < 3; j++) {
         const z = -half * 0.65 + j * half * 0.65;
         beam(
           metal,
@@ -633,7 +670,7 @@ export function buildFlagship(
     }
   }
 
-  // 01: opposed shopping galleries, then an open-sided transit interchange.
+  // 01: opposed shopping galleries, then open sail gardens.
   for (const spec of getWaterfrontDistricts(track)) {
     // The headland town and shipyard own this shoreline, including its recesses.
     if (!retainsCoastGallery(spec[0])) continue;
@@ -649,36 +686,7 @@ export function buildFlagship(
   buildCoastSkywayQuay(track, environment.heightAt, (points, kind, uv) =>
     sheet(points, quayMaterials[kind], uv),
   );
-  for (let u = 0.113; u < 0.187; u += 0.006) {
-    const f = frame(u);
-    const w = f.width;
-    for (const side of [-1, 1]) {
-      pier(f, side * (w + 6), 0, 17, 1.7);
-      beam(
-        vermilion,
-        point(f, side * (w + 6), 17),
-        point(f, side * (w - 3), 22),
-        0.8,
-        1.6,
-      );
-      beam(
-        ceramic,
-        point(f, side * (w + 7), 23),
-        point(f, side * 1.5, 20.5),
-        1,
-        4,
-      );
-      beam(
-        cyan,
-        point(f, side * (w + 5), 16),
-        point(f, side * (w + 5), 20),
-        0.22,
-        0.3,
-      );
-      slab(f, side * (w + 5), side * (w + 25), 15, -11, 11, dark);
-    }
-    beam(metal, point(f, -w - 6, 21), point(f, w + 6, 21), 0.5, 0.8);
-  }
+  buildPalmLandscape(group, track, environment);
 
   // 02: a scalloped ferry hall, gangways and mooring structures share one quay.
   const terminal = frame(0.232);
