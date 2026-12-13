@@ -25,11 +25,21 @@ for (const [index, branch] of [
       const panels = tunnelSegment(a, b, track);
       const glass = panels.filter((q) => q.kind === "glass");
       for (const face of innerShell(a, b, track)) {
-        if (face.kind !== "tunnel") continue;
+        const height = face.p[0].clone().sub(a.p).dot(a.up);
+        const sill = face.kind === "edge" && Math.abs(height - 4) < 1e-6;
+        if (!sill && face.kind !== "tunnel") continue;
+        const lining = sill ? panels : glass;
         assert.ok(
-          glass.some(({ p }) => p.every((v, i) => v.equals(face.p[i]))),
-          `missing glazing on the physical vault at s=${s}`,
+          lining.some(({ p }) => p.every((v, i) => v.equals(face.p[i]))),
+          `missing physical ${sill ? "sill" : "vault"} at s=${s}`,
         );
+        if (sill)
+          assert.ok(
+            glass.some(
+              ({ p }) => p[0].equals(face.p[3]) && p[1].equals(face.p[2]),
+            ),
+            `side pane not seated on sill at s=${s}`,
+          );
       }
       quads += panels.length;
       litBays += panels.filter((q) => q.kind === "light").length;

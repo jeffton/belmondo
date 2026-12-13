@@ -270,29 +270,17 @@ function glazedLiner(a: TunnelFrame, b: TunnelFrame, track: Track, bore: Bore) {
       );
     } else if (panel.kind === "tunnel") pane(panel.p);
   }
-  const [left, right] = shell.filter((panel) => panel.kind === "tunnel");
-  for (const [side, cheek] of [
-    [-1, left],
-    [1, right],
-  ] as const) {
-    const [topA, topB] = cheek.p;
-    const foot = (f: TunnelFrame, top: THREE.Vector3) =>
-      top.clone().addScaledVector(f.up, 4 - top.clone().sub(f.p).dot(f.up));
-    const baseA = foot(a, topA);
-    const baseB = foot(b, topB);
+  const cheeks = shell.filter((panel) => panel.kind === "tunnel");
+  const sills = shell.filter(
+    ({ kind, p }) =>
+      kind === "edge" && Math.abs(p[0].clone().sub(a.p).dot(a.up) - 4) < 1e-6,
+  );
+  for (const [i, sill] of sills.entries()) {
+    const [topA, topB] = cheeks[i].p;
+    const [, , baseB, baseA] = sill.p;
     pane([baseA, baseB, topB, topA]);
-    const sill = (f: TunnelFrame) =>
-      point(f, side * (f.width + RAIL_PROFILE.topOutset), 4);
     quads.push(
-      face(
-        [baseA, baseB, sill(b), sill(a)],
-        "edge",
-        [rim, rim, bore.reveal, bore.reveal],
-        s,
-        t,
-        0,
-        1,
-      ),
+      face(sill.p, "edge", [bore.reveal, bore.reveal, rim, rim], s, t, 0, 1),
     );
   }
   return quads;

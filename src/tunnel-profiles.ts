@@ -1,5 +1,3 @@
-import { RAIL_PROFILE } from "./rail-profile.ts";
-
 export type Finish = "edge" | "concrete" | "tunnel" | "light";
 // One half-section from the rail crest to the centreline. Each fold carries
 // the two baked colours of the surface that terminates there, not the next.
@@ -16,7 +14,7 @@ export type Section = (
   s: number,
   mid: number,
 ) => Fold[];
-const toe = RAIL_PROFILE.topOutset;
+const toe = 0.001;
 
 function distance(s: number, centres: number[]) {
   let nearest = Infinity;
