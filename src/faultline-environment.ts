@@ -14,6 +14,38 @@ import {
 import { buildFaultlineMachinery } from "./faultline-machinery.ts";
 import { buildFaultlineProcessing } from "./faultline-processing.ts";
 
+function indexRoadSamples(samples: TerrainSurface["samples"]) {
+  const maxWidth = Math.max(...samples.map((f) => f.width));
+  const column = (x: number) => Math.floor(x / (2 * maxWidth));
+  const columns = new Map<number, typeof samples>();
+  for (const sample of samples) {
+    const key = column(sample.p.x);
+    if (!columns.has(key)) columns.set(key, []);
+    columns.get(key)!.push(sample);
+  }
+  return (
+    x: number,
+    z: number,
+    margin: number,
+    boundary: "open" | "closed",
+  ) => {
+    const reach = maxWidth + margin;
+    for (let i = column(x - reach); i <= column(x + reach); i++) {
+      const candidates = columns.get(i);
+      if (!candidates) continue;
+      for (const { p, width } of candidates) {
+        const limit = width + margin;
+        if (Math.abs(p.z - z) > limit) continue;
+        const distance = Math.hypot(x - p.x, z - p.z);
+        if (boundary === "open" ? distance < limit : distance <= limit)
+          return true;
+      }
+    }
+    return false;
+  };
+}
+type NearRoad = ReturnType<typeof indexRoadSamples>;
+
 /** Authored working quarry: road-scale infrastructure and a pit-scale landmark. */
 export function buildFaultlineEnvironment(
   scene: THREE.Object3D,
@@ -143,10 +175,9 @@ export function buildFaultlineEnvironment(
     if (!batches.has(key)) batches.set(key, { finish, matrices: [] });
     batches.get(key)!.matrices.push(transform.matrix.clone());
   }
+  const nearRoad = indexRoadSamples(terrain.samples);
   const clear = (p: THREE.Vector3, radius: number) =>
-    terrain.samples.every(
-      (f) => Math.hypot(p.x - f.p.x, p.z - f.p.z) > f.width + radius + 13,
-    );
+    !nearRoad(p.x, p.z, radius + 13, "closed");
   const districts: { name: string; center: THREE.Vector3; u: number }[] = [];
   function district(
     u: number,
@@ -374,10 +405,10 @@ export function buildFaultlineEnvironment(
   haulRoad.name = "faultline-quarry-haul-lanes";
   root.add(haulRoad);
 
-  buildReclaimedHighlands(root, track, terrain);
-  buildQuarryWater(root, terrain);
+  buildReclaimedHighlands(root, track, terrain, nearRoad);
+  buildQuarryWater(root, terrain, nearRoad);
   const reservoir = faultlineFloodedCut(track);
-  buildBenchReservoir(root, terrain, reservoir);
+  buildBenchReservoir(root, terrain, reservoir, nearRoad);
   const pump = reservoir.center
     .clone()
     .addScaledVector(reservoir.forward, reservoir.length * 1.04);
@@ -609,6 +640,7 @@ function buildReclaimedHighlands(
   root: THREE.Group,
   track: Track,
   terrain: TerrainSurface,
+  nearRoad: NearRoad,
 ) {
   const geometries = {
     crown: new THREE.IcosahedronGeometry(1, 0),
@@ -658,10 +690,7 @@ function buildReclaimedHighlands(
     transform.updateMatrix();
     batch.matrices.push(transform.matrix.clone());
   }
-  const clear = (p: THREE.Vector3, radius: number) =>
-    terrain.samples.every(
-      (f) => Math.hypot(p.x - f.p.x, p.z - f.p.z) > f.width + radius + 14,
-    );
+
   // Each grove has its own broad envelope and a deliberate break to preserve
   // long views into the canyon. The deep working shelves remain more exposed.
   const floodedCut = faultlineFloodedCut(track);
@@ -699,7 +728,8 @@ function buildReclaimedHighlands(
           terrain.heightAt(p.x + 5, p.z) - terrain.heightAt(p.x - 5, p.z),
           terrain.heightAt(p.x, p.z + 5) - terrain.heightAt(p.x, p.z - 5),
         ) / 10;
-      if (!clear(p, 13) || slope > 0.82 || p.y < -80) continue;
+      if (nearRoad(p.x, p.z, 27, "closed") || slope > 0.82 || p.y < -80)
+        continue;
       const angle = i * 2.399;
       const size = 0.72 + ((i * 13) % 11) * 0.065;
       if (i % 5 === 0) {
@@ -799,6 +829,7 @@ function buildBenchReservoir(
   root: THREE.Group,
   terrain: TerrainSurface,
   cut: ReturnType<typeof faultlineFloodedCut>,
+  nearRoad: NearRoad,
 ) {
   const vertices: number[] = [];
   const point = (x: number, z: number) =>
@@ -824,9 +855,7 @@ function buildBenchReservoir(
         corners.some(
           (p) =>
             terrain.heightAt(p.x, p.z) > cut.water - 0.5 ||
-            terrain.samples.some(
-              (f) => Math.hypot(p.x - f.p.x, p.z - f.p.z) < f.width + 18,
-            ),
+            nearRoad(p.x, p.z, 18, "open"),
         )
       )
         continue;
@@ -895,7 +924,11 @@ function buildBenchReservoir(
 }
 
 /** Retained turquoise sump, clipped to the same triangulated land as the road. */
-function buildQuarryWater(root: THREE.Group, terrain: TerrainSurface) {
+function buildQuarryWater(
+  root: THREE.Group,
+  terrain: TerrainSurface,
+  nearRoad: NearRoad,
+) {
   const y = -132;
   const vertices: number[] = [];
   for (let x = -470; x < 90; x += 14) {
@@ -910,10 +943,7 @@ function buildQuarryWater(root: THREE.Group, terrain: TerrainSurface) {
       if (
         corners.some(
           ([px, pz]) =>
-            terrain.heightAt(px, pz) > y - 1 ||
-            terrain.samples.some(
-              (f) => Math.hypot(px - f.p.x, pz - f.p.z) < f.width + 24,
-            ),
+            terrain.heightAt(px, pz) > y - 1 || nearRoad(px, pz, 24, "open"),
         )
       )
         continue;
