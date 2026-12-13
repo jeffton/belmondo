@@ -24,7 +24,6 @@ interface TunnelQuad {
 
 interface Bore {
   section: Section;
-  chamfer: number;
   jamb: number;
   cap: number;
   reveal: number;
@@ -34,7 +33,6 @@ interface Bore {
 const bores: Record<string, Bore> = {
   MONSOON: {
     section: pressureConduit,
-    chamfer: 6,
     jamb: 8.6,
     cap: 23,
     reveal: 0x174342,
@@ -42,7 +40,6 @@ const bores: Record<string, Bore> = {
   },
   "SOLAR ARRAY": {
     section: transmissionBore,
-    chamfer: 4,
     jamb: 4.2,
     cap: 22.8,
     reveal: 0x482832,
@@ -50,7 +47,6 @@ const bores: Record<string, Bore> = {
   },
   FAULTLINE: {
     section: haulGallery,
-    chamfer: 3,
     jamb: 5.2,
     cap: 44,
     reveal: 0x174b4f,
@@ -58,7 +54,6 @@ const bores: Record<string, Bore> = {
   },
   NOCTILUCENT: {
     section: freightUnderpass,
-    chamfer: 2,
     jamb: 4,
     cap: 22.4,
     reveal: 0x203452,
@@ -66,18 +61,7 @@ const bores: Record<string, Bore> = {
   },
 };
 
-const RECESS = 0.85;
-const ceilingHeight = (track: Track) =>
-  track.config.name === "FAULTLINE" ? 40 : 16;
-
 const stratumDip = (s: number) => s / 460 + 0.14 * Math.sin(s / 52);
-
-export function tunnelReach(track: Track) {
-  return Math.hypot(
-    ceilingHeight(track) + RECESS,
-    bores[track.config.name].chamfer + RECESS,
-  );
-}
 
 function point(f: TunnelFrame, x: number, y: number) {
   return f.p.clone().addScaledVector(f.right, x).addScaledVector(f.up, y);

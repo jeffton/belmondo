@@ -10,10 +10,12 @@ for (const [index, branch] of [
   [TRACK_INDEX.MONSOON, -1],
   [TRACK_INDEX.SOLAR, 0],
   [TRACK_INDEX.NOCTILUCENT, -1],
+  [TRACK_INDEX.FAULTLINE, -1],
 ]) {
   test(`tunnel architecture stays outside the racing clearance on course ${index}`, () => {
     const track = makeTrack(index);
     const [start, end] = track.config.tunnel;
+    const clearance = index === TRACK_INDEX.FAULTLINE ? 40 : 16;
     let quads = 0;
     let litBays = 0;
     for (let s = start * track.length + 1; s < end * track.length - 5; s += 5) {
@@ -55,7 +57,7 @@ for (const [index, branch] of [
           const height = local.dot(f.up);
           const lateral = Math.abs(local.dot(f.right));
           assert.ok(
-            height >= 15.8 || lateral >= f.width - 0.2,
+            height >= clearance - 0.2 || lateral >= f.width - 0.2,
             `intrusion at s=${s}: height=${height}, lateral=${lateral}, width=${f.width}`,
           );
         }

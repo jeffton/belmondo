@@ -60,6 +60,12 @@ import { buildRacingInfrastructure } from "./racing-infrastructure.ts";
 import { buildCity } from "./city.ts";
 import { buildNightHarbor } from "./night-harbor.ts";
 import { buildCinderWorks } from "./cinder-works.ts";
+import { buildMonsoonLandscape } from "./monsoon-landscape.ts";
+import { buildWhiteoutLandscape } from "./whiteout-landscape.ts";
+import { buildSolarLandscape } from "./solar-landscape.ts";
+import { buildFaultlineLandscape } from "./faultline-landscape.ts";
+import { buildCinderlineLandscape } from "./cinderline-landscape.ts";
+import { buildNoctilucentLandscape } from "./noctilucent-landscape.ts";
 import { buildVegetation } from "./vegetation.ts";
 import { buildTrackAdvertising } from "./advertising.ts";
 import { buildCourseGraphics } from "./course-graphics.ts";
@@ -68,6 +74,15 @@ import { createCraft, collectCraftResources, releaseCraft } from "./craft.ts";
 import { buildFlagship, loadFlagshipAssets } from "./flagship.ts";
 import { buildPalmBreakerAirport } from "./palm-breaker-airport.ts";
 import { buildCoralAir } from "./coral-air.ts";
+
+const landscapes = new Map([
+  ["MONSOON", buildMonsoonLandscape],
+  ["WHITEOUT", buildWhiteoutLandscape],
+  ["SOLAR ARRAY", buildSolarLandscape],
+  ["FAULTLINE", buildFaultlineLandscape],
+  ["CINDERLINE", buildCinderlineLandscape],
+  ["NOCTILUCENT", buildNoctilucentLandscape],
+]);
 
 const UP = new THREE.Vector3(0, 1, 0);
 const mat = (
@@ -312,6 +327,11 @@ export class World {
     buildTrackAdvertising(this.scene, track, environment);
     buildCourseGraphics(this.scene, track, environment);
     yield;
+    const landscape = landscapes.get(cfg.name);
+    if (landscape) {
+      landscape(this.scene, track, textures, environment);
+      yield;
+    }
     buildVegetation(this.scene, track, environment);
     this.scenery = buildSceneryActivity(this.scene, track, environment);
     yield;
