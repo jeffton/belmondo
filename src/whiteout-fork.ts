@@ -27,14 +27,18 @@ export function buildWhiteoutFork(
     a: THREE.Vector3,
     b: THREE.Vector3,
     c: THREE.Vector3,
-    tint = palette[kind],
+    tint: number | [number, number, number] = palette[kind],
+    brightness = 1,
   ) {
     if (!batches.has(kind)) {
       batches.set(kind, []);
       colors.set(kind, []);
     }
-    const color = new THREE.Color(tint);
-    for (const p of [a, b, c]) {
+    const color = new THREE.Color();
+    for (const [i, p] of [a, b, c].entries()) {
+      color
+        .setHex(typeof tint === "number" ? tint : tint[i])
+        .multiplyScalar(brightness);
       batches.get(kind)!.push(...p.toArray());
       colors.get(kind)!.push(color.r, color.g, color.b);
     }
@@ -46,9 +50,10 @@ export function buildWhiteoutFork(
     c: THREE.Vector3,
     d: THREE.Vector3,
     tint?: number,
+    brightness = 1,
   ) {
-    triangle(kind, a, b, c, tint);
-    triangle(kind, a, c, d, tint);
+    triangle(kind, a, b, c, tint, brightness);
+    triangle(kind, a, c, d, tint, brightness);
   }
   function prism(
     kind: keyof typeof palette,
@@ -154,11 +159,70 @@ export function buildWhiteoutFork(
   }
   const foundations = [];
   const gallery = frames(0.792, 0.822, 1, 12);
-  for (let i = 0; i < gallery.length - 1; i++) {
+  // A diagonal crevasse winds across the ceiling. The two thinner pressure
+  // seams on the walls converge with it at different points in the cut.
+  const last = gallery.length - 1;
+  function fault(i: number) {
+    return 11 * Math.sin(i * 0.39 - 1.2) + 3 * Math.cos(i * 1.2);
+  }
+  function soffit(f: TrackFrame, i: number) {
+    const x = fault(i);
+    const slit = 0.12 + 3.2 * (0.5 + 0.5 * Math.cos(i * 1.35)) ** 2;
+    const depth = i === 0 || i === last ? 0 : 1;
+    return [
+      point(f, -f.width - 16, 30),
+      point(f, x - 7, 30 + depth),
+      point(f, x - slit, 30 + depth * 2.8),
+      point(f, x + slit, 30 + depth * 1.6),
+      point(f, x + 7, 30 + depth * 0.4),
+      point(f, f.width + 16, 30),
+    ];
+  }
+  function shear(f: TrackFrame, i: number, side: number, foot: THREE.Vector3) {
+    const end = i === 0 || i === last;
+    const edge = (y: number, offset: number) =>
+      end
+        ? foot
+            .clone()
+            .lerp(point(f, side * (f.width + 10.5), 31), (y - 10) / 21)
+        : point(f, side * (f.width + offset), y);
+    const y = 19 + fault(i + 4 * side) * 0.36;
+    return [
+      foot,
+      edge(y, 10.5 + 2.9 * Math.sin(i * 0.82 + side)),
+      edge(y + 0.15 + 1.8 * (1 + Math.cos(i * 0.97 + side)), 12.5),
+      edge(27.5, 9.2 + 1.5 * Math.cos(i * 0.76 + side)),
+      point(f, side * (f.width + 10.5), 31),
+    ];
+  }
+  function cap(profile: THREE.Vector3[], dark: number, light: number) {
+    for (let j = 1; j < profile.length - 1; j++)
+      triangle(
+        "icecut-gallery",
+        profile[0],
+        profile[j],
+        profile[j + 1],
+        j % 2 ? dark : light,
+      );
+  }
+
+  for (let i = 0; i < last; i++) {
     const a = gallery[i],
       b = gallery[i + 1];
-    // Keep the exact clear soffit; only the exterior becomes a fractured,
-    // snow-capped glacial shelf rather than a flat concrete lintel.
+    const cutA = soffit(a, i),
+      cutB = soffit(b, i + 1);
+    const lightShaft = Math.max(0, Math.sin(i * 1.35 + 1.3));
+    const blue = [0x367aa0, 0x5cd2f2, 0xb9fffb, 0x278aba, 0x24537e];
+    for (let j = 0; j < blue.length; j++)
+      quad(
+        "icecut-gallery",
+        cutA[j],
+        cutB[j],
+        cutB[j + 1],
+        cutA[j + 1],
+        blue[j],
+        [2, 3 + lightShaft * 4, 5 + lightShaft * 9, 4, 3][j],
+      );
     const roofProfile = (f: TrackFrame, station: number) => {
       const drift = [0, 0.7, -0.3, 1.1, 0.2, -0.6][station % 6];
       return [
@@ -173,7 +237,7 @@ export function buildWhiteoutFork(
     const roofA = roofProfile(a, i),
       roofB = roofProfile(b, i + 1);
     const snow = [0xebf5f4, 0xe1eef0, 0xe6f1f2];
-    for (let edge = 0; edge < roofA.length; edge++) {
+    for (let edge = 1; edge < roofA.length; edge++) {
       const next = (edge + 1) % roofA.length;
       const tint = edge >= 2 && edge <= 4 ? snow[edge - 2] : 0x99cad4;
       quad(
@@ -185,15 +249,8 @@ export function buildWhiteoutFork(
         tint,
       );
     }
-    for (const profile of [roofA, roofB])
-      for (let j = 1; j < profile.length - 1; j++)
-        triangle(
-          "icecut-gallery",
-          profile[0],
-          profile[j],
-          profile[j + 1],
-          j % 2 ? 0x63abc1 : 0x8bc8d8,
-        );
+    if (i === 0) cap(roofA, 0x63abc1, 0x8bc8d8);
+    if (i === last - 1) cap(roofB, 0x63abc1, 0x8bc8d8);
     for (const side of [-1, 1]) {
       const coordinates: [TrackFrame, number][] = [
         [a, side * (a.width + 10.5)],
@@ -205,8 +262,49 @@ export function buildWhiteoutFork(
       const bottom = top.map((p) =>
         p.clone().setY(environment.heightAt(p.x, p.z) - 1),
       );
-      // The inner wall stays put. An outboard ice arris breaks the outer
-      // silhouette into broad, irregular planes; it never enters road space.
+      const faceA = shear(a, i, side, bottom[0]);
+      const faceB = shear(b, i + 1, side, bottom[3]);
+      const light = side > 0 ? 1 : 2;
+      const snowline = 0xc2e7ef,
+        deep = 0x2674a5;
+      triangle(
+        "icecut-gallery",
+        faceA[0],
+        faceB[0],
+        faceB[1],
+        [snowline, snowline, deep],
+        light,
+      );
+      triangle(
+        "icecut-gallery",
+        faceA[0],
+        faceB[1],
+        faceA[1],
+        [snowline, deep, deep],
+        light,
+      );
+      for (const [j, tint, value] of [
+        [1, 0x9fffee, 1.3 + 1.4 * lightShaft],
+        [2, 0x65cde8, 1.4],
+        [3, 0x245885, 1.1],
+      ]) {
+        triangle(
+          "icecut-gallery",
+          faceA[j],
+          faceB[j],
+          faceB[j + 1],
+          tint,
+          light * value,
+        );
+        triangle(
+          "icecut-gallery",
+          faceA[j],
+          faceB[j + 1],
+          faceA[j + 1],
+          tint,
+          light * value * 0.78,
+        );
+      }
       const arris = (f: TrackFrame, station: number) =>
         point(
           f,
@@ -215,7 +313,6 @@ export function buildWhiteoutFork(
         );
       const outerA = arris(a, i),
         outerB = arris(b, i + 1);
-      quad("icecut-gallery", bottom[0], bottom[3], top[3], top[0], 0x63abc1);
       quad(
         "icecut-gallery",
         bottom[1],
@@ -234,18 +331,10 @@ export function buildWhiteoutFork(
       );
       quad("icecut-gallery", top[0], top[1], top[2], top[3], 0xcbe5ed);
       quad("icecut-gallery", bottom[0], bottom[1], bottom[2], bottom[3]);
-      for (const profile of [
-        [bottom[0], bottom[1], outerA, top[1], top[0]],
-        [bottom[3], bottom[2], outerB, top[2], top[3]],
-      ])
-        for (let j = 1; j < profile.length - 1; j++)
-          triangle(
-            "icecut-gallery",
-            profile[0],
-            profile[j],
-            profile[j + 1],
-            j % 2 ? 0x71b4cc : 0x8bc8d8,
-          );
+      if (i === 0)
+        cap([bottom[0], bottom[1], outerA, top[1], top[0]], 0x71b4cc, 0x8bc8d8);
+      if (i === last - 1)
+        cap([bottom[3], bottom[2], outerB, top[2], top[3]], 0x71b4cc, 0x8bc8d8);
       foundations.push(bottom.map((p) => p.clone()));
     }
   }

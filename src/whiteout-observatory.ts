@@ -56,9 +56,8 @@ export function buildWhiteoutObservatory(
     put("shell", x, deck + 4, 2, 26, 14, 136);
     put("instrument", x, deck + 18, 2, 27, 2, 138);
   }
-  // A glass-fronted lab follows the inner rim close enough to enter the narrow
-  // portrait sightline. Its continuous optical vault, not facade decoration,
-  // gives the installation the same recognisable silhouette through the spiral.
+  // The receiving house, cold room and instrument bay project towards
+  // the spiral; the intervening glazed necks recede into the basin.
   const start = 0.29,
     end = 0.449;
   const count = Math.ceil(((end - start) * track.length) / 12);
@@ -75,19 +74,34 @@ export function buildWhiteoutObservatory(
   const frames = Array.from({ length: count + 1 }, (_, i) =>
     roadFrame(track, (start + ((end - start) * i) / count) * track.length),
   );
-  const centers = frames.map((f) => atRim(f, 44, 20));
+  const necks = [
+    [0.347, 0.371, 45],
+    [0.386, 0.407, 62],
+    [0.427, 0.441, 29],
+  ];
+  const recess = (u: number) => {
+    for (const [a, b, setback] of necks)
+      if (u > a && u < b)
+        return setback * Math.sin((Math.PI * (u - a)) / (b - a)) ** 2;
+    return 0;
+  };
+  const centers = frames.map((f) => atRim(f, 44 + recess(f.u), 20));
   const roof: number[] = [];
   const triangle = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) =>
     roof.push(...a.toArray(), ...b.toArray(), ...c.toArray());
   const profile = (i: number) => {
     const f = frames[i],
       p = centers[i];
-    const right = new THREE.Vector3(f.tangent.z, 0, -f.tangent.x).normalize();
+    const chord = centers[Math.min(count, i + 1)]
+      .clone()
+      .sub(centers[Math.max(0, i - 1)]);
+    const right = new THREE.Vector3(chord.z, 0, -chord.x).normalize();
+    const vaultHeight = 18 - 0.21 * recess(f.u);
     return Array.from({ length: 13 }, (_, k) =>
       p
         .clone()
         .addScaledVector(right, Math.cos((k * Math.PI) / 12) * 18)
-        .setY(p.y + 13 + Math.sin((k * Math.PI) / 12) * 18),
+        .setY(p.y + 13 + Math.sin((k * Math.PI) / 12) * vaultHeight),
     );
   };
   const profiles = frames.map((_, i) => profile(i));
@@ -113,12 +127,26 @@ export function buildWhiteoutObservatory(
         new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
         -18.3,
       );
-    site.box("glazing", front.setY(p.y + 8.5), [0.6, 7, depth], yaw);
+    const u = frames[i].u;
+    const coldRoom = u > 0.368 && u < 0.385;
+    const shutter = coldRoom || (u >= 0.408 && u < 0.413);
+    site.box(
+      shutter ? "instrument" : "glazing",
+      front.setY(p.y + 8.5),
+      [0.6, shutter ? 9 : 7, depth],
+      yaw,
+    );
     const jamb = front
       .clone()
       .addScaledVector(d.clone().setY(0).normalize(), depth / 3);
-    site.box("shell", jamb.clone(), [1.2, 10, 1.8], yaw);
-    if (i < count * 0.58)
+    if (shutter || i % 3 === 0)
+      site.box(
+        shutter ? "foundation" : "shell",
+        jamb.clone(),
+        [1.2, shutter ? 12 : 10, 1.8],
+        yaw,
+      );
+    if (u < 0.347)
       site.box("instrument", front.clone().setY(p.y + 4), [0.9, 2, depth], yaw);
     for (let k = 0; k < 12; k++) {
       triangle(profiles[i][k], profiles[i + 1][k + 1], profiles[i + 1][k]);
