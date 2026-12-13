@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { makeTrack, TRACKS, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
+import { terrainFootprint } from "../src/terrain-footprint.ts";
 import {
   buildRouteDistricts,
   ROUTE_DISTRICTS,
@@ -197,6 +198,40 @@ for (const [recipeIndex, index] of [
         // Metadata identifies the bay, but assertions raycast the real triangles.
         const width = footprint.width - 10;
         const depth = footprint.depth - 6;
+        const center = new THREE.Vector3(...footprint.center);
+        const right = new THREE.Vector3(...footprint.right);
+        const forward = new THREE.Vector3(...footprint.forward);
+        const contacts = terrainFootprint(
+          terrain,
+          center,
+          right,
+          forward,
+          width,
+          depth,
+        );
+        for (const p of contacts) {
+          assert(
+            p.y < footprint.floor,
+            `${footprint.district}: terrain through cap`,
+          );
+          if (p.y >= footprint.groundMin - 1) continue;
+          for (const [axis, span] of [
+            [right, width],
+            [forward, depth],
+          ]) {
+            const offset = p.clone().sub(center).dot(axis);
+            if (Math.abs(Math.abs(offset) - span / 2) > 1e-5) continue;
+            const outward = axis.clone().multiplyScalar(Math.sign(offset));
+            const origin = p.clone().addScaledVector(outward, 0.1);
+            origin.y = (p.y + footprint.groundMin - 1) / 2;
+            ray.set(origin, outward.negate());
+            ray.far = 0.2;
+            assert(
+              ray.intersectObject(root, true).length,
+              `${footprint.district}: missing apron below foundation edge`,
+            );
+          }
+        }
         for (const x of [-0.49, 0, 0.49])
           for (const z of [-0.49, 0, 0.49]) {
             const px =

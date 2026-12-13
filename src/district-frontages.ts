@@ -179,9 +179,9 @@ function ferry(site: Parcel, u: number, w: number, d: number) {
   const edge = s * (w / 2 - 1);
   if (u > 0.12 && u < 0.13) {
     box(wall, [2, 5.5, 3], [w - 4, 11, d - 6]);
-    box(ink, [2, 4.3, -d / 2 + 2.9], [w - 6, 8.6, 0.5]);
+    box(ink, [2, 4.3, -d / 2 + 5.85], [w - 6, 8.6, 0.5]);
     for (const x of [-2, 2, 6])
-      box(amber, [x, 6.3, -d / 2 + 2.55], [2.6, 1.4, 0.4]);
+      box(amber, [x, 6.3, -d / 2 + 5.5], [2.6, 1.4, 0.4]);
     for (const z of [-d / 2 + 1, d / 2 - 1])
       box(wall, [edge, 5, z], [1.5, 10, 1.5]);
     box(0x93566c, [0, 10.5, 0], [w + 2, 1.6, d + 2]);

@@ -3,6 +3,7 @@ import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { scenicBatch, siteFrame } from "./scenic-site.ts";
 import { buildFrontage } from "./district-frontages.ts";
+import { terrainFooting } from "./terrain-footprint.ts";
 
 interface District {
   name: string;
@@ -114,6 +115,8 @@ export function buildRouteDistricts(
       const depth = Math.min(
         upperFerry ? (crestWorkshop ? 24 : 30) : [42, 30, 36, 26][rhythm],
         (length / bays) * 0.84,
+        district.name === "LIDO GARDENS" && i < 3 ? 26 : Infinity,
+        district.name === "BONDED QUAY" && i < 2 ? 21 : Infinity,
       );
       // Setbacks open and close around each district's central landmark.
       const middle = 1 - Math.abs(((i + 0.5) / bays) * 2 - 1);
@@ -139,7 +142,15 @@ export function buildRouteDistricts(
           ),
         ),
       );
-      const floor = Math.max(...heights) + 0.5;
+      const { substrate, surface } = terrainFooting(
+        environment.terrain,
+        center,
+        right,
+        forward,
+        width,
+        depth,
+      );
+      const floor = Math.max(Math.max(...heights) + 0.5, surface + 0.1);
       const bottom = Math.min(...heights) - 1;
 
       const key = Math.floor(center.x / 256) + ":" + Math.floor(center.z / 256);
@@ -150,11 +161,34 @@ export function buildRouteDistricts(
         yaw,
         environment,
       );
+      const concrete = [0xb59a78, 0x9f795b, 0x566c75][course];
       site.box(
-        [0xb59a78, 0x9f795b, 0x566c75][course],
+        concrete,
         [0, (bottom - floor) / 2, 0],
         [width, floor - bottom, depth],
       );
+      if (substrate < bottom) {
+        const base = substrate - floor - 1;
+        const lip = bottom - floor;
+        const x = width / 2,
+          z = depth / 2;
+        for (const sign of [-1, 1]) {
+          site.face(
+            concrete,
+            [sign * x, base, -z],
+            [sign * x, base, z],
+            [sign * x, lip, z],
+            [sign * x, lip, -z],
+          );
+          site.face(
+            concrete,
+            [-x, base, sign * z],
+            [x, base, sign * z],
+            [x, lip, sign * z],
+            [-x, lip, sign * z],
+          );
+        }
+      }
       buildFrontage(site, district.name, u, width, depth, floor - bottom);
       footprints.push({
         district: district.name,
