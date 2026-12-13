@@ -140,28 +140,24 @@ function quadGeometry(
 }
 
 function safetyGlass() {
-  const panel = document.createElement("canvas");
-  panel.width = panel.height = 256;
-  const ctx = panel.getContext("2d")!;
-  const sky = ctx.createLinearGradient(0, 0, 203, 121);
-  for (const [offset, alpha] of [
-    [0, 0.1],
-    [0.23, 0.05],
-    [0.28, 0.15],
-    [0.31, 0.06],
-    [0.36, 0.06],
-    [0.37, 0.1],
-    [0.7, 0.045],
-    [1, 0.1],
-  ])
-    sky.addColorStop(offset, `rgba(255,255,255,${alpha})`);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = "rgba(240,255,255,0.42)";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(0, 0, 256, 256);
-  const map = new THREE.CanvasTexture(panel);
+  const size = 256;
+  const pixels = new Uint8Array(size * size * 4).fill(255);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const edge = Math.min(x, size - x - 1, y, size - y - 1);
+      const diagonal = (x - 0.6 * y) / size;
+      const glint = Math.max(0, 1 - Math.abs(diagonal + 0.22) * 17);
+      const sheen = Math.max(0, 1 - Math.abs(diagonal - 0.46) * 3);
+      pixels[(y * size + x) * 4 + 3] =
+        edge < 2 ? 96 : 12 + 25 * glint + 12 * sheen;
+    }
+  }
+  const map = new THREE.DataTexture(pixels, size, size);
   map.wrapS = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
   return new THREE.MeshBasicMaterial({
     map,
     vertexColors: true,
