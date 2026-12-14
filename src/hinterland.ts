@@ -6,6 +6,8 @@ import { buildWhiteoutSound } from "./whiteout-sound.ts";
 import { buildSolarBasin } from "./solar-basin.ts";
 import { buildPalmArchipelago } from "./palm-archipelago.ts";
 import { buildMonsoonWatershed } from "./monsoon-watershed.ts";
+import { buildNightEstuary } from "./night-estuary.ts";
+import { buildVesperNeighborhoods } from "./vesper-neighborhoods.ts";
 
 const regions = new Map([
   ["PALM BREAKER", buildPalmArchipelago],
@@ -13,6 +15,8 @@ const regions = new Map([
   ["WHITEOUT", buildWhiteoutSound],
   ["SOLAR ARRAY", buildSolarBasin],
   ["CINDERLINE", buildCinderCaldera],
+  ["NOCTILUCENT", buildNightEstuary],
+  ["VESPER CIRCUIT", buildVesperNeighborhoods],
 ]);
 
 export function buildHinterland(
