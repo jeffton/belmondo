@@ -58,7 +58,7 @@ function switchyard(s: Survey) {
 function inlet(s: Survey) {
   const { y, lugs } = switchyard(s);
   // The feeder duct enters the retaining wall beneath the outermost cells.
-  s.beam(iron, [-46, 494, 18], [-32, y + 6, 18], 5, 4);
+  s.beam(iron, [-46, 486, 18], [-32, y + 6, 18], 5, 4);
   s.beam(iron, [-32, y + 6, 18], [-23, y + 6, 18], 5, 4);
   s.box(ivory, [-29, y + 7, 18], [7, 10, 8]);
   return lugs;
