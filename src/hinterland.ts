@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import type { Track } from "./track.ts";
+import { buildFaultlineCountry } from "./faultline-country.ts";
 import { buildCinderCaldera } from "./cinder-caldera.ts";
 import { buildWhiteoutSound } from "./whiteout-sound.ts";
 import { buildSolarBasin } from "./solar-basin.ts";
@@ -14,6 +15,7 @@ const regions = new Map([
   ["MONSOON", buildMonsoonWatershed],
   ["WHITEOUT", buildWhiteoutSound],
   ["SOLAR ARRAY", buildSolarBasin],
+  ["FAULTLINE", buildFaultlineCountry],
   ["CINDERLINE", buildCinderCaldera],
   ["NOCTILUCENT", buildNightEstuary],
   ["VESPER CIRCUIT", buildVesperNeighborhoods],
