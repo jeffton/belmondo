@@ -8,7 +8,7 @@ const slate = 0x354849,
   cream = 0xf2dfa8,
   clay = 0xb44e2e,
   pine = 0x214635,
-  lime = 0xbac862,
+  glass = 0x638989,
   copper = 0xd77435,
   moss = 0x588349,
   ochre = 0xc99c5a;
@@ -134,7 +134,11 @@ function gable(
     t = y + h,
     r = t + d * 0.28;
   s.box(cream, [x, y + h / 2, z], [w, h, d]);
-  s.box(slate, [x, t - h * 0.32, z], [w + 1, h * 0.21, d + 1]);
+  s.box(glass, [x, t - h * 0.34, z], [w + 1, h * 0.23, d + 1]);
+  for (const dx of [-0.39, -0.13, 0.13, 0.39])
+    s.box(cream, [x + w * dx, t - h * 0.34, z], [5, h * 0.36, d + 2]);
+  s.box(roof, [x + w * 0.31, r, z - d * 0.17], [9, 23, 8]);
+  s.box(slate, [x + w * 0.31, r + 12, z - d * 0.17], [12, 4, 11]);
   for (const sign of [-1, 1]) {
     const e = z + sign * d * 0.53;
     s.face(roof, [a - 3, t, e], [b + 3, t, e], [b + 3, r, z], [a - 3, r, z]);
@@ -162,6 +166,9 @@ function terracedFields(
       z = j * TERRAIN_STEP;
     return [x, s.ground(x, z) + 1.2, z];
   };
+  function apron(a: SitePoint, b: SitePoint) {
+    s.face(0x937759, a, b, [b[0], b[1] - 2, b[2]], [a[0], a[1] - 2, a[2]]);
+  }
   for (const [x, z, w, d, color] of patches) {
     for (let i = x; i < x + w; i++)
       for (let j = z; j < z + d; j++)
@@ -176,6 +183,11 @@ function terracedFields(
       const a = crop(i, z),
         b = crop(i + 1, z);
       s.beam(pine, a, b, 7, 12);
+      apron(crop(i, z + d), crop(i + 1, z + d));
+    }
+    for (let j = z; j < z + d; j++) {
+      apron(crop(x, j), crop(x, j + 1));
+      apron(crop(x + w, j), crop(x + w, j + 1));
     }
   }
 }
@@ -186,31 +198,31 @@ function meadows(s: Survey) {
     [-86, 77, 8, 8, 0x548440],
     [-76, 77, 6, 9, 0x9ca847],
     [-68, 80, 10, 8, 0xbfb755],
-    [-57, 80, 12, 5, 0x7d9d3e],
-    [-44, 79, 15, 7, 0xb6b94e],
+    [-57, 80, 4, 5, 0x7d9d3e],
+    [-44, 84, 9, 2, 0xb6b94e],
     [-94, 87, 9, 8, 0x719541],
     [-84, 87, 14, 9, 0xc69b50],
     [-69, 92, 10, 7, 0x749e48],
     [-58, 88, 8, 9, 0xb2b556],
     [-47, 87, 12, 8, 0x528046],
     [-33, 90, 8, 5, 0xc69744],
-    [-27, 81, 11, 6, 0xbabb6c],
+    [-27, 82, 11, 6, 0xbabb6c],
     [-14, 78, 8, 10, 0x77994c],
     [-4, 76, 15, 8, 0xc7ac61],
   ]);
-  steeple(s, -894, 1706);
+  steeple(s, -919, 1832);
   for (const [x, z, w, d, h, roof] of [
-    [-790, 1703, 79, 47, 38, clay],
-    [-982, 1718, 56, 39, 41, slate],
-    [-1086, 1743, 109, 42, 37, clay],
-    [-707, 1741, 72, 48, 53, slate],
-    [-627, 1778, 59, 39, 35, clay],
-    [-1016, 1659, 89, 43, 33, clay],
-    [-533, 1752, 82, 45, 33, clay],
-    [-434, 1728, 74, 45, 36, slate],
-    [-340, 1670, 94, 53, 43, clay],
-    [-1431, 2033, 125, 48, 54, clay],
-    [-1510, 2040, 30, 51, 32, slate],
+    [-794, 1830, 79, 47, 38, clay],
+    [-1017, 1862, 56, 39, 41, slate],
+    [-1131, 1874, 109, 42, 37, clay],
+    [-748, 1927, 72, 48, 53, slate],
+    [-623, 1794, 59, 39, 35, clay],
+    [-1064, 1760, 89, 43, 33, clay],
+    [-523, 1790, 82, 45, 33, clay],
+    [-430, 1762, 74, 45, 36, slate],
+    [-334, 1670, 94, 53, 43, clay],
+    [-1431, 2056, 125, 48, 54, clay],
+    [-1537, 2049, 30, 51, 32, slate],
   ])
     gable(s, x, z, w, d, h, roof);
 }
