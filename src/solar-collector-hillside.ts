@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { placeStations } from "./coast-solar-landform.ts";
+import { terrainEdgeCrossings } from "./terrain-footprint.ts";
 
 /** One energy landscape: inclined collector bands and their earth-retaining
  * edges follow the same hillside, rather than sitting on separate plinths. */
@@ -83,6 +84,20 @@ export function buildSolarCollectorHillside(
       batch.uv.push(...uv[i]);
     }
   }
+  function closeCut(
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+    anchor?: THREE.Vector3,
+  ) {
+    const terrain = environment.terrain;
+    let gap = 0;
+    for (const p of terrainEdgeCrossings(terrain, a, b))
+      gap = Math.max(gap, p.y - terrain.baseHeightAt(p.x, p.z));
+    if (gap > 0) {
+      const down = new THREE.Vector3(0, -gap - 1, 0);
+      sheet([a, b, b.clone().add(down), a.clone().add(down)], "edge", anchor);
+    }
+  }
   for (const range of [
     { start: 0.055, end: 0.19, branch: 0, rows: 3, setback: 52 },
     { start: 0.285, end: 0.46, branch: 1, rows: 3, setback: 52 },
@@ -134,9 +149,13 @@ export function buildSolarCollectorHillside(
         panels.push(panel);
         sheet([a.near, b.near, b.nearFoot, a.nearFoot], "edge", anchor);
         sheet([a.far, a.farFoot, b.farFoot, b.far], "edge", anchor);
+        closeCut(a.nearFoot, b.nearFoot, anchor);
+        closeCut(b.farFoot, a.farFoot, anchor);
       }
-      for (const end of [sections[0], sections.at(-1)!])
+      for (const end of [sections[0], sections.at(-1)!]) {
         sheet([end.near, end.nearFoot, end.farFoot, end.far], "edge", anchor);
+        closeCut(end.farFoot, end.nearFoot, anchor);
+      }
     }
   }
   for (const { kind, positions, uv } of batches.values()) {

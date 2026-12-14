@@ -94,10 +94,25 @@ test("Solar retains the original 260 emitted collector quads and grounded retain
     hashAttributes(panels, ["position", "uv", "color", "normal"]),
     "144a328c0cde635d1c9416cf6e3e56532ab0b40c2c869e2c89db6d1d6ba7704f",
   );
-  assert.equal(
-    hashAttributes(edges, ["position", "uv", "normal"]),
-    "5e0680c6bdcdb027f2cc303b13f9704f3e8df8a23d746e6de3ce3757c0a148eb",
-  );
+  const ray = new THREE.Raycaster();
+  ray.far = 0.1;
+  for (const mesh of edges) {
+    for (let i = 0; i < mesh.geometry.attributes.position.count; i += 6) {
+      const a = position(mesh, i),
+        b = position(mesh, i + 2);
+      const normal = new THREE.Vector3(a.z - b.z, 0, b.x - a.x).normalize();
+      const steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z));
+      for (let j = 1; j < steps; j++) {
+        const point = a.clone().lerp(b, j / steps);
+        point.y = terrain.heightAt(point.x, point.z);
+        ray.set(point.addScaledVector(normal, -0.05), normal);
+        assert.ok(
+          ray.intersectObjects(edges).length > 0,
+          `retaining wall above ground at ${point.toArray()}`,
+        );
+      }
+    }
+  }
 });
 
 // A beam emits six quads; its final two faces are the physical end caps.

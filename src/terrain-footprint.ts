@@ -13,6 +13,30 @@ interface Terrain {
   ): THREE.Vector3[];
 }
 
+export function terrainEdgeCrossings(
+  { step, extent }: Terrain,
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+) {
+  const points: THREE.Vector3[] = [];
+  for (const [from, to, offset] of [
+    [a.x, b.x, extent],
+    [a.z, b.z, extent],
+    [a.x + a.z, b.x + b.z, 2 * extent],
+  ]) {
+    if (from === to) continue;
+    for (
+      let n = Math.ceil((Math.min(from, to) + offset) / step);
+      n <= Math.floor((Math.max(from, to) + offset) / step);
+      n++
+    ) {
+      const t = (-offset + n * step - from) / (to - from);
+      if (t > 0 && t < 1) points.push(a.clone().lerp(b, t));
+    }
+  }
+  return points;
+}
+
 /** Sample all grid and verge triangle vertices on or within a real foundation footprint. */
 export function terrainFootprint(
   terrain: Terrain,
@@ -59,21 +83,7 @@ export function terrainFootprint(
   for (let i = 0; i < 4; i++) {
     const a = corners[i],
       b = corners[(i + 1) % 4];
-    for (const [from, to, offset] of [
-      [a.x, b.x, extent],
-      [a.z, b.z, extent],
-      [a.x + a.z, b.x + b.z, 2 * extent],
-    ]) {
-      if (from === to) continue;
-      for (
-        let n = Math.ceil((Math.min(from, to) + offset) / step);
-        n <= Math.floor((Math.max(from, to) + offset) / step);
-        n++
-      ) {
-        const t = (-offset + n * step - from) / (to - from);
-        if (t > 0 && t < 1) points.push(a.clone().lerp(b, t));
-      }
-    }
+    points.push(...terrainEdgeCrossings(terrain, a, b));
   }
   points.push(
     ...terrain.formationFootprint(center, right, forward, width, depth),
