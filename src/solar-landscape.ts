@@ -3,6 +3,8 @@ import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { scenicSite, type SitePoint } from "./scenic-site.ts";
 
+import { buildSolarGrid } from "./solar-grid.ts";
+
 type Site = ReturnType<typeof scenicSite>;
 type Bed = [elevation: number, scale: number, shift: number, colour: number];
 
@@ -87,51 +89,6 @@ const basalt = 0x433d43,
   iron = 0x334a54,
   glass = 0x699398;
 
-function feeder(site: Site, x: number, z: number, height: number) {
-  const y = site.footing(x, z, 24, 18, basalt);
-  const crown = y + height;
-  for (const side of [-1, 1]) {
-    site.beam(iron, [x + side * 9, y, z], [x + side * 3, crown - 35, z], 4, 6);
-    site.beam(
-      copper,
-      [x + side * 3, crown - 36, z],
-      [x + side * 16, crown - 3, z],
-      5,
-      6,
-    );
-    site.beam(
-      iron,
-      [x + side * 3, crown - 27, z],
-      [x + side * 29, crown - 4, z],
-      2.7,
-      3,
-    );
-    site.box(ivory, [x + side * 26, crown - 7, z], [3, 12, 3]);
-  }
-  site.box(basalt, [x, crown - 35, z], [13, 10, 10]);
-  site.box(ivory, [x, crown - 2, z], [62, 4, 8]);
-  site.box(copper, [x, crown + 1, z], [35, 2, 7]);
-  return [x, crown - 13, z] as SitePoint;
-}
-function wires(site: Site, towers: SitePoint[]) {
-  for (let i = 1; i < towers.length; i++) {
-    const [x, y, z] = towers[i - 1],
-      [xx, yy, zz] = towers[i];
-    for (const d of [-26, 26]) {
-      let last: SitePoint = [x + d, y, z];
-      for (const f of [0.25, 0.5, 0.75, 1]) {
-        const end: SitePoint = [
-          x + (xx - x) * f + d,
-          y + (yy - y) * f - 60 * f * (1 - f),
-          z + (zz - z) * f,
-        ];
-        site.beam(basalt, last, end, 1.15);
-        last = end;
-      }
-    }
-  }
-}
-
 function storage(site: Site, x: number, z: number, r: number, h: number) {
   const y = site.footing(x, z, 2 * r + 4, 2 * r + 4, basalt);
   site.drum(iron, [x, y + h * 0.32, z], r, r * 0.94, h * 0.65, 12);
@@ -209,19 +166,13 @@ export function buildSolarLandscape(
   butte(rim, -74, 19, 80, 141, 148, 0.14, dune);
   rim.finish();
 
-  const line = site("ridge-line", 0.113, 0);
-  wires(line, [
-    feeder(line, 86, -332, 112),
-    feeder(line, 104, -32, 102),
-    feeder(line, 137, 261, 116),
-  ]);
-  line.finish();
+  buildSolarGrid(scene, textures, environment);
 
   const saddle = strata("split-saddle", 0.327, -149, -1);
   butte(saddle, -9, -124, 71, 156, 111, 0.15, fin);
   butte(saddle, 3, 33, 90, 151, 154, 0.09, escarpment);
   saddle.finish();
-  const crest = site("west-collector", 0.372, 128, 1);
+  const crest = site("west-collector", 0.372, 248, 1);
   storage(crest, 0, 0, 21, 76);
   storage(crest, 13, 57, 18, 44);
   crest.finish();
@@ -270,12 +221,4 @@ export function buildSolarLandscape(
   still.box(glass, [43, 123, 65], [26, 5, 28]);
   still.beam(copper, [0, 102, 20], [43, 102, 65], 7, 7);
   still.finish();
-
-  const home = site("east-feeders", 0.974, 0);
-  wires(home, [
-    feeder(home, 128, -124, 68),
-    feeder(home, 93, 135, 125),
-    feeder(home, 141, 396, 80),
-  ]);
-  home.finish();
 }
