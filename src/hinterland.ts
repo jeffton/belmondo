@@ -4,7 +4,12 @@ import type { Track } from "./track.ts";
 import { buildCinderCaldera } from "./cinder-caldera.ts";
 import { buildWhiteoutSound } from "./whiteout-sound.ts";
 
+import { buildPalmArchipelago } from "./palm-archipelago.ts";
+import { buildMonsoonWatershed } from "./monsoon-watershed.ts";
+
 const regions = new Map([
+  ["PALM BREAKER", buildPalmArchipelago],
+  ["MONSOON", buildMonsoonWatershed],
   ["WHITEOUT", buildWhiteoutSound],
   ["CINDERLINE", buildCinderCaldera],
 ]);

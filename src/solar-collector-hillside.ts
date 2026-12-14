@@ -84,26 +84,8 @@ export function buildSolarCollectorHillside(
     }
   }
   for (const range of [
-    {
-      start: 0.055,
-      end: 0.19,
-      branch: 0,
-      rows: 3,
-      setback: 52,
-      cuts: [
-        [0.077, 0.082, 1],
-        [0.108, 0.113, 1],
-        [0.135, 0.141, 2],
-      ],
-    },
-    {
-      start: 0.285,
-      end: 0.46,
-      branch: 1,
-      rows: 3,
-      setback: 52,
-      cuts: [[0.368, 0.381, 3]],
-    },
+    { start: 0.055, end: 0.19, branch: 0, rows: 3, setback: 52 },
+    { start: 0.285, end: 0.46, branch: 1, rows: 3, setback: 52 },
     {
       start: 0.669,
       end: 0.719,
@@ -113,8 +95,7 @@ export function buildSolarCollectorHillside(
       continuous: true,
     },
   ]) {
-    const stations = placeStations(range.start, range.end, 0.004);
-    const frames = stations.map((u) =>
+    const frames = placeStations(range.start, range.end, 0.004).map((u) =>
       track.frame(u * track.length, range.branch),
     );
     const anchor = range.continuous
@@ -142,33 +123,20 @@ export function buildSolarCollectorHillside(
         const farFoot = far
           .clone()
           .setY(environment.heightAt(far.x, far.z) - 1);
+        feet.push(nearFoot, farFoot);
         return { near, far, nearFoot, farFoot };
       });
-      const bays = stations
-        .slice(1)
-        .map(
-          (end, i) =>
-            !range.cuts?.some(
-              ([lo, hi, rows]) => row < rows && stations[i] < hi && end > lo,
-            ),
-        );
       for (let i = 0; i < sections.length - 1; i++) {
-        if (!bays[i]) continue;
         const a = sections[i],
           b = sections[i + 1];
         const panel = [a.near, b.near, b.far, a.far];
-        if (!bays[i - 1]) {
-          feet.push(a.nearFoot, a.farFoot);
-          sheet([a.near, a.nearFoot, a.farFoot, a.far], "edge", anchor);
-        }
-        feet.push(b.nearFoot, b.farFoot);
-        if (!bays[i + 1])
-          sheet([b.near, b.nearFoot, b.farFoot, b.far], "edge", anchor);
         sheet(panel, "panel", anchor);
         panels.push(panel);
         sheet([a.near, b.near, b.nearFoot, a.nearFoot], "edge", anchor);
         sheet([a.far, a.farFoot, b.farFoot, b.far], "edge", anchor);
       }
+      for (const end of [sections[0], sections.at(-1)!])
+        sheet([end.near, end.nearFoot, end.farFoot, end.far], "edge", anchor);
     }
   }
   for (const { kind, positions, uv } of batches.values()) {
