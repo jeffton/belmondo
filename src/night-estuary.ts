@@ -1,0 +1,317 @@
+import * as THREE from "three";
+import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
+import { NIGHT_HARBOR_SEA } from "./night-harbor.ts";
+import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
+
+type Wharf = ReturnType<typeof siteFrame>;
+const shale = 0x394765,
+  steel = 0x7596ac,
+  chalk = 0xc3cfce,
+  petrol = 0x347989,
+  rust = 0xc15448;
+const sodium = { lit: 0xffb570 },
+  ice = { lit: 0x88dce4 },
+  port = { lit: 0xef6554 };
+
+function reclaim(
+  s: Wharf,
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  level: number,
+) {
+  s.box(shale, [x, (level - 44) / 2, z], [w, level + 36, d]);
+  s.box(steel, [x, level - 3, z], [w + 3, 6, d + 3]);
+}
+
+function mill(
+  s: Wharf,
+  x: number,
+  z: number,
+  base: number,
+  top: number,
+  w: number,
+  d: number,
+) {
+  s.box(petrol, [x, (base + top) / 2, z], [w, top - base, d]);
+  s.box(shale, [x, top - 19, z], [w + 4, 21, d + 4]);
+  for (const side of [-1, 1]) {
+    s.box(
+      sodium,
+      [x - w * 0.13, top - 18, z + side * (d / 2 + 3)],
+      [w * 0.58, 9, 4],
+    );
+    s.box(steel, [x + side * w * 0.4, top - 9, z], [w * 0.12, 38, d + 12]);
+  }
+  s.box(chalk, [x, top, z], [w + 19, 10, d + 19]);
+}
+
+function northCrossing(s: Wharf) {
+  reclaim(s, -2500, -1490, 490, 260, 18);
+  reclaim(s, -2360, -1320, 225, 99, 14);
+  reclaim(s, -849, -1410, 485, 420, 53);
+  reclaim(s, -984, -1134, 176, 157, 41);
+  mill(s, -2540, -1490, 18, 194, 268, 204);
+  mill(s, -819, -1465, 53, 162, 312, 178);
+  s.box(steel, [-1691, 122, -1480], [1440, 27, 68]);
+  s.box(shale, [-1691, 105, -1480], [1440, 18, 42]);
+  for (const x of [-2290, -2070, -1250, -1040]) {
+    s.box(shale, [x, 35, -1480], [46, 145, 52]);
+    s.box(sodium, [x, 129, -1480], [84, 9, 73]);
+  }
+  for (const x of [-1900, -1420]) {
+    reclaim(s, x, -1480, 110, 211, 2);
+    for (const sign of [-1, 1]) {
+      s.beam(
+        chalk,
+        [x, 0, -1480 + sign * 72],
+        [x, 425, -1480 + sign * 8],
+        32,
+        29,
+      );
+      s.beam(
+        rust,
+        [x, 210, -1480 + sign * 47],
+        [x, 406, -1480 + sign * 20],
+        36,
+        12,
+      );
+      for (const reach of [98, 167, 229]) {
+        s.beam(
+          steel,
+          [x, 243 + reach * 0.63, -1480 + sign * 14],
+          [x + sign * reach, 135, -1480],
+          6,
+        );
+      }
+    }
+    s.box(shale, [x, 412, -1480], [47, 42, 63]);
+    s.box(port, [x, 439, -1480], [25, 12, 34]);
+    s.box(ice, [x, 213, -1480], [29, 13, 94]);
+  }
+  for (const x of [-2360, -1015]) s.box(rust, [x, 79, -1480], [73, 123, 108]);
+  s.beam(petrol, [-2410, 106, -1430], [-2320, 29, -1310], 22, 21);
+  s.box(shale, [-2320, 22, -1310], [52, 33, 55]);
+}
+
+function furnaceIsland(s: Wharf) {
+  reclaim(s, -1940, 215, 612, 492, 52);
+  reclaim(s, -2080, -148, 260, 254, 49);
+  mill(s, -2116, 250, 52, 200, 187, 325);
+  mill(s, -2075, -131, 49, 135, 184, 159);
+  for (const [x, z, h, r] of [
+    [-1830, 105, 292, 105],
+    [-1760, 311, 216, 84],
+  ]) {
+    const waist = h * 0.69;
+    s.drum(steel, [x, 52 + waist / 2, z], r, r * 0.5, waist, 12);
+    s.drum(
+      chalk,
+      [x, 52 + waist + (h - waist) / 2, z],
+      r * 0.5,
+      r * 0.62,
+      h - waist,
+      12,
+    );
+    s.drum(rust, [x, h + 53, z], r * 0.66, r * 0.66, 14, 12);
+    s.drum(shale, [x, h + 61, z], r * 0.56, r * 0.56, 3, 12);
+    s.box(port, [x, h + 66, z - r * 0.6], [14, 9, 11]);
+    s.beam(steel, [-2070, 145, z], [x, 122, z], 36, 25);
+  }
+  for (const [x, z, y] of [
+    [-2006, 145, 459],
+    [-2006, 231, 357],
+    [-2158, -78, 246],
+  ]) {
+    s.drum(shale, [x, (y + 50) / 2, z], 31, 16, y - 50, 8);
+    s.drum(rust, [x, y - 44, z], 20, 19, 61, 8);
+    s.drum(chalk, [x, y - 25, z], 20, 20, 15, 8);
+    s.box(port, [x, y + 2, z], [16, 8, 19]);
+  }
+  s.beam(petrol, [-2006, 277, 145], [-2006, 277, 231], 26, 19);
+  s.box(sodium, [-2006, 278, 188], [29, 9, 63]);
+}
+
+function dryDock(s: Wharf) {
+  reclaim(s, -2960, -233, 220, 1180, 29);
+  reclaim(s, -2798, -715, 126, 216, 26);
+  mill(s, -2950, 83, 29, 175, 143, 385);
+  mill(s, -2950, -660, 29, 216, 160, 215);
+  for (const [z, y] of [
+    [-507, 399],
+    [-227, 321],
+  ]) {
+    for (const x of [-3028, -2869]) {
+      for (const side of [-1, 1])
+        s.beam(steel, [x, 25, z + side * 75], [x, y, z], 28, 23);
+      s.box(chalk, [x, y - 36, z], [42, 79, 53]);
+      s.box(ice, [x, y - 43, z], [46, 12, 57]);
+    }
+    s.box(rust, [-2910, y, z], [374, 44, 57]);
+    s.box(shale, [-3014, y + 28, z], [132, 27, 42]);
+    s.box(sodium, [-2760, y - 18, z], [61, 22, 60]);
+    s.box(port, [-2730, y + 25, z], [17, 11, 29]);
+  }
+  reclaim(s, -2780, 361, 102, 97, 33);
+  s.beam(shale, [-2950, 52, 209], [-2770, 39, 370], 40, 23);
+}
+
+function bulkPier(s: Wharf) {
+  reclaim(s, -1610, 1260, 639, 134, 27);
+  reclaim(s, -1350, 1172, 144, 142, 35);
+  mill(s, -1380, 1241, 27, 162, 137, 113);
+  s.box(steel, [-1634, 117, 1273], [459, 25, 24]);
+  for (const [x, h, reach] of [
+    [-1842, 262, 53],
+    [-1598, 201, 101],
+  ]) {
+    for (const z of [1214, 1305])
+      s.beam(shale, [x, 24, z], [x, h, 1260], 27, 26);
+    s.box(rust, [x, 152, 1263], [42, 50, 82]);
+    s.box(sodium, [x, 148, 1263], [47, 13, 87]);
+    s.beam(steel, [x, 171, 1260], [x, 147, 1302 + reach], 25, 19);
+    s.beam(chalk, [x, h, 1260], [x, 147, 1302 + reach], 7);
+    s.box(port, [x, h, 1260], [14, 12, 16]);
+  }
+}
+
+function terminal(s: Wharf) {
+  reclaim(s, 168, 127, 546, 438, 53);
+  reclaim(s, 240, 418, 315, 175, 49);
+  mill(s, 279, 13, 53, 152, 234, 131);
+  mill(s, 298, 184, 53, 112, 173, 151);
+  for (const [x, z, r, h] of [
+    [-4, 9, 74, 201],
+    [71, 168, 74, 144],
+    [-40, 239, 41, 98],
+  ]) {
+    s.drum(chalk, [x, 53 + h / 2, z], r, r, h, 10);
+    s.drum(petrol, [x, h + 42, z], r + 3, r + 3, 32, 10);
+    s.drum(steel, [x, h + 69, z], r, r * 0.38, 22, 10);
+    s.box(ice, [x, h + 83, z], [23, 9, 21]);
+  }
+  s.box(shale, [188, 192, 273], [68, 283, 66]);
+  s.box(steel, [188, 319, 273], [93, 66, 95]);
+  s.box(sodium, [188, 324, 273], [95, 16, 97]);
+  s.beam(rust, [188, 286, 273], [71, 168, 168], 28, 31);
+  s.beam(rust, [188, 286, 273], [259, 129, 433], 28, 31);
+  s.box(petrol, [259, 94, 433], [96, 91, 104]);
+  s.box(ice, [259, 125, 433], [100, 11, 108]);
+}
+
+function roadstead(s: Wharf) {
+  reclaim(s, 1233, 182, 232, 972, 16);
+  reclaim(s, 1170, 712, 350, 151, 14);
+  reclaim(s, 1146, -379, 412, 178, 45);
+  mill(s, 1230, 109, 16, 163, 149, 277);
+  mill(s, 1260, 504, 16, 93, 119, 158);
+  for (const [x, z, h] of [
+    [1280, -369, 247],
+    [1223, 706, 329],
+  ]) {
+    s.drum(shale, [x, (h + 14) / 2, z], 53, 28, h - 14, 8);
+    s.drum(rust, [x, h - 59, z], 40, 41, 44, 8);
+    s.drum(steel, [x, h - 12, z], 33, 72, 48, 8);
+    s.drum(ice, [x, h + 18, z], 69, 69, 13, 8);
+    s.drum(shale, [x, h + 32, z], 77, 51, 17, 8);
+    s.box(chalk, [x, h + 65, z], [12, 53, 13]);
+    s.box(port, [x, h + 95, z], [14, 11, 15]);
+  }
+  s.beam(steel, [1230, 92, 109], [1223, 92, 706], 35, 21);
+  s.beam(petrol, [1280, 112, -369], [1230, 112, 109], 31, 22);
+  s.box(shale, [1252, 60, -157], [36, 109, 33]);
+  s.box(sodium, [1252, 105, -157], [52, 16, 42]);
+}
+
+function freighter(s: Wharf, ferry: boolean) {
+  const sections = [
+    [-183, 29],
+    [-130, 46],
+    [102, 46],
+    [159, 29],
+    [204, 2],
+  ];
+  for (const side of [-1, 1]) {
+    const rail = (i: number, y: number): SitePoint => [
+      side * sections[i][1],
+      y,
+      sections[i][0],
+    ];
+    for (let i = 1; i < sections.length; i++) {
+      s.face(
+        ferry ? petrol : rust,
+        rail(i - 1, -9),
+        rail(i, -9),
+        rail(i, 28),
+        rail(i - 1, 28),
+      );
+      s.face(
+        steel,
+        rail(i - 1, 28),
+        rail(i, 28),
+        [0, 28, sections[i][0]],
+        [0, 28, sections[i - 1][0]],
+      );
+    }
+  }
+  s.box(shale, [0, 10, 204], [4, 36, 2]);
+  s.box(shale, [0, 10, -183], [58, 36, 3]);
+  s.box(ice, [0, 29, 203], [9, 9, 8]);
+  const z = ferry ? 41 : -102;
+  s.box(chalk, [0, 54, z], [69, 53, ferry ? 185 : 45]);
+  s.box(shale, [0, 81, z], [88, 21, 54]);
+  s.box(sodium, [0, 82, z], [91, 9, 57]);
+  s.box(steel, [0, 115, z], [7, 49, 9]);
+  s.box(port, [0, 141, z], [9, 9, 10]);
+  if (ferry) {
+    s.box(sodium, [0, 54, 30], [72, 10, 151]);
+    s.box(chalk, [0, 95, -63], [48, 41, 32]);
+    s.box(rust, [0, 111, -63], [53, 25, 38]);
+    s.box(shale, [0, 54, -75], [64, 52, 61]);
+  } else {
+    for (const [p, h, color] of [
+      [-44, 32, petrol],
+      [12, 51, shale],
+      [68, 41, rust],
+      [119, 25, chalk],
+    ]) {
+      s.box(color, [0, 28 + h / 2, p], [67, h, 47]);
+      s.box(steel, [0, 28 + h, p], [70, 6, 49]);
+    }
+  }
+}
+
+export function buildNightEstuary(
+  scene: THREE.Object3D,
+  textures: CircuitTextures,
+  environment: EnvironmentSurface,
+) {
+  const districts = [
+    ["north-crossing", northCrossing],
+    ["furnace-island", furnaceIsland],
+    ["bulk-pier", bulkPier],
+    ["dry-dock", dryDock],
+    ["inland-terminal", terminal],
+    ["roadstead", roadstead],
+  ] as const;
+  for (const [name, build] of districts) {
+    const batch = scenicBatch();
+    const z = name === "north-crossing" ? -110 : 0;
+    build(siteFrame(batch, new THREE.Vector3(0, 0, z), 0, environment));
+    if (name === "roadstead" || name === "bulk-pier") {
+      const ferry = name === "roadstead";
+      const berth = ferry
+        ? new THREE.Vector3(1440, NIGHT_HARBOR_SEA, 416)
+        : new THREE.Vector3(-1660, NIGHT_HARBOR_SEA, 1400);
+      freighter(
+        siteFrame(batch, berth, ferry ? Math.PI : Math.PI / 2, environment),
+        ferry,
+      );
+    }
+    const root = new THREE.Group();
+    root.name = "night-estuary-" + name;
+    batch.mount(root, root.name, textures);
+    scene.add(root);
+  }
+}
