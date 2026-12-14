@@ -10,6 +10,8 @@ const authoredCanalStations: Record<string, number[]> = {
   NOCTILUCENT: [0.135, 0.5],
 };
 
+export const roadStepCount = (track: Track) => Math.ceil(track.length / 5);
+
 const profiles = new WeakMap<Track, ReturnType<typeof buildProfile>>();
 
 function buildProfile(track: Track) {
@@ -24,6 +26,11 @@ function buildProfile(track: Track) {
   const damDeck = sections.damDeck as GroundSpan | undefined;
   if (damDeck) bridge.push(damDeck);
   if (name === "WHITEOUT") bridge.push([0.795, 0.815, -1]);
+  if (name === "FAULTLINE") {
+    const steps = roadStepCount(track);
+    const station = (u: number) => Math.round(u * steps) / steps;
+    bridge.push([station(0.324), station(0.34), 1]);
+  }
   if (name === "NOCTILUCENT" && sections.hillOverpass)
     bridge.push([...sections.hillOverpass, 1]);
   if (name === "VESPER CIRCUIT")

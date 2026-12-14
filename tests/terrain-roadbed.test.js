@@ -103,6 +103,30 @@ test("FAULTLINE: bench earthworks leave the full lower vault open", () => {
   }
 });
 
+test("FAULTLINE: the BORE shoulders stay open beneath the BENCH crossing", () => {
+  const track = makeTrack(TRACK_INDEX.FAULTLINE);
+  const terrain = createTerrain(track);
+  for (let s = 0.33 * track.length; s < 0.336 * track.length; s++) {
+    const frame = roadFrame(track, s, -1);
+    for (const side of [-1, 1]) {
+      const crown = roadSurfaceEdge(frame, side);
+      const outward = frame.right
+        .clone()
+        .setY(0)
+        .normalize()
+        .multiplyScalar(side);
+      for (let offset = 0; offset <= 10; offset++) {
+        const p = crown.clone().addScaledVector(outward, offset);
+        const rise = terrain.heightAt(p.x, p.z) - crown.y;
+        assert(
+          rise < 16,
+          `BENCH soil rises ${rise} above BORE at ${frame.u}/${side}/${offset}`,
+        );
+      }
+    }
+  }
+});
+
 for (const [index, u, side] of profiles) {
   const track = makeTrack(index);
   test(`${track.config.name}: a true cut stands higher than the racing crown and meets its paved edge`, () => {

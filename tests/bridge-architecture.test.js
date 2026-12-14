@@ -204,8 +204,7 @@ for (const [index, config] of TRACKS.entries()) {
     if (config.jump !== null) assert(gap > 0);
     if ([TRACK_INDEX.NOCTILUCENT, TRACK_INDEX.VESPER].includes(index))
       assert(sharedNonBridge > 0);
-    if (index !== TRACK_INDEX.SOLAR && index !== TRACK_INDEX.FAULTLINE)
-      assert(bridge > 0 && ends > 0);
+    if (index !== TRACK_INDEX.SOLAR) assert(bridge > 0 && ends > 0);
   });
 }
 

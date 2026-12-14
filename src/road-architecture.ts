@@ -27,6 +27,7 @@ const BRIDGE_CONCRETE: Record<string, number> = {
   NOCTILUCENT: 0x728398,
   WHITEOUT: 0x9cabb1,
   MONSOON: 0x929f9a,
+  FAULTLINE: 0xb9ae95,
   CINDERLINE: 0x817066,
 };
 const BORE_PLINTH_OUTSET = 9;

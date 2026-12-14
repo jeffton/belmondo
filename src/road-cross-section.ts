@@ -4,6 +4,7 @@ import {
   monsoonWaterEdgeStations,
   roadStructure,
   roadStructureStations,
+  roadStepCount,
 } from "./road-ground-profile.ts";
 import { type RoadBounds, type Track, type TrackFrame } from "./track.ts";
 
@@ -249,7 +250,7 @@ function roadStrip(
 /** The renderer's exact longitudinal stations, including coplanar fork tips. */
 export function roadStations(track: Track): number[] {
   const cfg = track.config;
-  const steps = Math.ceil(track.length / 5);
+  const steps = roadStepCount(track);
   const anchors = [
     0,
     1,
