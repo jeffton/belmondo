@@ -64,6 +64,7 @@ import { buildMonsoonLandscape } from "./monsoon-landscape.ts";
 import { buildWhiteoutLandscape } from "./whiteout-landscape.ts";
 import { buildSolarLandscape } from "./solar-landscape.ts";
 import { buildFaultlineLandscape } from "./faultline-landscape.ts";
+import { buildHinterland } from "./hinterland.ts";
 import { buildCinderlineLandscape } from "./cinderline-landscape.ts";
 import { buildNoctilucentLandscape } from "./noctilucent-landscape.ts";
 import { buildVegetation } from "./vegetation.ts";
@@ -332,6 +333,7 @@ export class World {
       landscape(this.scene, track, textures, environment);
       yield;
     }
+    buildHinterland(this.scene, track, textures, environment);
     buildVegetation(this.scene, track, environment);
     this.scenery = buildSceneryActivity(this.scene, track, environment);
     yield;

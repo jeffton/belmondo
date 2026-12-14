@@ -9,6 +9,7 @@ import {
   roadSurfaceEdge,
   roadEdgeProfile,
 } from "../src/road-cross-section.ts";
+import { buildHinterland } from "../src/hinterland.ts";
 import { buildPalmLandscape } from "../src/palm-landscape.ts";
 import { buildMonsoonLandscape } from "../src/monsoon-landscape.ts";
 import { buildWhiteoutLandscape } from "../src/whiteout-landscape.ts";
@@ -108,6 +109,7 @@ for (const [index, build] of [
       naturalMap: null,
     };
     build(root, track, textures, environment);
+    buildHinterland(root, track, textures, environment);
     if (
       [TRACK_INDEX.COAST, TRACK_INDEX.SOLAR, TRACK_INDEX.NOCTILUCENT].includes(
         index,
