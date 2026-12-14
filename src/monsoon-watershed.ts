@@ -1,8 +1,9 @@
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
-import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
+import type { SitePoint } from "./scenic-site.ts";
+import { region, type Survey } from "./relief.ts";
 
-type Delta = ReturnType<typeof siteFrame>;
+type Delta = Survey;
 type Spur = [
   x: number,
   z: number,
@@ -184,8 +185,8 @@ function highBasin(s: Delta) {
     [1006, -243, 302, 293, 26],
     [1058, -173, 272, 356, 65],
     [1104, -51, 201, 321, 58],
-    [1124, 118, 180, 283, 15],
-    [1159, 265, 142, 184, 7],
+    [1124, 118, 236, 283, 15],
+    [1159, 265, 168, 184, 7],
   ]);
   grove(s, [
     [-241, -77, 212, 59],
@@ -303,7 +304,7 @@ function southPolders(s: Delta) {
   ridge(s, [
     [1155, 1532, 98, 137, 0],
     [1261, 1508, 149, 215, 22],
-    [1401, 1476, 188, 292, 37],
+    [1401, 1476, 298, 362, 37],
     [1544, 1416, 227, 340, 12],
     [1629, 1358, 201, 314, -37],
     [1736, 1263, 162, 315, -52],
@@ -320,6 +321,15 @@ function tideBarrier(s: Delta) {
     [2183, -932, 142, 223, -8],
     [2284, -969, 47, 105, -3],
   ]);
+  ridge(s, [
+    [1946, 578, 101, 178, 17],
+    [2022, 485, 214, 261, 27],
+    [2129, 415, 349, 433, 82],
+    [2211, 290, 396, 462, -9],
+    [2286, 162, 312, 548, -44],
+    [2420, 103, 284, 685, 21],
+    [2552, -15, 87, 768, 14],
+  ]);
   impound(s, 121, [
     [1871, 2029, -479],
     [1846, 2158, -208],
@@ -335,6 +345,13 @@ function tideBarrier(s: Delta) {
     s.box(saffron, [1897, 205, z], [68, 9, 49]);
     s.beam(concrete, [1897, 182, z], [1879, 136, z + 76], 10);
     s.beam(concrete, [1897, 182, z], [1879, 136, z - 76], 10);
+  }
+  s.beam(stone, [1897, 202, -183], [1897, 202, 467], 18, 12);
+  for (const z of [-20, 301]) {
+    s.box(petrol, [1897, 191, z], [50, 97, 46]);
+    s.box(saffron, [1897, 241, z], [57, 8, 55]);
+    s.drum(glazing, [1897, 265, z], 22, 19, 41, 8);
+    s.drum(concrete, [1897, 288, z], 27, 26, 9, 8);
   }
   s.box(petrol, [1877, 140, 142], [26, 13, 814]);
   s.box(concrete, [1877, 148, 142], [32, 4, 820]);
@@ -402,13 +419,10 @@ export function buildMonsoonWatershed(
   textures: CircuitTextures,
   environment: EnvironmentSurface,
 ) {
-  const district = (name: string, draw: (s: Delta) => void) => {
-    const batch = scenicBatch();
-    draw(siteFrame(batch, new THREE.Vector3(), 0, environment));
-    const root = new THREE.Group();
-    root.name = `monsoon-${name}`;
-    batch.mount(root, root.name, textures);
-    scene.add(root);
+  const district = (name: string, draw: (s: Survey) => void) => {
+    const area = region(scene, "monsoon-" + name, textures, environment);
+    draw(area.local(0, 0));
+    area.finish();
   };
   district("cascade", highBasin);
   district("reed-beds", southPolders);

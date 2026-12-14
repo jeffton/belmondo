@@ -43,20 +43,8 @@ export function ridge(
     }
   }
   for (const end of [sections[0], sections.at(-1)!]) {
-    for (let j = 1; j < end.length - 1; j++) {
-      const [x, , z] = end[j],
-        [xx, , zz] = end[j + 1];
-      if (j === end.length - 2)
-        site.face(beds[j], end[j], end[j + 1], [x, end[0][1], z]);
-      else
-        site.face(
-          beds[j],
-          end[j],
-          end[j + 1],
-          [xx, end[0][1], zz],
-          [x, end[0][1], z],
-        );
-    }
-    site.face(beds[0], end[0], end[1], [end[1][0], end[0][1], end[1][2]]);
+    const contour = end.map(([x, y]) => new THREE.Vector2(x, y));
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(contour, []))
+      site.face(beds[0], end[a], end[b], end[c]);
   }
 }

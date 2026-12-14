@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { NIGHT_HARBOR_SEA } from "./night-harbor.ts";
 import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
+import { region, ridge, type Ridge } from "./relief.ts";
 
 type Wharf = ReturnType<typeof siteFrame>;
 const shale = 0x394765,
@@ -47,12 +48,116 @@ function mill(
   s.box(chalk, [x, top, z], [w + 19, 10, d + 19]);
 }
 
+function headland(s: Wharf, points: Ridge) {
+  ridge(
+    s,
+    points,
+    (h, w, i) => {
+      const shelf = i % 3 === 1 ? 0.46 : 0.63;
+      return [
+        [-w, -72],
+        [-w * 0.88, h * 0.24],
+        [-w * 0.63, h * 0.29],
+        [-w * 0.59, h * shelf],
+        [-w * 0.34, h * (shelf + 0.07)],
+        [-w * 0.22, h * 0.93],
+        [w * 0.04, h],
+        [w * 0.35, h * 0.85],
+        [w * 0.57, h * 0.34],
+        [w * 0.87, h * 0.19],
+        [w, -72],
+      ];
+    },
+    [
+      0x1e2d48, 0x23636d, 0x323d59, 0x2d6871, 0x263552, 0x7394a1, 0x396271,
+      0x2a3950, 0x347179, 0x25314c,
+    ],
+  );
+}
+
+function outerSound(
+  scene: THREE.Object3D,
+  textures: CircuitTextures,
+  environment: EnvironmentSurface,
+) {
+  const ash = { ...textures, concrete: textures.rock };
+  const cape = region(scene, "night-outer-sound", ash, environment);
+  const cove = cape.local(0, 0, Math.PI / 2);
+  headland(cove, [
+    [-1355, -879, 80, 219],
+    [-1320, -720, 235, 214],
+    [-1320, -534, 256, 239],
+    [-1300, -414, 392, 214],
+    [-1240, -351, 346, 146],
+    [-1310, -220, 197, 160],
+    [-1390, -140, 134, 182],
+    [-1440, 100, 147, 216],
+    [-1450, 190, 303, 221],
+    [-1450, 348, 454, 224],
+    [-1440, 390, 425, 237],
+    [-1390, 474, 346, 216],
+    [-1370, 584, 309, 212],
+    [-1360, 672, 153, 190],
+    [-1390, 820, 73, 230],
+  ]);
+  headland(cove, [
+    [-1301, 677, 73, 217],
+    [-1283, 810, 178, 231],
+    [-1248, 902, 311, 209],
+    [-1214, 1012, 279, 147],
+    [-1169, 1118, 183, 153],
+    [-1092, 1238, 162, 183],
+    [-1021, 1331, 83, 171],
+  ]);
+  cape.finish();
+  const banks = region(scene, "night-quarry-rim", ash, environment);
+  headland(banks.local(0, 0), [
+    [-2821, -1820, 68, 135],
+    [-2892, -1541, 214, 278],
+    [-2871, -1440, 321, 254],
+    [-2873, -1310, 347, 217],
+    [-2884, -1230, 228, 276],
+    [-2930, -1150, 201, 253],
+    [-3031, -1098, 113, 196],
+    [-3106, -942, 274, 201],
+    [-3172, -854, 284, 198],
+    [-3213, -769, 427, 206],
+    [-3267, -648, 387, 199],
+    [-3279, -466, 213, 216],
+    [-3301, -184, 161, 205],
+    [-3305, 92, 79, 196],
+  ]);
+  headland(banks.local(0, 0, Math.PI / 2), [
+    [1488, -421, 74, 175],
+    [1420, -270, 257, 205],
+    [1392, -186, 298, 197],
+    [1340, -91, 199, 230],
+    [1281, 163, 216, 195],
+    [1288, 314, 310, 183],
+    [1248, 423, 277, 204],
+    [1187, 634, 186, 211],
+    [1090, 687, 257, 195],
+    [1049, 858, 151, 192],
+    [992, 1005, 84, 157],
+  ]);
+  banks.finish();
+}
+
 function northCrossing(s: Wharf) {
   reclaim(s, -2500, -1490, 490, 260, 18);
   reclaim(s, -2360, -1320, 225, 99, 14);
   reclaim(s, -849, -1410, 485, 420, 53);
   reclaim(s, -984, -1134, 176, 157, 41);
-  mill(s, -2540, -1490, 18, 194, 268, 204);
+  mill(s, -2540, -1490, 18, 244, 268, 204);
+  for (const [x, top] of [
+    [-2627, 315],
+    [-2511, 372],
+  ]) {
+    s.drum(shale, [x, top / 2, -1490], 36, 27, top, 10);
+    s.drum(chalk, [x, top - 23, -1490], 32, 32, 36, 10);
+    s.drum(rust, [x, top, -1490], 39, 39, 12, 10);
+    s.box(port, [x, top + 9, -1490], [15, 9, 16]);
+  }
   mill(s, -819, -1465, 53, 162, 312, 178);
   s.box(steel, [-1691, 122, -1480], [1440, 27, 68]);
   s.box(shale, [-1691, 105, -1480], [1440, 18, 42]);
@@ -139,8 +244,8 @@ function dryDock(s: Wharf) {
   mill(s, -2950, 83, 29, 175, 143, 385);
   mill(s, -2950, -660, 29, 216, 160, 215);
   for (const [z, y] of [
-    [-507, 399],
-    [-227, 321],
+    [-507, 507],
+    [-227, 459],
   ]) {
     for (const x of [-3028, -2869]) {
       for (const side of [-1, 1])
@@ -191,6 +296,19 @@ function terminal(s: Wharf) {
     s.drum(steel, [x, h + 69, z], r, r * 0.38, 22, 10);
     s.box(ice, [x, h + 83, z], [23, 9, 21]);
   }
+  for (const [x, z, y, w] of [
+    [250, 32, 396, 58],
+    [349, 57, 514, 51],
+    [350, 155, 377, 49],
+  ]) {
+    s.box(shale, [x, (53 + y) / 2, z], [w, y - 53, w]);
+    s.box(rust, [x, y - 41, z], [w + 7, 82, w + 7]);
+    s.box(steel, [x, y - 8, z], [w + 20, 29, w + 20]);
+    s.box(ice, [x, y - 14, z], [w + 24, 8, w + 24]);
+    s.box(port, [x, y + 9, z], [13, 8, 13]);
+  }
+  s.beam(chalk, [250, 333, 32], [349, 333, 57], 24, 33);
+  s.beam(steel, [349, 271, 57], [350, 271, 155], 36, 28);
   s.box(shale, [188, 192, 273], [68, 283, 66]);
   s.box(steel, [188, 319, 273], [93, 66, 95]);
   s.box(sodium, [188, 324, 273], [95, 16, 97]);
@@ -287,6 +405,7 @@ export function buildNightEstuary(
   textures: CircuitTextures,
   environment: EnvironmentSurface,
 ) {
+  outerSound(scene, textures, environment);
   const districts = [
     ["north-crossing", northCrossing],
     ["furnace-island", furnaceIsland],

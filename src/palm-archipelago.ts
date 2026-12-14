@@ -1,8 +1,9 @@
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
-import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
+import type { SitePoint } from "./scenic-site.ts";
+import { region, type Survey } from "./relief.ts";
 
-type Coast = ReturnType<typeof siteFrame>;
+type Coast = Survey;
 type Section = [
   x: number,
   z: number,
@@ -185,17 +186,17 @@ function regattaBay(s: Coast) {
     [-1320, 1944, 43, 29, 0],
     [-1234, 1931, 163, 90, 48],
     [-1127, 1986, 159, 177, 49],
-    [-1049, 2012, 191, 244, 28],
-    [-948, 1996, 230, 215, 48],
+    [-1049, 2012, 191, 312, 28],
+    [-948, 1996, 230, 346, 48],
     [-856, 1998, 174, 130, 38],
     [-726, 1941, 159, 109, 22],
     [-573, 1964, 41, 26, 0],
   ]);
   limestone(s, [
     [-620, 2060, 19, 29, 0],
-    [-497, 2034, 111, 98, 12],
-    [-387, 2004, 135, 150, 29],
-    [-348, 2018, 87, 198, 13],
+    [-497, 2034, 111, 152, 12],
+    [-412, 2004, 147, 343, 29],
+    [-348, 2018, 132, 398, 13],
     [-278, 2018, 53, 59, 12],
     [-213, 2044, 18, 24, 0],
   ]);
@@ -218,16 +219,53 @@ export function buildPalmArchipelago(
   textures: CircuitTextures,
   environment: EnvironmentSurface,
 ) {
-  const district = (name: string, draw: (s: Coast) => void) => {
-    const batch = scenicBatch();
-    draw(siteFrame(batch, new THREE.Vector3(), 0, environment));
-    const root = new THREE.Group();
-    root.name = `palm-${name}`;
-    batch.mount(root, root.name, textures);
-    scene.add(root);
+  const district = (name: string, draw: (s: Survey) => void) => {
+    const area = region(scene, "palm-" + name, textures, environment);
+    draw(area.local(0, 0));
+    area.finish();
   };
   district("needle-gate", seaGate);
   district("bell-hill", hillTown);
+  district("old-port", (s) => {
+    limestone(s, [
+      [-1619, 1488, 70, 61, 6],
+      [-1530, 1440, 182, 224, 29],
+      [-1444, 1400, 178, 312, -16],
+      [-1388, 1380, 207, 321, 27],
+      [-1338, 1380, 221, 242, -3],
+      [-1288, 1401, 200, 201, 8],
+      [-1240, 1438, 123, 108, 6],
+      [-1190, 1480, 35, 51, -5],
+    ]);
+    quarter(s, [
+      [-1483, 1253, 198, 102, 62, mint, coral],
+      [-1381, 1257, 217, 83, 53, cream, lagoon],
+      [-1283, 1304, 165, 91, 61, cream, coral],
+      [-1349, 1581, 181, 91, 74, shell, lagoon],
+      [-1247, 1545, 147, 109, 61, cream, coral],
+      [-1202, 1459, 153, 74, 81, mint, coral],
+    ]);
+  });
+  district("airport-heights", (s) => {
+    limestone(s, [
+      [-1120, -764, 78, 71, -9],
+      [-944, -772, 204, 139, 21],
+      [-760, -763, 174, 178, 24],
+      [-648, -790, 191, 131, 43],
+      [-502, -746, 202, 180, 34],
+      [-423, -728, 140, 124, 11],
+      [-320, -686, 69, 84, -5],
+    ]);
+    quarter(s, [
+      [-992, -914, 138, 108, 67, cream, coral],
+      [-890, -917, 149, 77, 66, shell, lagoon],
+      [-787, -899, 169, 99, 69, cream, coral],
+      [-680, -893, 144, 89, 49, mint, coral],
+      [-563, -887, 151, 117, 59, shell, lagoon],
+      [-470, -853, 118, 61, 57, cream, coral],
+      [-395, -811, 96, 65, 53, mint, shell],
+    ]);
+  });
   district("regatta-bay", regattaBay);
   district("outer-cape", (s) => {
     limestone(s, [
@@ -250,6 +288,19 @@ export function buildPalmArchipelago(
     ]);
   });
   district("eastern-roadstead", (s) => {
+    limestone(s, [
+      [343, -127, 40, 41, 5],
+      [427, -69, 95, 128, -13],
+      [516, 15, 139, 193, 26],
+      [626, 71, 122, 129, 25],
+      [731, 159, 93, 98, 10],
+      [812, 239, 51, 35, 8],
+    ]);
+    quarter(s, [
+      [414, 31, 92, 83, 64, cream, coral],
+      [483, 119, 108, 59, 73, shell, lagoon],
+      [563, 173, 129, 83, 62, mint, coral],
+    ]);
     limestone(s, [
       [372, -606, 33, 21, 0],
       [451, -592, 103, 98, 32],

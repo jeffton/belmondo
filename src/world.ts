@@ -334,6 +334,7 @@ export class World {
       yield;
     }
     buildHinterland(this.scene, track, textures, environment);
+    yield;
     buildVegetation(this.scene, track, environment);
     this.scenery = buildSceneryActivity(this.scene, track, environment);
     yield;
