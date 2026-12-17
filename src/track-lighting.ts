@@ -10,8 +10,6 @@ import type { Craft } from "./craft.ts";
 import type { CraftTrails } from "./craft-trails.ts";
 import { buildSectionalValues } from "./sectional-values.ts";
 
-// A single directional key, not a bank of per-pixel lights. Night projector pools
-// are baked into the deck vertices; their physical luminaires sit over each pool.
 export function buildTrackLighting(scene: THREE.Object3D, track: Track) {
   const night =
     track.config.name === "NOCTILUCENT" || track.config.biome === "metropolis";

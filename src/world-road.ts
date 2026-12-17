@@ -185,6 +185,7 @@ function materialFor(
       vertexColors: true,
       map: kind === "tunnel" ? textures.rock : null,
       side: THREE.DoubleSide,
+      userData: { rockReceiver: kind === "tunnel" },
     });
   return new THREE.MeshLambertMaterial({
     vertexColors: true,

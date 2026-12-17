@@ -144,7 +144,16 @@ export function siteFrame(
     c: SitePoint,
     d?: SitePoint,
   ) {
-    polygon(color, (d ? [a, b, c, d] : [a, b, c]).map(point));
+    const vertices = (d ? [a, b, c, d] : [a, b, c]).map(point);
+    polygon(color, vertices);
+    if (typeof color !== "number") {
+      const [a, b, c, d] = vertices;
+      lights.push({
+        start: a.clone().lerp(d ?? c, 0.5),
+        end: b.clone().lerp(c, 0.5),
+        color: color.lit,
+      });
+    }
   }
   function prism(
     color: Finish,

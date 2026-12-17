@@ -83,6 +83,36 @@ export function lightReceivers(
     "RACER_COUNT",
     String(glow.start.length),
   );
+  function bindRock(material: THREE.MeshBasicMaterial) {
+    if (materials.has(material)) return;
+    materials.add(material);
+    const coord = "varying vec3 vRockPoint;\n";
+    material.customProgramCacheKey = () => "rock-radiance";
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader =
+        coord +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvRockPoint=(modelMatrix*vec4(transformed,1.0)).xyz;",
+        );
+      shader.fragmentShader =
+        coord +
+        volumeShader +
+        wakeCode +
+        shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `
+        vec3 n=normalize(cross(dFdx(vRockPoint),dFdy(vRockPoint)));
+        vec3 aim;
+        vec4 lamps=circuitLight(vRockPoint,n,aim);
+        outgoingLight += (0.03+0.48*sqrt(diffuseColor.rgb))*(lamps.rgb + wakeLight(vRockPoint,n));
+        #include <opaque_fragment>
+        `,
+        );
+    };
+  }
+
   function bind(node: THREE.Object3D) {
     if (!(node instanceof THREE.Mesh)) return;
     const material = node.material;
@@ -114,6 +144,13 @@ export function lightReceivers(
   scene.traverse((node) => {
     if (!(node instanceof THREE.Mesh) || node.material.transparent) return;
     bind(node);
+    if (
+      node.material instanceof THREE.MeshBasicMaterial &&
+      (node.name === "coast-bore-lining" ||
+        node.name === "coast-bore-shell" ||
+        node.material.userData.rockReceiver)
+    )
+      bindRock(node.material);
     if (node.name === "spectators" || node.name === "vesper-city-traffic")
       return;
     if (

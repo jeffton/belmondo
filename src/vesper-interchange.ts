@@ -357,7 +357,15 @@ export function buildVesperInterchange(
               : axis === "across"
                 ? [ceiling(t, left, y0), ceiling(t, right, y1)]
                 : [ceiling(t, x, y), ceiling(t, x, y + thickness)];
-          lightStrip(arch.root, from, to, CANOPY_TINT[kind], radius, strength);
+          lightStrip(
+            arch.root,
+            from,
+            to,
+            CANOPY_TINT[kind],
+            radius,
+            strength,
+            a.lower.up,
+          );
         }
       };
       const arrival = i < 2;
