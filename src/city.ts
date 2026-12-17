@@ -2,6 +2,7 @@ import type { Track, TrackFrame } from "./track.ts";
 import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
+import { boxLight } from "./light-sources.ts";
 import { buildMetropolis, METROPOLIS_SIGN_ATLAS } from "./metropolis-world.ts";
 import { groundedGeometryOffset } from "./terrain.ts";
 import { applyArchitectureInstanceUV } from "./architecture-uv.ts";
@@ -192,6 +193,8 @@ export function buildCity(
       transform.rotation.set(tilt, yaw + turn, 0);
       transform.scale.set(w, h, d);
       transform.updateMatrix();
+      if (material === "light")
+        boxLight(root, transform.matrix, materials.light.color, 28, 0.62);
       batches.get(key)!.matrices.push(transform.matrix.clone());
     }
     function support(x: number, z: number, top: number, width = 3) {

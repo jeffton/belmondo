@@ -2,6 +2,7 @@ import type { Track, TrackFrame } from "./track.ts";
 import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
+import { boxLight, lightStrip } from "./light-sources.ts";
 import { buildVesperLandscape } from "./vesper-landscape.ts";
 import { buildYuzuSign } from "./vesper-yuzu.ts";
 import { buildVesperInterchange } from "./vesper-interchange.ts";
@@ -87,6 +88,7 @@ export function buildMetropolis(
     transform.scale.set(dims[0], dims[1] - Math.abs(rise), dims[2]);
     transform.updateMatrix();
     transform.matrix.elements[1] = rise;
+    if (material === "neon") boxLight(root, transform.matrix, color, 32, 0.64);
     batches.get(key)!.parts.push({ matrix: transform.matrix.clone(), color });
   }
   const samples = environment.terrain.samples;
@@ -261,6 +263,14 @@ export function buildMetropolis(
       sign.rotation.y = Math.atan2(-forward.x, -forward.z);
       sign.name = "vesper-municipal-sign";
       sign.userData.station = u;
+      lightStrip(
+        root,
+        sign.position.clone().addScaledVector(right, -8),
+        sign.position.clone().addScaledVector(right, 8),
+        [0xffb875, 0xff658c, 0x6eedff, 0xffc356][index],
+        38,
+        0.58,
+      );
       root.add(sign);
     }
   }

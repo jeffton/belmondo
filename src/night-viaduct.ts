@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { boxLight } from "./light-sources.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import type { Track, TrackFrame } from "./track.ts";
 
@@ -164,6 +165,8 @@ export function buildNightViaduct(
   }
 
   for (const { name, geometry, color, matrices } of batches) {
+    if (name === "maintenance-lamps")
+      for (const matrix of matrices) boxLight(root, matrix, color, 22, 0.65);
     const material =
       name === "maintenance-lamps"
         ? new THREE.MeshBasicMaterial({ color })

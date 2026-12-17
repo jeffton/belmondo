@@ -4,6 +4,9 @@ import * as THREE from "three";
 import { Lensflare, LensflareElement } from "three/addons/objects/Lensflare.js";
 import { COURSE_LIGHTING, celestialDirection } from "./course-lighting.ts";
 export { celestialDirection } from "./course-lighting.ts";
+import { freezeDaylight } from "./circuit-shadows.ts";
+import { lightReceivers } from "./track-radiance.ts";
+import type { CraftTrails } from "./craft-trails.ts";
 import { buildSectionalValues } from "./sectional-values.ts";
 
 // A single directional key, not a bank of per-pixel lights. Night projector pools
@@ -21,7 +24,7 @@ export function buildTrackLighting(scene: THREE.Object3D, track: Track) {
     ),
   );
   const key = new THREE.DirectionalLight(...palette.key);
-  key.position.copy(direction).multiplyScalar(1000);
+  freezeDaylight(key, track, direction);
   scene.add(key);
   const fill = new THREE.DirectionalLight(...palette.fill);
   fill.position.copy(direction).multiplyScalar(-1000);
@@ -112,8 +115,18 @@ export function buildTrackLighting(scene: THREE.Object3D, track: Track) {
 
   const projectorWash = buildNoctilucentLighting(scene, track);
   const shadeColor = new THREE.Color();
+  let receivers: ReturnType<typeof lightReceivers> | undefined;
   return {
     projectorWash,
+    bake(trails: CraftTrails) {
+      receivers = lightReceivers(scene, track, trails);
+    },
+    illuminateShip(ship: THREE.Object3D) {
+      ship.traverse(receivers!.bind);
+    },
+    refresh() {
+      key.shadow.needsUpdate = true;
+    },
     shade(point: THREE.Vector3, color: THREE.ColorRepresentation) {
       const sectional = sectionalValues(point) * (projectorWash ? 0.7 : 1);
       shadeColor.set(color).multiplyScalar(sectional);
@@ -124,6 +137,8 @@ export function buildTrackLighting(scene: THREE.Object3D, track: Track) {
       celestial.position.copy(camera.position).addScaledVector(direction, 950);
     },
     dispose() {
+      receivers?.dispose();
+      key.shadow.dispose();
       flare?.dispose();
       // The glow also belongs to the halo; its normal scene cleanup handles night.
     },

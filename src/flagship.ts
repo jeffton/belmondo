@@ -2,6 +2,7 @@ import type { Track, TrackFrame } from "./track.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import type { circuitTextures } from "./materials.ts";
 import * as THREE from "three";
+import { lightStrip } from "./light-sources.ts";
 import { createAdvertising } from "./advertising.ts";
 import { getWaterfrontDistricts } from "./course-geography.ts";
 import { retainsCoastGallery } from "./coast-solar-landform.ts";
@@ -231,6 +232,15 @@ export function buildFlagship(
     width: number,
     depth = width,
   ): void {
+    if (material === cyan || material === warm)
+      lightStrip(
+        group,
+        a,
+        b,
+        material === cyan ? cyan.color : warm.color,
+        23,
+        0.55,
+      );
     const delta = b.clone().sub(a);
     transform.position.copy(a).lerp(b, 0.5);
     transform.quaternion.setFromUnitVectors(UP, delta.clone().normalize());

@@ -84,6 +84,13 @@ function makeBuffer(): RibbonBuffer {
  */
 export class CraftTrails {
   private readonly maxRacers = 8;
+  readonly wake = {
+    start: Array.from({ length: this.maxRacers }, () => new THREE.Vector3()),
+    path: Array.from({ length: this.maxRacers }, () => new THREE.Vector4()),
+    offset: Array.from({ length: this.maxRacers }, () => new THREE.Vector3()),
+    color: Array.from({ length: this.maxRacers }, () => new THREE.Color()),
+    count: { value: 0 },
+  };
   private readonly buffers: RibbonBuffer[][];
   private readonly positions: Float32Array;
   private readonly colors: Float32Array;
@@ -162,6 +169,7 @@ export class CraftTrails {
   }
 
   reset() {
+    this.wake.count.value = 0;
     for (const pair of this.buffers) {
       for (const buffer of pair) buffer.count = 0;
     }
@@ -218,6 +226,7 @@ export class CraftTrails {
   }
 
   update(race: Race, ships: Craft[], demo: boolean, night: boolean) {
+    this.wake.count.value = 0;
     let cursor = 0;
     const writeZero = (quads: number) => {
       const floats = quads * 6 * 3;
@@ -392,6 +401,35 @@ export class CraftTrails {
             cursor += 18;
           }
         }
+      }
+      const [left, right] = pair;
+      const sample = Math.min(
+        left.count - 1,
+        right.count - 1,
+        Math.round((targetLength * 0.42) / ANCHOR_STEP),
+      );
+      if (sample > 0 && speedFactor > 0.01) {
+        const index = this.wake.count.value++;
+        const start = this.wake.start[index].lerpVectors(
+          left.points[0],
+          right.points[0],
+          0.5,
+        );
+        this.wake.offset[index].subVectors(right.points[0], start);
+        const delta = this.stepDelta
+          .lerpVectors(left.points[sample], right.points[sample], 0.5)
+          .sub(start);
+        this.wake.path[index].set(
+          delta.x,
+          delta.y,
+          delta.z,
+          1 / Math.max(0.001, delta.lengthSq()),
+        );
+        this.wake.color[index]
+          .copy(palette.mid)
+          .multiplyScalar(
+            speedFactor * (night ? 0.95 : 0.69) * (1 + boost * 0.7),
+          );
       }
     }
 

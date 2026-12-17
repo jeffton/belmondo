@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { lightStrip } from "./light-sources.ts";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { terrainFooting } from "./terrain-footprint.ts";
@@ -53,6 +54,8 @@ function faceBatch() {
 export function scenicBatch() {
   const solid = faceBatch(),
     lamps = faceBatch();
+  const lights: { start: THREE.Vector3; end: THREE.Vector3; color: number }[] =
+    [];
   let parts = 0;
   function polygon(color: Finish, vertices: THREE.Vector3[]) {
     if (typeof color === "number") solid.emit(color, vertices);
@@ -60,6 +63,8 @@ export function scenicBatch() {
     parts++;
   }
   function mount(root: THREE.Group, name: string, textures: CircuitTextures) {
+    for (const { start, end, color } of lights)
+      lightStrip(root, start, end, color, 25, 0.84);
     const options = { vertexColors: true, side: THREE.DoubleSide };
     if (solid.indices.length)
       solid.mount(
@@ -75,7 +80,7 @@ export function scenicBatch() {
       lamps.mount(root, name + "-lamps", new THREE.MeshBasicMaterial(options));
     return parts;
   }
-  return { polygon, mount };
+  return { polygon, mount, lights };
 }
 
 /** An upright survey frame: ground at site centre is zero even on a banked turn. */
@@ -115,7 +120,7 @@ export function scenicSite(
 }
 
 export function siteFrame(
-  { polygon }: ReturnType<typeof scenicBatch>,
+  { polygon, lights }: ReturnType<typeof scenicBatch>,
   origin: THREE.Vector3,
   yaw: number,
   environment: EnvironmentSurface,
@@ -154,6 +159,17 @@ export function siteFrame(
       p.clone().add(across).add(along),
       p.clone().sub(across).add(along),
     ];
+    if (typeof color !== "number") {
+      const mid = a.clone().lerp(b, 0.5);
+      const axis = [across, along, b.clone().sub(mid)].reduce((p, q) =>
+        p.lengthSq() > q.lengthSq() ? p : q,
+      );
+      lights.push({
+        start: mid.clone().sub(axis),
+        end: mid.add(axis),
+        color: color.lit,
+      });
+    }
     const bottom = corners(a),
       top = corners(b);
     for (let i = 0; i < 4; i++) {

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { lightStrip } from "./light-sources.ts";
 import type { VesperBox, VesperVolume } from "./vesper-districts.ts";
 
 export function buildYuzuSign(
@@ -77,5 +78,6 @@ export function buildYuzuSign(
       .setY(sign.position.y + height);
     box("facade", center, yaw, [7, 2.4, 6], 0x592448);
   }
+  lightStrip(parent, sign.position, sign.position, 0xffac52, 39, 0.85);
   parent.add(sign);
 }

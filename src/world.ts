@@ -132,6 +132,10 @@ export class World {
       antialias: false,
       powerPreference: "high-performance",
     });
+    this.renderer.shadowMap.enabled = true;
+    canvas.addEventListener("webglcontextrestored", () =>
+      this.lighting?.refresh(),
+    );
     this.renderer.setPixelRatio(1);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0xb7c7d5);
@@ -336,10 +340,12 @@ export class World {
     buildHinterland(this.scene, track, textures, environment);
     yield;
     buildVegetation(this.scene, track, environment);
+    this.craftTrails = new CraftTrails(this.scene);
+    this.lighting.bake(this.craftTrails);
+    yield;
     this.scenery = buildSceneryActivity(this.scene, track, environment);
     yield;
     this.weaponEffects = new WeaponEffects(this.scene);
-    this.craftTrails = new CraftTrails(this.scene);
     this.missileIndicator = new MissileIndicator(this.scene);
     this.impactSparks = new ImpactSparks(this.scene);
     this.effectMat = basic(0xff9730);
@@ -371,7 +377,14 @@ export class World {
     this.scene.add(mesh);
   }
   makeShip(color: THREE.ColorRepresentation, variant = 0) {
-    return createCraft(this.scene, color, variant, this.lighting.projectorWash);
+    const ship = createCraft(
+      this.scene,
+      color,
+      variant,
+      this.lighting.projectorWash,
+    );
+    this.lighting.illuminateShip?.(ship);
+    return ship;
   }
   setupRacers(
     race: Race,

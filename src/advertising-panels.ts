@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { boxLight } from "./light-sources.ts";
 import { advertisingCellUV } from "./advertising-art.ts";
 
 const ATLAS = "/art/kaiseki-tenant-plaques.webp";
@@ -82,6 +83,14 @@ export function createAdvertising(
       transform.quaternion.copy(rotation);
       transform.scale.set(w, h, d);
       transform.updateMatrix();
+      if (material instanceof THREE.MeshBasicMaterial)
+        boxLight(
+          root,
+          transform.matrix,
+          material.color,
+          freestanding ? 49 : 28,
+          0.65,
+        );
       chunk.details.push({ matrix: transform.matrix.clone(), material });
     };
     detail(
