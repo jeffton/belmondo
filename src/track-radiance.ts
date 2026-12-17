@@ -46,6 +46,9 @@ vec3 wakeLight(vec3 p, vec3 n) {
 }
 `;
 
+const wakeContribution =
+  "reflectedLight.directDiffuse += (0.046 + scatter) * wakeLight(p,n);";
+
 const receive = `
   #include <lights_fragment_end>
   vec3 p = cameraPosition - (vViewPosition * mat3(viewMatrix));
@@ -57,8 +60,28 @@ const receive = `
   reflectedLight.indirectDiffuse *= 1.0 - lamps.a * 0.39;
   vec3 scatter = 0.25 * sqrt(diffuseColor.rgb) + 0.62 * diffuseColor.rgb;
   reflectedLight.directDiffuse += lamps.rgb * (0.03 + scatter);
-  reflectedLight.directDiffuse += (0.046 + scatter) * wakeLight(p,n);
+  ${wakeContribution}
 `;
+
+const animatedCasters = new Set([
+  "spectators",
+  "vesper-city-traffic",
+  "dock-hoist-trolley",
+  "dock-hoist-reeving",
+  "dock-hoist-cassette",
+  "solar-receiver-jaw",
+  "lock-12-ventilators",
+]);
+
+function runningSurface(name: string) {
+  return (
+    name === "road-surface" ||
+    name === "road-structure" ||
+    name === "tunnel-lining" ||
+    name.startsWith("vesper-interchange-") ||
+    name === "whiteout-icecut-gallery"
+  );
+}
 
 export function lightReceivers(
   scene: THREE.Object3D,
@@ -113,7 +136,7 @@ export function lightReceivers(
     };
   }
 
-  function bind(node: THREE.Object3D) {
+  function bind(node: THREE.Object3D, wakes = true) {
     if (!(node instanceof THREE.Mesh)) return;
     const material = node.material;
     if (
@@ -129,21 +152,24 @@ export function lightReceivers(
     materials.add(material);
     const compile = material.onBeforeCompile;
     const key = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => key + ":track-radiance";
+    material.customProgramCacheKey = () => key + ":track-radiance:" + wakes;
     material.onBeforeCompile = function (shader, renderer) {
       compile.call(this, shader, renderer);
       Object.assign(shader.uniforms, uniforms);
       shader.fragmentShader =
         volumeShader +
-        wakeCode +
+        (wakes ? wakeCode : "") +
         shader.fragmentShader
           .replace("#include <shadowmap_pars_fragment>", keyFilter)
-          .replace("#include <lights_fragment_end>", receive);
+          .replace(
+            "#include <lights_fragment_end>",
+            wakes ? receive : receive.replace(wakeContribution, ""),
+          );
     };
   }
   scene.traverse((node) => {
     if (!(node instanceof THREE.Mesh) || node.material.transparent) return;
-    bind(node);
+    bind(node, runningSurface(node.name));
     if (
       node.material instanceof THREE.MeshBasicMaterial &&
       (node.name === "coast-bore-lining" ||
@@ -151,8 +177,7 @@ export function lightReceivers(
         node.material.userData.rockReceiver)
     )
       bindRock(node.material);
-    if (node.name === "spectators" || node.name === "vesper-city-traffic")
-      return;
+    if (animatedCasters.has(node.name)) return;
     if (
       node.receiveShadow ||
       node.name.startsWith("coast-bore-") ||

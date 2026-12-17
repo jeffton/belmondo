@@ -26,11 +26,12 @@ float craftShade() {
   float lamps = max(max(spill.r,spill.g),spill.b);
   vec2 sun = shadowKey.xz / (0.32 + shadowKey.y);
   vec2 direction = mix(sun, aim.xz, min(1.0, spill.a + nocturnal) * smoothstep(0.015,0.19,lamps));
-  float ambient = 1.0 - smoothstep(0.4,1.35,length(delta / vec2(3.2,3.8)));
+  vec2 local = (maskUV(delta)-maskUV(vec2(0.0)))*shadowBounds.zw;
+  float ambient = 1.0 - smoothstep(0.0,1.16,length(local / vec2(3.3,4.0)));
   vec2 behind = delta + direction * min(2.4,height * 0.6);
   vec2 uv = maskUV(behind);
-  float span = 1.0-smoothstep(0.86,1.0,max(abs(uv.x*2.0-1.0),abs(uv.y*2.0-1.0)));
-  float mask = textureLod(map,clamp(uv,vec2(0.0),vec2(1.0)), mix(4.0,5.15,nocturnal) + min(1.5,height*0.085)).a * span;
+  float span = 1.0-smoothstep(0.62,1.0,max(abs(uv.x*2.0-1.0),abs(uv.y*2.0-1.0)));
+  float mask = textureLod(map,clamp(uv,vec2(0.0),vec2(1.0)), mix(4.15,5.65,nocturnal) + min(1.5,height*0.085)).a * span;
   float key = mix(0.77,0.43,nocturnal) * (1.0-spill.a*0.81);
   float localKey = smoothstep(0.04,0.24,lamps)*spill.a*0.27;
   vec3 wake = wakeLight(vShadowFoot,vec3(0.0,1.0,0.0));

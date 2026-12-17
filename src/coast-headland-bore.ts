@@ -74,14 +74,15 @@ function vault(
   ];
   for (const [j, start] of a.wall.entries()) {
     const end = b.wall[j];
-    if (!rib && !waist)
+    if (!rib)
       lightStrip(
         parent,
-        start[5].clone().lerp(start[6], 0.5),
-        end[5].clone().lerp(end[6], 0.5),
+        waist ? start[5] : start[5].clone().lerp(start[6], 0.5),
+        waist ? end[5] : end[5].clone().lerp(end[6], 0.5),
         light,
-        33,
-        0.52,
+        waist ? 43 : 47,
+        waist ? 0.41 : 0.57,
+        a.f.up,
       );
     for (let k = 0; k < colors.length; k++) {
       const tiles = !rib && (k === 2 || k === 10);
