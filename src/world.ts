@@ -133,8 +133,8 @@ export class World {
       powerPreference: "high-performance",
     });
     this.renderer.shadowMap.enabled = true;
-    canvas.addEventListener("webglcontextrestored", () =>
-      this.lighting?.refresh(),
+    canvas.addEventListener("webglcontextlost", () =>
+      this.lighting?.releaseLightBuffers(),
     );
     this.renderer.setPixelRatio(1);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;

@@ -43,6 +43,7 @@ try {
       const race = new Race(track, craft, "race");
       world.setupRacers(race, CRAFT);
       world.draw(race, 1 / 60);
+      return race;
     };
     reset(0);
     await loaded;
@@ -112,7 +113,7 @@ try {
       });
     }
 
-    reset(0);
+    const race = reset(0);
     const canvas = world.renderer.domElement;
     const key = world.scene.children.find(
       (light) => light.isDirectionalLight && light.castShadow,
@@ -134,8 +135,8 @@ try {
     extension.restoreContext();
     await restored;
     const needsRefresh = key.shadow.needsUpdate;
-    reset(0);
-    const restoredDepth = key.shadow.map.depthTexture === depth;
+    world.draw(race, 1 / 60);
+    const restoredDepth = key.shadow.map.depthTexture !== depth;
     const shadowFrozen = !key.shadow.needsUpdate && !key.shadow.autoUpdate;
     const gl = world.renderer.getContext();
     const error = gl.getError();
@@ -187,7 +188,7 @@ try {
   assert.equal(report.error, 0);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS World restart/rebuild: stable resources, detached ships, reset sparks, persistent loaded textures",
+    "PASS World restart/rebuild/restore: stable resources, moving props excluded, frozen shadow map rebuilt",
   );
 } finally {
   await browser.close();

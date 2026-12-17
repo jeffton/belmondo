@@ -124,7 +124,10 @@ export function buildTrackLighting(scene: THREE.Object3D, track: Track) {
       ship.traverse(receivers!.bind);
       receivers!.shadow(ship.userData.shadowProjection, direction, night);
     },
-    refresh() {
+    releaseLightBuffers() {
+      receivers?.dispose();
+      key.shadow.dispose();
+      key.shadow.map = null;
       key.shadow.needsUpdate = true;
     },
     shade(point: THREE.Vector3, color: THREE.ColorRepresentation) {
