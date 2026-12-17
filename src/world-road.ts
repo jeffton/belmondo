@@ -246,7 +246,7 @@ export function* buildRoadMesh(
         branch,
       );
       for (const q of architecture) {
-        if (q.light) lightStrip(scene, ...q.light);
+        if (q.light) lightStrip(scene, ...q.light, a.up);
         quads.push(q);
       }
     }

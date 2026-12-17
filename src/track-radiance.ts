@@ -3,6 +3,18 @@ import { circuitVolume, volumeShader } from "./circuit-light-volume.ts";
 import type { Track } from "./track.ts";
 import type { CraftTrails } from "./craft-trails.ts";
 
+// One hardware 2×2 PCF lookup at the circuit's fixed shadow texel scale.
+const keyFilter = `
+#include <shadowmap_pars_fragment>
+#if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF)
+float circuitShadow(highp sampler2DShadow depth,vec2 size,float strength,float bias,float radius,vec4 coord) {
+  if(any(lessThan(coord.xy,vec2(0.0))) || any(greaterThan(coord.xyz,vec3(1.0)))) return 1.0;
+  return mix(1.0,texture(depth,coord.xyz+vec3(0.0,0.0,bias)),strength);
+}
+#define getShadow circuitShadow
+#endif
+`;
+
 const wakeShader = `
 uniform int wakeCount;
 uniform vec3 wakeStart[RACER_COUNT];
@@ -33,7 +45,8 @@ const receive = `
   #include <lights_fragment_end>
   vec3 p = cameraPosition - (vViewPosition * mat3(viewMatrix));
   vec3 n = normal * mat3(viewMatrix);
-  vec4 lamps = circuitLight(p,n);
+  vec3 aim;
+  vec4 lamps = circuitLight(p,n,aim);
   reflectedLight.directDiffuse *= 1.0 - lamps.a * 0.58;
   reflectedLight.directSpecular *= 1.0 - lamps.a * 0.86;
   reflectedLight.indirectDiffuse *= 1.0 - lamps.a * 0.39;
@@ -85,10 +98,9 @@ export function lightReceivers(
       shader.fragmentShader =
         volumeShader +
         wakeShader.replaceAll("RACER_COUNT", String(glow.start.length)) +
-        shader.fragmentShader.replace(
-          "#include <lights_fragment_end>",
-          receive,
-        );
+        shader.fragmentShader
+          .replace("#include <shadowmap_pars_fragment>", keyFilter)
+          .replace("#include <lights_fragment_end>", receive);
     };
   }
   scene.traverse((node) => {

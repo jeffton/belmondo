@@ -267,7 +267,7 @@ export function buildMetropolis(
         root,
         sign.position.clone().addScaledVector(right, -8),
         sign.position.clone().addScaledVector(right, 8),
-        [0xffb875, 0xff658c, 0x6eedff, 0xffc356][index],
+        0xffdca1,
         38,
         0.58,
       );

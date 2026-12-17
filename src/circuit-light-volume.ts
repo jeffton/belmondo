@@ -43,7 +43,7 @@ function illuminate(
   pixels: Uint8Array,
   directions: Uint8Array,
 ) {
-  const { start, end, radius, color, cover } = source;
+  const { start, end, radius, color, cover, ceiling } = source;
   const dx = end.x - start.x,
     dy = end.y - start.y,
     dz = end.z - start.z;
@@ -86,7 +86,15 @@ function illuminate(
           pixels[i + 3] = Math.max(pixels[i + 3], Math.round(255 * shade));
           continue;
         }
-        const intensity = 255 * amount * amount;
+        // A tunnel fitting cannot light the open deck above its ceiling.
+        const above = ceiling
+          ? -(vx * ceiling.x + vy * ceiling.y + vz * ceiling.z)
+          : 0;
+        const intensity =
+          255 *
+          amount *
+          amount *
+          (1 - THREE.MathUtils.smoothstep(above, 0, spacing * 1.5));
         const r = Math.round(color.r * intensity),
           g = Math.round(color.g * intensity),
           bLight = Math.round(color.b * intensity);
@@ -188,7 +196,8 @@ uniform highp sampler3D circuitPages;
 uniform highp sampler3D circuitIrradiance;
 uniform highp sampler3D circuitDirection;
 uniform vec3 circuitOrigin;
-vec4 circuitLight(vec3 p, vec3 n) {
+vec4 circuitLight(vec3 p, vec3 n, out vec3 aim) {
+  aim=vec3(0.0);
   vec3 cell = p * (1.0 / ${block}.0);
   vec3 page = floor(cell) - circuitOrigin;
   if (any(lessThan(page, vec3(0.0))) || any(greaterThanEqual(page, vec3(textureSize(circuitPages, 0))))) return vec4(0.0);
@@ -196,7 +205,7 @@ vec4 circuitLight(vec3 p, vec3 n) {
   if (slot.a == 0.0) return vec4(0.0);
   vec3 uvw = (round(slot.xyz * 255.0) * ${samples}.0 + fract(cell) * ${cells}.0 + 0.5) / vec3(textureSize(circuitIrradiance, 0));
   vec4 light = texture(circuitIrradiance, uvw);
-  vec3 aim = texture(circuitDirection, uvw).xyz * 2.0 - 1.0;
+  aim = texture(circuitDirection, uvw).xyz * 2.0 - 1.0;
   return vec4(light.rgb * (0.32 + 0.68 * max(0.0, dot(n, aim))), light.a);
 }
 `;

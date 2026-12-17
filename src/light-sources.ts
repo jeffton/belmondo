@@ -6,6 +6,7 @@ export interface LightStrip {
   color: THREE.Color;
   radius: number;
   cover?: boolean;
+  ceiling?: THREE.Vector3;
 }
 
 const strips = new WeakMap<THREE.Object3D, LightStrip[]>();
@@ -18,6 +19,7 @@ export function lightStrip(
   color: THREE.ColorRepresentation,
   radius: number,
   strength: number,
+  ceiling?: THREE.Vector3,
 ) {
   let sources = strips.get(parent);
   if (!sources) strips.set(parent, (sources = []));
@@ -26,6 +28,7 @@ export function lightStrip(
     end: b.clone(),
     color: new THREE.Color(color).multiplyScalar(strength),
     radius,
+    ceiling,
   });
 }
 

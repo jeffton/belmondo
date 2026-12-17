@@ -1,6 +1,7 @@
 import type { Track, TrackFrame } from "./track.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
+import { skyCover, lightStrip } from "./light-sources.ts";
 
 export const whiteoutSnowbridge = [0.795, 0.815] as const;
 
@@ -211,7 +212,17 @@ export function buildWhiteoutFork(
       b = gallery[i + 1];
     const cutA = soffit(a, i),
       cutB = soffit(b, i + 1);
+    skyCover(root, a.p, b.p, a.width + 10);
     const lightShaft = Math.max(0, Math.sin(i * 1.35 + 1.3));
+    lightStrip(
+      root,
+      cutA[2],
+      cutB[2],
+      0x8beaff,
+      43,
+      0.12 + 0.29 * lightShaft,
+      a.up,
+    );
     const blue = [0x367aa0, 0x5cd2f2, 0xb9fffb, 0x278aba, 0x24537e];
     for (let j = 0; j < blue.length; j++)
       quad(

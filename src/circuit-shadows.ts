@@ -47,7 +47,6 @@ export function freezeDaylight(
   const footprint = (2 * w) / shadow.mapSize.x;
   shadow.normalBias = footprint * 1.35;
   shadow.bias = (-footprint * 0.55) / shadow.camera.far;
-  shadow.radius = 0.8;
-  shadow.intensity = 0.84;
+  shadow.intensity = 0.82;
   key.castShadow = true;
 }
