@@ -12,6 +12,7 @@ uniform vec3 shadowAttitude;
 uniform vec3 shadowKey;
 uniform vec4 shadowBounds;
 uniform float nocturnal;
+uniform float shadowReach;
 
 vec2 maskUV(vec2 p) {
   vec2 s = shadowAttitude.xy;
@@ -28,7 +29,9 @@ float craftShade() {
   vec2 direction = mix(sun, aim.xz, min(1.0, spill.a + nocturnal) * smoothstep(0.015,0.19,lamps));
   vec2 local = (maskUV(delta)-maskUV(vec2(0.0)))*shadowBounds.zw;
   float ambient = 1.0 - smoothstep(0.0,1.16,length(local / vec2(3.3,4.0)));
-  vec2 behind = delta + direction * min(2.4,height * 0.6);
+  vec2 shift = direction * (height * 0.6);
+  shift *= min(1.0, shadowReach / max(length(shift), 0.001));
+  vec2 behind = delta + shift;
   vec2 uv = maskUV(behind);
   float span = 1.0-smoothstep(0.62,1.0,max(abs(uv.x*2.0-1.0),abs(uv.y*2.0-1.0)));
   float mask = textureLod(map,clamp(uv,vec2(0.0),vec2(1.0)), mix(4.15,5.65,nocturnal) + min(1.5,height*0.085)).a * span;
@@ -58,6 +61,7 @@ export function lightCraftShadow(
       shadowKey: { value: direction },
       shadowBounds: { value: [minX, minZ, maxX - minX, maxZ - minZ] },
       nocturnal: { value: Number(night) },
+      shadowReach: { value: projection.margin },
     });
     shader.vertexShader =
       penumbraVertex +

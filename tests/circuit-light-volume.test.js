@@ -50,9 +50,10 @@ test("roof cover is separate from local radiance and cuts off before the raised 
   lightStrip(scene, v(0, 14, -12), v(0, 14, 12), 0xa2e7ff, 47, 0.8, v(0, 1, 0));
   const volume = bakeLights(circuitSources(scene));
   const [inside] = brickSample(volume, v(0, 0, 0), v(0, 0, 0));
-  const [upper] = brickSample(volume, v(0, 0, 0), v(0, 6, 0));
+  const [upper, emptyDirection] = brickSample(volume, v(0, 0, 0), v(0, 6, 0));
   assert(inside[2] > inside[0] && inside[3] > 200);
   assert.deepEqual(upper, [0, 0, 0, 0]);
+  assert.deepEqual(emptyDirection, [128, 128, 128, 0]);
   const [court] = brickSample(volume, v(0, 0, 0), v(0, 0, 4));
   assert.equal(court[3], 0);
 });

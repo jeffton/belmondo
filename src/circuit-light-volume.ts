@@ -149,6 +149,8 @@ export function bakeLights(sources: LightStrip[]) {
   const depth = Math.ceil(pages.size / (across * across)) * samples;
   const colors = new Uint8Array(width * width * depth * 4);
   const directions = new Uint8Array(colors.length);
+  for (let i = 0; i < directions.length; i += 4)
+    directions[i] = directions[i + 1] = directions[i + 2] = 128;
   const cube = new THREE.Vector3();
   let n = 0;
   for (const { corner, layers } of pages.values()) {
@@ -205,7 +207,7 @@ vec4 circuitLight(vec3 p, vec3 n, out vec3 aim) {
   if (slot.a == 0.0) return vec4(0.0);
   vec3 uvw = (round(slot.xyz * 255.0) * ${samples}.0 + fract(cell) * ${cells}.0 + 0.5) / vec3(textureSize(circuitIrradiance, 0));
   vec4 light = texture(circuitIrradiance, uvw);
-  if (max(max(light.r,light.g),light.b)>0.0) aim = texture(circuitDirection, uvw).xyz * 2.0 - 1.0;
+  if (max(max(light.r,light.g),light.b)>0.0) aim = (texture(circuitDirection, uvw).xyz * 255.0 - 128.0) / 127.0;
   return vec4(light.rgb * (0.32 + 0.68 * max(0.0, dot(n, aim))), light.a);
 }
 `;
