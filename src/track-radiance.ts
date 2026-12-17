@@ -35,11 +35,13 @@ vec3 wakeLight(vec3 p, vec3 n) {
     float t = clamp(-dot(delta, path.xyz) * path.w, 0.0, 1.0);
     delta += path.xyz * t;
     vec3 side = wakeOffset[i];
-    delta -= sign(dot(delta, side)) * side;
-    float d2 = dot(delta, delta);
+    float side2 = dot(side,side);
+    float axis = dot(delta,side);
+    float d2 = dot(delta,delta) + side2 - 2.0 * abs(axis);
     if(d2>=24.0)continue;
     float falloff = 1.0 - d2 / 24.0;
-    float facing = max(0.0, dot(delta, n) * inversesqrt(d2 + 0.5));
+    float steering = clamp(2.0 * axis / side2,-1.0,1.0);
+    float facing = max(0.0, dot(delta - steering * side,n) * inversesqrt(d2 + 0.5));
     illumination += wakeColor[i] * ((1.0-t)*(1.0-t)*falloff*falloff*(0.08+facing));
   }
   return illumination;
