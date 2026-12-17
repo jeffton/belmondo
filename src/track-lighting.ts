@@ -6,6 +6,7 @@ import { COURSE_LIGHTING, celestialDirection } from "./course-lighting.ts";
 export { celestialDirection } from "./course-lighting.ts";
 import { freezeDaylight } from "./circuit-shadows.ts";
 import { lightReceivers } from "./track-radiance.ts";
+import type { Craft } from "./craft.ts";
 import type { CraftTrails } from "./craft-trails.ts";
 import { buildSectionalValues } from "./sectional-values.ts";
 
@@ -121,8 +122,9 @@ export function buildTrackLighting(scene: THREE.Object3D, track: Track) {
     bake(trails: CraftTrails) {
       receivers = lightReceivers(scene, track, trails);
     },
-    illuminateShip(ship: THREE.Object3D) {
+    illuminateShip(ship: Craft) {
       ship.traverse(receivers!.bind);
+      receivers!.shadow(ship.userData.shadowProjection, direction, night);
     },
     refresh() {
       key.shadow.needsUpdate = true;

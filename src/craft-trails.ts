@@ -90,6 +90,7 @@ export class CraftTrails {
     offset: Array.from({ length: this.maxRacers }, () => new THREE.Vector3()),
     color: Array.from({ length: this.maxRacers }, () => new THREE.Color()),
     count: { value: 0 },
+    box: new THREE.Box3(),
   };
   private readonly buffers: RibbonBuffer[][];
   private readonly positions: Float32Array;
@@ -227,6 +228,7 @@ export class CraftTrails {
 
   update(race: Race, ships: Craft[], demo: boolean, night: boolean) {
     this.wake.count.value = 0;
+    const wakeBounds = this.wake.box.makeEmpty();
     let cursor = 0;
     const writeZero = (quads: number) => {
       const floats = quads * 6 * 3;
@@ -425,6 +427,12 @@ export class CraftTrails {
           delta.z,
           1 / Math.max(0.001, delta.lengthSq()),
         );
+        wakeBounds.expandByPoint(left.points[0]).expandByPoint(right.points[0]);
+        const end = delta.add(start);
+        this.nozzleWorld.copy(end).add(this.wake.offset[index]);
+        wakeBounds.expandByPoint(this.nozzleWorld);
+        this.nozzleWorld.copy(end).sub(this.wake.offset[index]);
+        wakeBounds.expandByPoint(this.nozzleWorld);
         this.wake.color[index]
           .copy(palette.mid)
           .multiplyScalar(
@@ -433,6 +441,7 @@ export class CraftTrails {
       }
     }
 
+    wakeBounds.expandByScalar(Math.sqrt(24));
     this.geometry.attributes.position.needsUpdate = true;
     this.geometry.attributes.color.needsUpdate = true;
   }

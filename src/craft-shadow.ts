@@ -144,7 +144,10 @@ function contains(triangle: ShadowTriangle, point: THREE.Vector3Like): boolean {
  */
 export class CraftShadow {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly bounds: ShadowBounds;
+  readonly bounds: ShadowBounds;
+  margin = 0;
+  readonly contact = new THREE.Vector3();
+  readonly attitude = new THREE.Vector3();
   private capacity = 0;
 
   constructor(texture: THREE.Texture, bounds: ShadowBounds) {
@@ -181,8 +184,13 @@ export class CraftShadow {
     if (!contact) return;
     const height = position.y - contact.point.y;
     // Gaussian penumbra attenuation: continuous at every physical height.
-    mesh.material.opacity = 0.27 * Math.exp(-((height / 10) ** 2));
-    const [minX, maxX, minZ, maxZ] = this.bounds;
+    mesh.material.opacity = 0.36 * Math.exp(-((height / 10) ** 2));
+    this.contact.copy(contact.point);
+    this.attitude.set(Math.cos(yaw), Math.sin(yaw), height);
+    const minX = this.bounds[0] - this.margin;
+    const maxX = this.bounds[1] + this.margin;
+    const minZ = this.bounds[2] - this.margin;
+    const maxZ = this.bounds[3] + this.margin;
     const cos = Math.cos(yaw),
       sin = Math.sin(yaw);
     const corners = [
