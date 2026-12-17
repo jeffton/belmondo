@@ -5,6 +5,7 @@ import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { buildFaultlineProcessing } from "../src/faultline-processing.ts";
 import { buildVesperInterchange } from "../src/vesper-interchange.ts";
+import { circuitSources } from "../src/light-sources.ts";
 
 function fixture(index) {
   const track = makeTrack(index);
@@ -147,6 +148,40 @@ test("VESPER's connected terminal canopy stays outside both fork driving volumes
       acrossHall[0].point.z <
         (a.center.z - a.halfWidth + (b.center.z - b.halfWidth)) / 2 + 17,
     "the upper side aperture looks into the same hall rather than an opaque window plane",
+  );
+  const sources = circuitSources(root);
+  const canopy = sources.filter(({ cover }) => cover);
+  const lenses = sources.filter(({ cover }) => !cover);
+  for (const kind of ["jade", "honey"]) {
+    const lamps = lenses.filter(
+      ({ color }) => (color.r > color.b ? "honey" : "jade") === kind,
+    );
+    assert(lamps.length, `missing ${kind} canopy lights`);
+    for (const { start, end } of lamps)
+      assert(
+        root.userData.parts.some(
+          ({ kind: partKind, bounds }) =>
+            partKind === kind &&
+            bounds.distanceToPoint(start) < 0.001 &&
+            bounds.distanceToPoint(end) < 0.001,
+        ),
+        `light strip must stay inside its ${kind} lens`,
+      );
+  }
+  const coveredPaths = root.userData.program.flatMap(({ covered }, i) =>
+    covered
+      ? [
+          [
+            root.userData.profiles[i].lower.p,
+            root.userData.profiles[i + 1].lower.p,
+          ],
+        ]
+      : [],
+  );
+  assert.deepEqual(
+    canopy.map(({ start, end }) => [start, end]),
+    coveredPaths,
+    "only actual roof spans register sky cover, on the lower route",
   );
   const sky = new THREE.Vector3(0, 1, 0);
   for (const [u, covered] of [

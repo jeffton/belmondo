@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  Line3,
   Mesh,
   MeshBasicMaterial,
   Raycaster,
@@ -19,6 +20,7 @@ import { roadStructure } from "../src/road-ground-profile.ts";
 import { TRACKS, TRACK_INDEX, makeTrack } from "../src/track.ts";
 import { vesperPodium } from "../src/vesper-podium.ts";
 import { buildRoadMesh } from "../src/world-road.ts";
+import { circuitSources } from "../src/light-sources.ts";
 
 const roadMap = new Texture();
 const textures = {
@@ -173,6 +175,35 @@ for (const [index, config] of TRACKS.entries()) {
     }
   });
 }
+
+test("Noctilucent's dock lamps and dispatch windows reach their lower tunnel bays", () => {
+  const track = makeTrack(TRACK_INDEX.NOCTILUCENT);
+  const scene = new Scene();
+  const entry = track.config.tunnel[0] * track.length;
+  for (const _ of buildRoadMesh(
+    scene,
+    track,
+    roadStations(track),
+    textures,
+    lighting,
+    0,
+  )) {
+  }
+  const lamps = circuitSources(scene).filter(({ cover }) => !cover);
+  function range(s, branch, lateral = 0) {
+    const frame = roadFrame(track, entry + s, branch);
+    const point = roadPoint(frame, lateral, 0);
+    return lamps.filter(
+      ({ start, end, radius }) =>
+        new Line3(start, end)
+          .closestPointToPoint(point, true, new Vector3())
+          .distanceTo(point) < radius,
+    );
+  }
+  assert(range(69, -1).some(({ color }) => color.b > color.r));
+  assert(range(193, -1, 17).some(({ color }) => color.r > color.b));
+  assert.equal(range(69, 1).length, 0, "upper route is separated at this dock");
+});
 
 test("the outer slopes stay welded at both ends of every split, including the Solar tunnel exit", () => {
   for (const [index] of TRACKS.entries()) {

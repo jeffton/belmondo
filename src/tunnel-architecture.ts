@@ -15,12 +15,21 @@ import {
 } from "./tunnel-profiles.ts";
 
 type TunnelFrame = RoadSurfaceFrame;
+export type TunnelLight = [
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  color: number,
+  radius: number,
+  strength: number,
+];
+
 interface TunnelQuad {
   p: THREE.Vector3[];
   color: number;
   tunnelTints: number[];
   kind: Finish | "glass";
   uv: number[][];
+  light?: TunnelLight;
 }
 
 interface Bore {
@@ -302,7 +311,7 @@ export function tunnelSegment(a: TunnelFrame, b: TunnelFrame, track: Track) {
       nextV = 0;
     for (let i = 0; i < from.length; i++) {
       const j = i + 1;
-      const [, , low, high, finish = "concrete"] = from[i];
+      const [, , low, high, finish = "concrete", spill] = from[i];
       const top = v + left[i].distanceTo(left[j]) / 26;
       const nextTop = nextV + right[i].distanceTo(right[j]) / 26;
       const rock = finish === "tunnel" && bore.section === haulGallery;
@@ -320,6 +329,13 @@ export function tunnelSegment(a: TunnelFrame, b: TunnelFrame, track: Track) {
       );
       panel.uv[1][1] = nextV + nextDip;
       panel.uv[2][1] = nextTop + nextDip;
+      if (spill)
+        panel.light = [
+          left[i].clone().lerp(left[j], 0.5),
+          right[i].clone().lerp(right[j], 0.5),
+          high,
+          ...spill,
+        ];
       quads.push(panel);
       v = top;
       nextV = nextTop;

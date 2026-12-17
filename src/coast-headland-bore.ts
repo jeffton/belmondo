@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Track, TrackFrame } from "./track.ts";
 import type { CircuitTextures, TerrainSurface } from "./environment.ts";
 import { PalmFacets } from "./palm-facets.ts";
+import { lightStrip } from "./light-sources.ts";
 
 type Point = THREE.Vector3;
 type Section = { f: TrackFrame; rim: Point[]; wall: Point[][] };
@@ -42,6 +43,7 @@ function point(f: TrackFrame, x: number, y: number, z = 0) {
 function vault(
   a: Section,
   b: Section,
+  parent: THREE.Object3D,
   parallel: PalmFacets,
   ceramic: PalmFacets,
   distance: number,
@@ -72,6 +74,15 @@ function vault(
   ];
   for (const [j, start] of a.wall.entries()) {
     const end = b.wall[j];
+    if (!rib && !waist)
+      lightStrip(
+        parent,
+        start[5].clone().lerp(start[6], 0.5),
+        end[5].clone().lerp(end[6], 0.5),
+        light,
+        33,
+        0.52,
+      );
     for (let k = 0; k < colors.length; k++) {
       const tiles = !rib && (k === 2 || k === 10);
       let [low, high] = colors[k];
@@ -309,7 +320,7 @@ export function buildCoastHeadlandBore(
         to / 35,
       );
     }
-    vault(prev, next, panels, ceramic, s, to, rib, gate);
+    vault(prev, next, root, panels, ceramic, s, to, rib, gate);
     s = to;
     prev = next;
   }

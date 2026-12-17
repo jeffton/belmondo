@@ -1,4 +1,5 @@
 export type Finish = "edge" | "concrete" | "tunnel" | "light";
+type Spill = readonly [radius: number, strength: number];
 // One half-section from the rail crest to the centreline. Each fold carries
 // the two baked colours of the surface that terminates there, not the next.
 export type Fold = [
@@ -7,6 +8,7 @@ export type Fold = [
   from: number,
   to: number,
   finish?: Finish,
+  spill?: Spill,
 ];
 export type Section = (
   width: number,
@@ -71,6 +73,7 @@ export const pressureConduit: Section = (w, side, s, mid) => {
       glass ? 0x66c9ac : 0x244d4e,
       glass ? 0xd8ffe0 : 0x0b222d,
       glass ? "light" : "edge",
+      glass ? [36, 0.62] : undefined,
     ],
     [w + 6.95, 17.25, stone ? 0xe7d2a2 : 0x91a897, stone ? 0x9c895c : 0x3e645d],
     [
@@ -130,6 +133,7 @@ export const transmissionBore: Section = (w, side, s, mid) => {
       light ? 0xffbe5b : 0x492f29,
       light ? 0xffedb5 : 0x222334,
       light ? "light" : "edge",
+      light ? (bus ? [34, 0.68] : [29, 0.49]) : undefined,
     ],
     [
       w + 5.3,
@@ -145,6 +149,7 @@ export const transmissionBore: Section = (w, side, s, mid) => {
       lamp ? 0xffb03b : 0x75452c,
       lamp ? 0xffe59b : 0xc27b42,
       "light",
+      lamp ? (grille ? [37, 0.57] : [35, 0.48]) : undefined,
     ],
     [0, cover, 0x201c2b, socket ? 0x846e59 : lining, "light"],
   ];
@@ -191,6 +196,7 @@ export const haulGallery: Section = (w, side, s, mid) => {
       lamp ? 0xb8fff5 : 0x0b2427,
       lamp ? 0x74e1d3 : steel,
       lamp ? "light" : "edge",
+      lamp ? [36, 0.66] : undefined,
     ],
     [
       rock,
@@ -260,6 +266,7 @@ export const freightUnderpass: Section = (w, side, s, mid) => {
       glass ? 0xf79b42 : cobalt,
       glass ? 0xffedbe : 0x223653,
       glass ? "light" : "edge",
+      glass ? [31, 0.57] : undefined,
     ],
     [w + 3.2, 17.3, beam ? 0xb46572 : cornice, beam ? 0x663141 : 0x2c324d],
     [
@@ -275,6 +282,7 @@ export const freightUnderpass: Section = (w, side, s, mid) => {
       lamp ? 0xa3d7fa : 0x751f3b,
       lamp ? 0xd8faff : 0x90344e,
       lamp ? "light" : "edge",
+      lamp ? [40, 0.66] : undefined,
     ],
     [0, soffit, beam ? 0x9e425d : cobalt, beam ? 0x56263b : 0x1e2338, "light"],
   ];

@@ -4,9 +4,11 @@ import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import type { VesperVolume } from "./vesper-districts.ts";
 import { courseArchitecture } from "./course-architecture.ts";
+import { lightStrip, skyCover } from "./light-sources.ts";
 
 const START = 0.306;
 const END = 0.334;
+const CANOPY_TINT = { jade: 0x65e5ee, honey: 0xff9254 };
 
 function profiles(track: Track, heightAt: EnvironmentSurface["heightAt"]) {
   return Array.from({ length: 9 }, (_, i) => {
@@ -301,6 +303,7 @@ export function buildVesperInterchange(
     const forward = b.lower.p.clone().sub(a.lower.p).setY(0).normalize();
     const right = new THREE.Vector3(forward.z, 0, -forward.x);
     if (!court) {
+      skyCover(arch.root, a.lower.p, b.lower.p, 34);
       prism("soffit", [
         canopy(a, 40, -1),
         canopy(b, 40, -1),
@@ -330,6 +333,11 @@ export function buildVesperInterchange(
         y0: number,
         y1: number,
         thickness: number,
+        spill?: [
+          axis: "along" | "across" | "upright",
+          radius: number,
+          strength: number,
+        ],
       ) => {
         const course = (dy: number) => [
           ceiling(start, left, y0 + dy),
@@ -338,13 +346,30 @@ export function buildVesperInterchange(
           ceiling(start, right, y1 + dy),
         ];
         prism(kind, [...course(0), ...course(thickness)]);
+        if ((kind === "jade" || kind === "honey") && spill) {
+          const [axis, radius, strength] = spill;
+          const t = (start + end) / 2;
+          const x = (left + right) / 2;
+          const y = (y0 + y1) / 2;
+          const [from, to] =
+            axis === "along"
+              ? [ceiling(start, x, y), ceiling(end, x, y)]
+              : axis === "across"
+                ? [ceiling(t, left, y0), ceiling(t, right, y1)]
+                : [ceiling(t, x, y), ceiling(t, x, y + thickness)];
+          lightStrip(arch.root, from, to, CANOPY_TINT[kind], radius, strength);
+        }
       };
       const arrival = i < 2;
       const lens = arrival ? "jade" : "honey";
       for (const side of [-1, 1]) {
         const edge = side * 31;
         rail("indigo", 0, 1, edge - 2.6, edge + 2.6, 30, 30, 10.6);
-        rail(lens, 0.03, 0.97, edge - 2, edge + 2, 29.3, 29.3, 1.3);
+        rail(lens, 0.03, 0.97, edge - 2, edge + 2, 29.3, 29.3, 1.3, [
+          "along",
+          46,
+          0.53,
+        ]);
         const outer = side * 29;
         const inner = side * (arrival ? 17 : 23);
         const ends =
@@ -352,13 +377,21 @@ export function buildVesperInterchange(
         const [l, r, lo, hi] = ends;
         rail("enamel", 0, 1, l, r, lo, hi, 4.2);
         for (const t of [0.1, 0.73])
-          rail(lens, t, t + 0.1, l, r, lo - 0.54, hi - 0.54, 0.86);
+          rail(lens, t, t + 0.1, l, r, lo - 0.54, hi - 0.54, 0.86, [
+            "across",
+            49,
+            0.46,
+          ]);
       }
       if (arrival) {
         // Cool transverse coffers over the arrivals platform.
         for (const t of [0.07, 0.43, 0.79]) {
           rail("indigo", t, t + 0.14, -18, 18, 36.5, 36.5, 4);
-          rail("jade", t + 0.014, t + 0.106, -14, 14, 35.9, 35.9, 0.95);
+          rail("jade", t + 0.014, t + 0.106, -14, 14, 35.9, 35.9, 0.95, [
+            "across",
+            52,
+            0.7,
+          ]);
         }
       } else {
         // A continuous liner, with a crosshead at each end of the pendant trays.
@@ -377,16 +410,25 @@ export function buildVesperInterchange(
             drop - 0.55,
             drop - 0.55,
             1,
+            ["along", 53, x === 0 ? 0.64 : 0.56],
           );
         }
       }
       if (i === 0 || i === 6) {
         rail("enamel", -0.02, 0.05, -33, 33, 35, 35, 8.6);
-        rail(lens, -0.032, -0.01, -29, 29, 36.4, 36.4, 2.4);
+        rail(lens, -0.032, -0.01, -29, 29, 36.4, 36.4, 2.4, [
+          "across",
+          50,
+          0.52,
+        ]);
         for (const side of [-1, 1]) {
           const x = side * 31;
           rail("enamel", -0.018, 0.056, x - 2.7, x + 2.7, -1, -1, 36.3);
-          rail(lens, -0.032, -0.01, x - 1.25, x + 1.25, 4, 4, 26);
+          rail(lens, -0.032, -0.01, x - 1.25, x + 1.25, 4, 4, 26, [
+            "upright",
+            27,
+            0.44,
+          ]);
         }
       }
       arcadeParts.push({
@@ -483,8 +525,8 @@ export function buildVesperInterchange(
     ["warm", 0x765439],
     ["indigo", 0x312c50],
     ["enamel", 0x48536d],
-    ["jade", 0x65e5ee],
-    ["honey", 0xff9254],
+    ["jade", CANOPY_TINT.jade],
+    ["honey", CANOPY_TINT.honey],
   ] as const) {
     const panel = root.getObjectByName(
       "vesper-interchange-" + role,

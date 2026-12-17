@@ -9,7 +9,7 @@ import {
 import { roadStructure } from "./road-ground-profile.ts";
 import { railPoint } from "./rail-geometry.ts";
 import { RAIL_PROFILE } from "./rail-profile.ts";
-import { tunnelSegment } from "./tunnel-architecture.ts";
+import { tunnelSegment, type TunnelLight } from "./tunnel-architecture.ts";
 
 export interface RoadArchitectureFace {
   p: THREE.Vector3[];
@@ -17,6 +17,7 @@ export interface RoadArchitectureFace {
   kind: "structure" | "concrete" | "edge" | "light" | "tunnel" | "glass";
   uv?: number[][];
   indices?: number[];
+  light?: TunnelLight;
 }
 
 const BRIDGE_CONCRETE: Record<string, number> = {

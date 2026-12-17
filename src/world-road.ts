@@ -16,6 +16,7 @@ import {
 import { BANK_INLAYS, createRoadFinish } from "./road-finish.ts";
 import { forkCueDistance, forkCueLayout } from "./fork-cues.ts";
 import { asphaltTexture } from "./asphalt-texture.ts";
+import { lightStrip } from "./light-sources.ts";
 
 type RoadKind = "road" | RoadArchitectureFace["kind"];
 type SurfaceQuad = Omit<RoadArchitectureFace, "kind"> & {
@@ -237,7 +238,17 @@ export function* buildRoadMesh(
             : undefined,
         });
       }
-      quads.push(...roadArchitectureSpan(track, a, b, (u + next) / 2, branch));
+      const architecture = roadArchitectureSpan(
+        track,
+        a,
+        b,
+        (u + next) / 2,
+        branch,
+      );
+      for (const q of architecture) {
+        if (q.light) lightStrip(scene, ...q.light);
+        quads.push(q);
+      }
     }
   }
 
