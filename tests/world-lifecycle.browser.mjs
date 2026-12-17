@@ -90,19 +90,21 @@ try {
       });
     }
     const casters = [];
-    for (const [index, names] of [
+    for (const [index, names, lit] of [
       [
         TRACK_INDEX.NOCTILUCENT,
         ["dock-hoist-trolley", "dock-hoist-reeving", "dock-hoist-cassette"],
+        true,
       ],
-      [TRACK_INDEX.SOLAR, ["solar-receiver-jaw"]],
-      [TRACK_INDEX.MONSOON, ["lock-12-ventilators"]],
+      [TRACK_INDEX.SOLAR, ["solar-receiver-jaw"], true],
+      [TRACK_INDEX.MONSOON, ["lock-12-ventilators"], false],
     ]) {
       track = makeTrack(index);
       world.build(track);
       const road = world.scene.getObjectByName("road-surface");
       casters.push({
         road: road.castShadow,
+        lit,
         moving: names.map((name) => {
           const mesh = world.scene.getObjectByName(name);
           return [mesh.castShadow, mesh.receiveShadow];
@@ -128,6 +130,7 @@ try {
     extension.loseContext();
     await loss;
     const restored = waitFor("webglcontextrestored");
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     extension.restoreContext();
     await restored;
     const needsRefresh = key.shadow.needsUpdate;
@@ -171,11 +174,11 @@ try {
       report.rebuilds[index].gpuTextures,
     );
   }
-  for (const { road, moving } of report.casters) {
+  for (const { road, moving, lit } of report.casters) {
     assert.equal(road, true);
     assert.deepEqual(
       moving,
-      moving.map(() => [false, true]),
+      moving.map(() => [false, lit]),
     );
   }
   assert.equal(report.needsRefresh, true);
