@@ -85,6 +85,38 @@ function verifyMesh(mesh, volumes) {
   }
 }
 
+test("NOCTILUCENT: the beacon has one exposed facade below its amber strip", () => {
+  const track = makeTrack(TRACK_INDEX.NOCTILUCENT);
+  const terrain = createTerrain(track);
+  const scene = new THREE.Group();
+  buildNoctilucentLandscape(
+    scene,
+    track,
+    { concrete: null },
+    { terrain, heightAt: terrain.heightAt },
+  );
+  const beacon = scene.getObjectByName("night-beacon");
+  const frame = track.frame(0.168 * track.length);
+  const along = frame.tangent.clone().setY(0).normalize();
+  const toward = new THREE.Vector3(along.z, 0, -along.x);
+  for (const z of [-12, 0, 28, 40]) {
+    const origin = frame.p.clone().addScaledVector(along, z);
+    origin.y += 46;
+    const ray = new THREE.Raycaster(origin, toward);
+    const [front, next] = ray.intersectObject(beacon);
+    assert.equal(front.object.name, "night-beacon-fabric");
+    assert(
+      next.distance - front.distance > 0.001,
+      `overlapping wall at z=${z}`,
+    );
+    ray.ray.origin.y += 10;
+    assert.equal(
+      ray.intersectObject(beacon)[0].object.name,
+      "night-beacon-lamps",
+    );
+  }
+});
+
 for (const [index, build] of [
   [
     TRACK_INDEX.COAST,

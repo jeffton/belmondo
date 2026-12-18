@@ -207,13 +207,16 @@ function pilotStation(s: Site) {
   const crane = Math.max(s.deckY + 69, bed + 74);
   const a: SitePoint = [-8, crane + 57, -20],
     b: SitePoint = [23, crane + 16, 24];
-  s.box(enamel, [0, (bed + crane) / 2, 14], [52, crane - bed, 71]);
+  const cabinY = crane - 18;
+  const cabinHeight = 27;
+  const shaftTop = cabinY - cabinHeight / 2;
+  s.box(enamel, [0, (bed + shaftTop) / 2, 14], [52, shaftTop - bed, 71]);
   s.box(porcelain, [10, crane - 42, 14], [55, 84, 86]);
   for (const z of [-38, 37]) {
     s.beam(oxide, [-28, bed + 3, z], [0, crane - 25, z], 19, 21);
     s.beam(girder, [0, crane - 72, z], [46, crane - 25, z], 13);
   }
-  s.box(ink, [17, crane - 18, 0], [86, 27, 105]);
+  s.box(ink, [17, cabinY, 0], [86, cabinHeight, 105]);
   s.box(amber, [17, crane - 13, 0], [89, 10, 109]);
   s.box(alloy, [17, crane - 4, 0], [98, 9, 119]);
   s.beam(porcelain, [-8, crane, -20], a, 11);
