@@ -588,7 +588,6 @@ export function buildFaultlineEnvironment(
     mesh.computeBoundingSphere();
     root.add(mesh);
   }
-  const attachedMaterials = new Set<THREE.Material>();
   for (const { finish, matrices } of batches.values()) {
     const mesh = new THREE.InstancedMesh(
       cube,
@@ -599,13 +598,10 @@ export function buildFaultlineEnvironment(
     matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
     if (finish === "pale") applyArchitectureInstanceUV(mesh, "concrete");
     else if (finish === "teal") applyArchitectureInstanceUV(mesh, "paint");
-    attachedMaterials.add(mesh.material);
     mesh.computeBoundingSphere();
     root.add(mesh);
   }
-  for (const [name, material] of Object.entries(materials))
-    if (name !== "grass" && !attachedMaterials.has(material))
-      material.dispose();
+  materials.pale.dispose();
   buildFaultlineProcessing(root, track, textures, {
     group: root,
     naturalMap,

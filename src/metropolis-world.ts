@@ -58,21 +58,11 @@ export function buildMetropolis(
   });
   const claddingMaterials: Record<string, THREE.MeshPhongMaterial> = {
     facade,
-    tower: new THREE.MeshPhongMaterial({
-      color: 0xffffff,
-      map: textures.facade,
-      specular: 0x628aa6,
-      shininess: 36,
-      flatShading: true,
-    }),
-    market: new THREE.MeshPhongMaterial({
-      color: 0xffffff,
-      map: textures.paint,
-      specular: 0x484458,
-      shininess: 14,
-      flatShading: true,
-    }),
+    tower: facade.clone(),
+    market: facade.clone(),
   };
+  claddingMaterials.tower.map = textures.facade;
+  claddingMaterials.market.map = textures.paint;
   const neon = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     toneMapped: false,
@@ -218,8 +208,7 @@ export function buildMetropolis(
   };
   const attachedMaterials = new Set<THREE.Material>();
   for (const { material, shape, parts } of batches.values()) {
-    const base =
-      material === "neon" ? neon : (claddingMaterials[material] ?? facade);
+    const base = material === "neon" ? neon : claddingMaterials[material];
     const mesh = new THREE.InstancedMesh(shapes[shape], base, parts.length);
     parts.forEach((p, i) => {
       mesh.setMatrixAt(i, p.matrix);

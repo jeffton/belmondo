@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { makePadInlay } from "./pad-inlays.ts";
 import {
   paintCourseSurface,
-  resolveSurfaceTheme,
   SURFACE_DIMENSIONS,
   type ArchitecturalSurface,
 } from "./course-surfaces.ts";
@@ -12,12 +11,7 @@ import {
 function raster(
   width: number,
   height: number,
-  draw: (
-    ctx: CanvasRenderingContext2D,
-    random: () => number,
-    noise: (base: number, range: number) => void,
-    chips: (count: number, color: string) => void,
-  ) => void,
+  draw: (ctx: CanvasRenderingContext2D, random: () => number) => void,
 ) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -29,25 +23,7 @@ function raster(
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  const noise = (base: number, range: number) => {
-    for (let y = 0; y < height; y++)
-      for (let x = 0; x < width; x++) {
-        const v = Math.round(base + (random() - 0.5) * range);
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(x, y, 1, 1);
-      }
-  };
-  const chips = (count: number, color: string) => {
-    ctx.fillStyle = color;
-    for (let i = 0; i < count; i++)
-      ctx.fillRect(
-        random() * width,
-        random() * height,
-        1 + random() * 4,
-        1 + random() * 2,
-      );
-  };
-  draw(ctx, random, noise, chips);
+  draw(ctx, random);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = THREE.NearestFilter;
@@ -95,17 +71,18 @@ function inductionDeck(ctx: CanvasRenderingContext2D) {
 }
 
 export function circuitTextures(
+  course: string,
   accent: string,
-  palmBreaker = false,
-  courseName?: string,
+  palmBreaker: boolean,
 ) {
-  const theme = resolveSurfaceTheme(courseName, palmBreaker);
   const architectural = (surface: ArchitecturalSurface) => {
     const [w, h] = SURFACE_DIMENSIONS[surface];
-    const map = raster(w, h, (ctx) =>
-      paintCourseSurface(ctx, theme, surface, accent),
-    );
-    map.name = `${theme}:${surface}`;
+    const scale = surface === "edge" ? 1 : 0.5;
+    const map = raster(w * scale, h * scale, (ctx) => {
+      ctx.scale(scale, scale);
+      paintCourseSurface(ctx, course, surface, accent);
+    });
+    map.name = `${course}:${surface}`;
     return map;
   };
   const concrete = architectural("concrete");

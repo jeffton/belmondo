@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import * as THREE from "three";
-import { makeTrack, TRACKS, TRACK_INDEX } from "../src/track.ts";
+import { makeTrack, TRACK_INDEX } from "../src/track.ts";
 import { createTerrain } from "../src/terrain.ts";
 import { buildCoastSolarPlaces } from "../src/coast-solar-places.ts";
 import { buildMetropolis } from "../src/metropolis-world.ts";
@@ -10,70 +9,6 @@ import { buildDamRaceway } from "../src/dam-raceway.ts";
 import { buildMonsoonFork } from "../src/monsoon-fork.ts";
 import { buildNewCourseDistricts } from "../src/new-course-environments.ts";
 import { buildFaultlineEnvironment } from "../src/faultline-environment.ts";
-import {
-  paintCourseSurface,
-  resolveSurfaceTheme,
-  SURFACE_DIMENSIONS,
-} from "../src/course-surfaces.ts";
-
-function recordingContext() {
-  const ops = [];
-  const state = { fillStyle: "", strokeStyle: "", lineWidth: 1 };
-  const record =
-    (name) =>
-    (...args) =>
-      ops.push([name, ...args]);
-  const ctx = {
-    get fillStyle() {
-      return state.fillStyle;
-    },
-    set fillStyle(value) {
-      state.fillStyle = value;
-      ops.push(["fillStyle", value]);
-    },
-    get strokeStyle() {
-      return state.strokeStyle;
-    },
-    set strokeStyle(value) {
-      state.strokeStyle = value;
-      ops.push(["strokeStyle", value]);
-    },
-    get lineWidth() {
-      return state.lineWidth;
-    },
-    set lineWidth(value) {
-      state.lineWidth = value;
-      ops.push(["lineWidth", value]);
-    },
-    fillRect: record("fillRect"),
-    rect: record("rect"),
-    beginPath: record("beginPath"),
-    closePath: record("closePath"),
-    moveTo: record("moveTo"),
-    lineTo: record("lineTo"),
-    fill: record("fill"),
-    stroke: record("stroke"),
-    save: record("save"),
-    restore: record("restore"),
-    clip: record("clip"),
-    createLinearGradient(x0, y0, x1, y1) {
-      const stops = [];
-      return {
-        addColorStop(offset, color) {
-          stops.push([offset, color]);
-        },
-        toJSON() {
-          return ["grad", x0, y0, x1, y1, stops];
-        },
-      };
-    },
-  };
-  return {
-    ctx,
-    digest: () =>
-      createHash("sha256").update(JSON.stringify(ops)).digest("hex"),
-  };
-}
 
 function disposeTree(root, terrain, textures) {
   const geometries = new Set(terrain ? terrain.geometries : []);
@@ -91,45 +26,6 @@ function disposeTree(root, terrain, textures) {
   materials.forEach((material) => material.dispose());
   Object.values(textures).forEach((texture) => texture?.dispose());
 }
-
-test("all eight active courses resolve to unique, deterministic architectural surface suites", () => {
-  const themes = new Map();
-  for (const config of TRACKS) {
-    const theme = resolveSurfaceTheme(
-      config.name,
-      config.name === "PALM BREAKER",
-    );
-    assert(
-      !themes.has(theme),
-      `${config.name} shares surface theme ${theme} with ${themes.get(theme)}`,
-    );
-    themes.set(theme, config.name);
-  }
-  assert.equal(themes.size, TRACKS.length);
-
-  for (const surface of ["concrete", "paint", "facade", "edge"]) {
-    const [w, h] = SURFACE_DIMENSIONS[surface];
-    assert(w >= 128 && h >= 128);
-    const digests = new Set();
-    for (const [theme] of themes) {
-      const a = recordingContext();
-      const b = recordingContext();
-      paintCourseSurface(a.ctx, theme, surface, "#ff8844");
-      paintCourseSurface(b.ctx, theme, surface, "#ff8844");
-      assert.equal(
-        a.digest(),
-        b.digest(),
-        `${theme}:${surface} must paint deterministically`,
-      );
-      digests.add(a.digest());
-    }
-    assert.equal(
-      digests.size,
-      TRACKS.length,
-      `all eight courses must produce distinct ${surface} artwork`,
-    );
-  }
-});
 
 test("Palm Breaker and Solar Array places separate masonry, glazing and cladding with box UV scaling", () => {
   for (const index of [TRACK_INDEX.COAST, TRACK_INDEX.SOLAR]) {

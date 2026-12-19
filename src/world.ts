@@ -252,9 +252,9 @@ export class World {
     const faultline = cfg.name === "FAULTLINE";
     const fogColor = cfg.fog;
     const textures = circuitTextures(
+      cfg.name,
       "#" + new THREE.Color(cfg.color).getHexString(),
       flagship,
-      cfg.name,
     );
     this.textures = textures;
     this.scene.background = createSky(cfg, fogColor, prepared?.sky);
