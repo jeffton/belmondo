@@ -4,6 +4,7 @@ import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
 import { roadFrame } from "./road-cross-section.ts";
 import { horizontalRoadRight, roadsideOffset } from "./roadside-placement.ts";
+import { applyArchitectureInstanceUV } from "./architecture-uv.ts";
 
 /** Visible water beside the racing plunge, not an invisible reservoir above it. */
 export function buildDamRaceway(
@@ -168,15 +169,19 @@ export function buildDamRaceway(
   water.userData.range = [start, end];
   root.add(water);
   for (const [kind, matrices] of batches) {
+    const atlas = kind === "concrete" ? "concrete" : "paint";
     const material = new THREE.MeshLambertMaterial({
       color: palette[kind],
-      map: textures.concrete,
+      map: textures[atlas],
       flatShading: true,
     });
     const mesh = new THREE.InstancedMesh(box, material, matrices.length);
     matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    applyArchitectureInstanceUV(mesh, atlas);
+    material.dispose();
     mesh.computeBoundingSphere();
     root.add(mesh);
   }
+  box.dispose();
   return root;
 }

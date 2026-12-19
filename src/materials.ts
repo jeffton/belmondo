@@ -1,5 +1,11 @@
 import * as THREE from "three";
 import { makePadInlay } from "./pad-inlays.ts";
+import {
+  paintCourseSurface,
+  resolveSurfaceTheme,
+  SURFACE_DIMENSIONS,
+  type ArchitecturalSurface,
+} from "./course-surfaces.ts";
 
 // Small raster surfaces: painted infrastructure, aggregate, joints and wear.
 // Shared across the circuit; no per-frame texture generation or network requests.
@@ -88,49 +94,21 @@ function inductionDeck(ctx: CanvasRenderingContext2D) {
   ctx.fillRect(175, 207, 49, 3);
 }
 
-export function circuitTextures(accent: string, palmBreaker = false) {
-  const concrete = raster(128, 256, (ctx) => {
-    // Cast ceramic cassettes: repeated structural bays survive stretched faces.
-    // Broad glaze/relief carries the material; no granular weathering overlay.
-    ctx.fillStyle = "#d4d9d5";
-    ctx.fillRect(0, 0, 128, 256);
-    for (let row = 0; row < 4; row++)
-      for (let column = 0; column < 2; column++) {
-        const x = column * 64;
-        const y = row * 64;
-        ctx.fillStyle = "#76858a";
-        ctx.fillRect(x, y, 64, 3);
-        ctx.fillRect(x, y, 2, 64);
-        ctx.fillStyle = "#f5f1df";
-        ctx.fillRect(x + 2, y + 3, 62, 2);
-        ctx.fillRect(x + 2, y + 5, 2, 57);
-        // The inset has a rolled glaze, lower cast shadow and a pale shoulder.
-        const glaze = ctx.createLinearGradient(x, y + 8, x + 48, y + 55);
-        glaze.addColorStop(0, row % 2 === column ? "#eeeade" : "#e2e7df");
-        glaze.addColorStop(0.42, "#d8ded8");
-        glaze.addColorStop(1, "#bac5c4");
-        ctx.fillStyle = glaze;
-        ctx.fillRect(x + 9, y + 10, 47, 40);
-        ctx.fillStyle = "#f0eee2";
-        ctx.fillRect(x + 9, y + 9, 47, 2);
-        ctx.fillStyle = "#a8b5b7";
-        ctx.fillRect(x + 54, y + 11, 3, 40);
-        ctx.fillRect(x + 10, y + 49, 44, 3);
-        // Broad runoff collects at the sill, rather than scattered pixel chips.
-        ctx.fillStyle = "#bdc7c3";
-        ctx.fillRect(x + 7, y + 55, 52, 5);
-        ctx.fillStyle = "#7b8d93";
-        ctx.fillRect(x + 13, y + 56, 18, 3);
-        ctx.fillRect(x + 42, y + 56, 9, 3);
-        ctx.fillStyle = "#8d9b9d";
-        ctx.fillRect(x + 59, y + 16, 3, 5);
-        ctx.fillRect(x + 59, y + 42, 3, 5);
-      }
-    ctx.fillStyle = "#566c79";
-    ctx.fillRect(78, 183, 30, 5);
-    ctx.fillStyle = accent;
-    ctx.fillRect(80, 184, 25, 2);
-  });
+export function circuitTextures(
+  accent: string,
+  palmBreaker = false,
+  courseName?: string,
+) {
+  const theme = resolveSurfaceTheme(courseName, palmBreaker);
+  const architectural = (surface: ArchitecturalSurface) => {
+    const [w, h] = SURFACE_DIMENSIONS[surface];
+    const map = raster(w, h, (ctx) =>
+      paintCourseSurface(ctx, theme, surface, accent),
+    );
+    map.name = `${theme}:${surface}`;
+    return map;
+  };
+  const concrete = architectural("concrete");
   const rock = raster(128, 256, (ctx) => {
     // Mineral beds for legacy rock instances: no manufactured seams or sockets.
     ctx.fillStyle = "#d1d1c8";
@@ -206,89 +184,9 @@ export function circuitTextures(accent: string, palmBreaker = false) {
       ctx.fillRect(x, y + 1, 128, 1);
     }
   });
-  const edge = raster(128, 128, (ctx) => {
-    ctx.fillStyle = "#d5d9d2";
-    ctx.fillRect(0, 0, 128, 128);
-    for (const x of [0, 64]) {
-      ctx.fillStyle = "#4b5a65";
-      ctx.fillRect(x, 0, 4, 128);
-      ctx.fillStyle = "#f6f1df";
-      ctx.fillRect(x + 4, 0, 3, 128);
-      ctx.fillStyle = "#adb9ba";
-      ctx.fillRect(x + 7, 94, 57, 34);
-      ctx.fillStyle = "#475862";
-      ctx.fillRect(x + 13, 105, 39, 12);
-      for (const y of [16, 76]) {
-        ctx.fillStyle = "#73838a";
-        ctx.fillRect(x + 13, y, 5, 5);
-        ctx.fillRect(x + 51, y, 5, 5);
-      }
-    }
-  });
-  const facade = raster(128, 256, (ctx) => {
-    // Structural metal mullions and grouped glazing, not a pixel-window grid.
-    ctx.fillStyle = "#c9d3d3";
-    ctx.fillRect(0, 0, 128, 256);
-    for (let y = 0; y < 256; y += 64) {
-      for (const x of [8, 70]) {
-        ctx.fillStyle = "#253f52";
-        ctx.fillRect(x, y + 8, 48, 42);
-        ctx.fillStyle = "#456577";
-        ctx.fillRect(x, y + 8, 48, 13);
-        ctx.fillStyle = "#6d8790";
-        ctx.fillRect(x, y + 8, 48, 3);
-        ctx.fillStyle = "#91a3aa";
-        ctx.fillRect(x + 30, y + 8, 3, 42);
-        ctx.fillStyle = "#eef0df";
-        ctx.fillRect(x, y + 50, 48, 3);
-      }
-      ctx.fillStyle = "#5e7581";
-      ctx.fillRect(0, y + 60, 128, 4);
-    }
-    ctx.fillStyle = "#758892";
-    ctx.fillRect(60, 0, 5, 256);
-    ctx.fillStyle = "#e1e5dc";
-    ctx.fillRect(65, 0, 3, 256);
-    ctx.fillStyle = "#263b4c";
-    ctx.fillRect(8, 200, 48, 42);
-    ctx.fillStyle = accent;
-    ctx.fillRect(12, 205, 38, 5);
-    ctx.fillStyle = "#71848d";
-    for (const y of [217, 225, 233]) ctx.fillRect(13, y, 37, 3);
-  });
-  const paint = raster(128, 128, (ctx, random, noise, chips) => {
-    ctx.fillStyle = "#ebece4";
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.strokeStyle = "#546064";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(7, 6, 114, 116);
-    ctx.beginPath();
-    ctx.moveTo(36, 6);
-    ctx.lineTo(36, 85);
-    ctx.lineTo(8, 112);
-    ctx.moveTo(92, 6);
-    ctx.lineTo(92, 85);
-    ctx.lineTo(120, 112);
-    ctx.stroke();
-    for (const x of [13, 112])
-      for (const y of [13, 66, 114]) {
-        ctx.fillStyle = "#4d595c";
-        ctx.fillRect(x, y, 2, 2);
-      }
-    ctx.fillStyle = "#526169";
-    for (let y = 88; y < 109; y += 4) {
-      ctx.fillRect(44, y, 40, 2);
-    }
-    ctx.fillStyle = "#b8b9ad";
-    for (let i = 0; i < 70; i++) {
-      const x = random() > 0.5 ? random() * 7 : 121 + random() * 7;
-      ctx.fillRect(x, random() * 128, 3, 1);
-    }
-    chips(12, "#aeb4b1");
-    ctx.fillStyle = "#4e5a5e";
-    ctx.font = "bold 8px monospace";
-    ctx.fillText("01", 57, 37);
-  });
+  const edge = architectural("edge");
+  const facade = architectural("facade");
+  const paint = architectural("paint");
   const water = raster(128, 128, (ctx, random) => {
     for (let y = 0; y < 128; y++)
       for (let x = 0; x < 128; x++) {

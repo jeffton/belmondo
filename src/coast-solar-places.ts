@@ -93,6 +93,10 @@ export function buildCoastSolarPlaces(
       map: textures.paint,
       flatShading: true,
     }),
+    facade: new THREE.MeshLambertMaterial({
+      map: textures.facade,
+      flatShading: true,
+    }),
   };
   const batches = new Map<
     string,
@@ -190,7 +194,12 @@ export function buildCoastSolarPlaces(
       transform.rotation.set(0, yaw, 0);
       transform.scale.set(w, h, d);
       transform.updateMatrix();
-      const family = material === "base" ? "concrete" : "paint";
+      const family: keyof typeof materials =
+        material === "base" || material === "wall"
+          ? "concrete"
+          : material === "glass"
+            ? "facade"
+            : "paint";
       const anchor = coast ? transform.position : center;
       const key = `${geometry.id}:${family}:${Math.floor(anchor.x / 256)}:${Math.floor(anchor.z / 256)}`;
       if (!batches.has(key))
@@ -467,6 +476,7 @@ export function buildCoastSolarPlaces(
       }
     }
   }
+  const attachedMaterials = new Set<THREE.Material>();
   for (const { material, matrices, colors, geometry } of batches.values()) {
     const mesh = new THREE.InstancedMesh(
       geometry,
@@ -477,13 +487,16 @@ export function buildCoastSolarPlaces(
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, colors[i]);
     });
-    applyArchitectureInstanceUV(mesh, material);
+    if (geometry === cube) applyArchitectureInstanceUV(mesh, material);
+    attachedMaterials.add(mesh.material);
     mesh.computeBoundingSphere();
     root.add(mesh);
   }
   cube.dispose();
-  if (coast && ![...batches.values()].some((batch) => batch.geometry === drum))
+  if (![...batches.values()].some((batch) => batch.geometry === drum))
     drum.dispose();
+  for (const material of Object.values(materials))
+    if (!attachedMaterials.has(material)) material.dispose();
   root.userData.sites = sites;
   root.userData.rejectedSites = rejected;
   return root;

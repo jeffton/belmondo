@@ -26,7 +26,7 @@ function assertMountedLights(block, parts) {
     );
   };
   const supports = parts
-    .filter((p) => p.material === "facade")
+    .filter((p) => ["facade", "tower", "market"].includes(p.material))
     .map((p) => bounds(p).expandByScalar(1e-5));
   for (const part of parts.filter((p) => p.material === "neon")) {
     const light = bounds(part);

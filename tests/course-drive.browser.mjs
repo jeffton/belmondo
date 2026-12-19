@@ -63,6 +63,7 @@ const gpu = process.env.GPU || "sample";
 const dimensions = {
   desktop: { width: 1000, height: 625 },
   portrait: { width: 390, height: 844 },
+  landscape: { width: 844, height: 390 },
 };
 if (grid) {
   assert(

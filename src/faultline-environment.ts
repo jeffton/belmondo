@@ -13,6 +13,7 @@ import {
 } from "./faultline-landform.ts";
 import { buildFaultlineMachinery } from "./faultline-machinery.ts";
 import { buildFaultlineProcessing } from "./faultline-processing.ts";
+import { applyArchitectureInstanceUV } from "./architecture-uv.ts";
 
 function indexRoadSamples(samples: TerrainSurface["samples"]) {
   const maxWidth = Math.max(...samples.map((f) => f.width));
@@ -587,6 +588,7 @@ export function buildFaultlineEnvironment(
     mesh.computeBoundingSphere();
     root.add(mesh);
   }
+  const attachedMaterials = new Set<THREE.Material>();
   for (const { finish, matrices } of batches.values()) {
     const mesh = new THREE.InstancedMesh(
       cube,
@@ -595,9 +597,15 @@ export function buildFaultlineEnvironment(
     );
     mesh.name = `faultline-${finish}-infrastructure`;
     matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    if (finish === "pale") applyArchitectureInstanceUV(mesh, "concrete");
+    else if (finish === "teal") applyArchitectureInstanceUV(mesh, "paint");
+    attachedMaterials.add(mesh.material);
     mesh.computeBoundingSphere();
     root.add(mesh);
   }
+  for (const [name, material] of Object.entries(materials))
+    if (name !== "grass" && !attachedMaterials.has(material))
+      material.dispose();
   buildFaultlineProcessing(root, track, textures, {
     group: root,
     naturalMap,

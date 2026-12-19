@@ -236,6 +236,12 @@ export function buildVesperDistricts(
             .addScaledVector(right, x)
             .addScaledVector(forward, z)
             .setY(y);
+        const cladding =
+          district.name === "skyport" || district.name === "civic-canyon"
+            ? "tower"
+            : district.name === "terraces" || district.name === "night-market"
+              ? "market"
+              : "facade";
         const part = (
           x: number,
           y: number,
@@ -247,7 +253,16 @@ export function buildVesperDistricts(
           material = "facade",
           shape = "box",
           rise = 0,
-        ) => box(material, point(x, y, z), yaw, [w, h, d], color, shape, rise);
+        ) =>
+          box(
+            material === "facade" ? cladding : material,
+            point(x, y, z),
+            yaw,
+            [w, h, d],
+            color,
+            shape,
+            rise,
+          );
         const mass = (
           x: number,
           low: number,

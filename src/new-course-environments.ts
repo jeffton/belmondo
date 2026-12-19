@@ -473,6 +473,8 @@ export function buildNewCourseDistricts(
       d.branch ?? 0,
     );
   }
+  const attachedGeometries = new Set<THREE.BufferGeometry>();
+  const attachedMaterials = new Set<THREE.Material>();
   for (const batch of batches.values()) {
     const mesh = new THREE.InstancedMesh(
       geometries[batch.shape],
@@ -480,18 +482,22 @@ export function buildNewCourseDistricts(
       batch.matrices.length,
     );
     batch.matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-    if (batch.shape === "box" && batch.mat === "water")
-      applyArchitectureInstanceUV(mesh, "water");
+    if (batch.shape === "box") {
+      if (batch.mat === "water") applyArchitectureInstanceUV(mesh, "water");
+      else if (batch.mat === "dark") applyArchitectureInstanceUV(mesh, "paint");
+      else if (batch.mat !== "rock" && batch.mat !== "frost")
+        applyArchitectureInstanceUV(mesh, "concrete");
+    }
+    attachedGeometries.add(mesh.geometry);
+    attachedMaterials.add(mesh.material);
     mesh.computeBoundingSphere();
     root.add(mesh);
   }
   // Geometries/materials unused by this recipe must not escape world disposal.
-  const usedShapes = new Set([...batches.values()].map((b) => b.shape));
-  const usedMaterials = new Set([...batches.values()].map((b) => b.mat));
-  for (const [name, geometry] of Object.entries(geometries))
-    if (!usedShapes.has(name)) geometry.dispose();
-  for (const [name, material] of Object.entries(materials))
-    if (!usedMaterials.has(name)) material.dispose();
+  for (const geometry of Object.values(geometries))
+    if (!attachedGeometries.has(geometry)) geometry.dispose();
+  for (const material of Object.values(materials))
+    if (!attachedMaterials.has(material)) material.dispose();
   root.userData.footprints = footprints;
   root.userData.parts = parts;
   root.userData.sceneryInstances = parts.length;

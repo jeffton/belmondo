@@ -16,7 +16,7 @@ for (const index of [TRACK_INDEX.COAST, TRACK_INDEX.SOLAR]) {
     const root = buildCoastSolarPlaces(
       new THREE.Group(),
       track,
-      { concrete: texture, paint: texture },
+      { concrete: texture, paint: texture, facade: texture },
       { terrain, heightAt: terrain.heightAt },
     );
     assert.deepEqual(root.userData.rejectedSites, []);

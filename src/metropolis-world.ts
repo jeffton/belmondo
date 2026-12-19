@@ -56,6 +56,23 @@ export function buildMetropolis(
     shininess: 22,
     flatShading: true,
   });
+  const claddingMaterials: Record<string, THREE.MeshPhongMaterial> = {
+    facade,
+    tower: new THREE.MeshPhongMaterial({
+      color: 0xffffff,
+      map: textures.facade,
+      specular: 0x628aa6,
+      shininess: 36,
+      flatShading: true,
+    }),
+    market: new THREE.MeshPhongMaterial({
+      color: 0xffffff,
+      map: textures.paint,
+      specular: 0x484458,
+      shininess: 14,
+      flatShading: true,
+    }),
+  };
   const neon = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     toneMapped: false,
@@ -199,21 +216,31 @@ export function buildMetropolis(
     drum: new THREE.CylinderGeometry(0.5, 0.5, 1, 8),
     crown: new THREE.CylinderGeometry(0.3, 0.5, 1, 7),
   };
+  const attachedMaterials = new Set<THREE.Material>();
   for (const { material, shape, parts } of batches.values()) {
-    const mesh = new THREE.InstancedMesh(
-      shapes[shape],
-      material === "neon" ? neon : facade,
-      parts.length,
-    );
+    const base =
+      material === "neon" ? neon : (claddingMaterials[material] ?? facade);
+    const mesh = new THREE.InstancedMesh(shapes[shape], base, parts.length);
     parts.forEach((p, i) => {
       mesh.setMatrixAt(i, p.matrix);
       mesh.setColorAt(i, tint.setHex(p.color));
     });
     if (shape === "box" && material !== "neon")
-      applyArchitectureInstanceUV(mesh, "concrete");
+      applyArchitectureInstanceUV(
+        mesh,
+        material === "tower"
+          ? "facade"
+          : material === "market"
+            ? "paint"
+            : "concrete",
+      );
+    attachedMaterials.add(mesh.material);
     mesh.computeBoundingSphere();
     root.add(mesh);
   }
+  for (const [name, material] of Object.entries(claddingMaterials))
+    if (name !== "facade" && !attachedMaterials.has(material))
+      material.dispose();
 
   if (signMap) {
     const signMaterial = new THREE.MeshBasicMaterial({

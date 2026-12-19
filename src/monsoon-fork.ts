@@ -3,6 +3,7 @@ import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
 import * as THREE from "three";
 import { terrainFooting } from "./terrain-footprint.ts";
+import { applyArchitectureInstanceUV } from "./architecture-uv.ts";
 
 /** Fork-side hydraulic infrastructure; the world owns the actual tunnel shell. */
 export function buildMonsoonFork(
@@ -172,19 +173,20 @@ export function buildMonsoonFork(
   root.add(basin);
   root.userData.reservoir = { level, bed, width, depth };
   for (const [kind, matrices] of batches) {
-    const mesh = new THREE.InstancedMesh(
-      box,
-      new THREE.MeshLambertMaterial({
-        color: palette[kind],
-        map: textures.concrete,
-        flatShading: true,
-      }),
-      matrices.length,
-    );
+    const atlas = kind === "concrete" ? "concrete" : "paint";
+    const material = new THREE.MeshLambertMaterial({
+      color: palette[kind],
+      map: textures[atlas],
+      flatShading: true,
+    });
+    const mesh = new THREE.InstancedMesh(box, material, matrices.length);
     mesh.name = `fork-${kind}`;
     matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    applyArchitectureInstanceUV(mesh, atlas);
+    material.dispose();
     mesh.computeBoundingSphere();
     root.add(mesh);
   }
+  box.dispose();
   return root;
 }

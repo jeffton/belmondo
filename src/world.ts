@@ -188,6 +188,8 @@ export class World {
         if (g !== supportGeometry) g.dispose();
       });
       materials.forEach((m) => m.dispose());
+      if (this.textures)
+        for (const t of Object.values(this.textures)) textures.add(t);
       textures.forEach((t) => {
         if (!this.assetTextures.has(t)) t.dispose();
       });
@@ -252,6 +254,7 @@ export class World {
     const textures = circuitTextures(
       "#" + new THREE.Color(cfg.color).getHexString(),
       flagship,
+      cfg.name,
     );
     this.textures = textures;
     this.scene.background = createSky(cfg, fogColor, prepared?.sky);

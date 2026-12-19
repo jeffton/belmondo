@@ -8,6 +8,7 @@ import {
   elevatedDesign,
 } from "./elevated-structures.ts";
 import { whiteoutSnowbridge } from "./whiteout-fork.ts";
+import { applyArchitectureInstanceUV } from "./architecture-uv.ts";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const mat = (
@@ -54,9 +55,10 @@ export function buildRoadSupports(
     },
   ).flat();
   if (!supportFrames.length) return;
+  const supportMaterial = mat(0xf4eee1, { map: textures.concrete });
   const supports = new THREE.InstancedMesh(
     supportGeometry,
-    mat(0xf4eee1, { map: textures.concrete }),
+    supportMaterial,
     supportFrames.length * 3,
   );
   const trusses = new THREE.InstancedMesh(
@@ -102,6 +104,8 @@ export function buildRoadSupports(
       );
     }
   });
+  applyArchitectureInstanceUV(supports, "concrete");
+  supportMaterial.dispose();
   supports.name = "road-piers";
   trusses.name = "road-pier-braces";
   scene.add(supports, trusses);

@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { newCourseRecipe } from "./new-course-recipes.ts";
 import { finishStandSpecs } from "./finish-stand-specs.ts";
+import { applyArchitectureInstanceUV } from "./architecture-uv.ts";
 
 const DISTRICTS: Record<string, string[]> = {
   FAULTLINE: ["quarry-rim-grandstand", "reclamation-gallery"],
@@ -707,6 +708,8 @@ export function buildFinishDistrict(
     box(group, materials.pale, x, 6.3, -0.5, 6, 0.35, 0.1);
     lettering(group, String(distance), x, 4.7, -0.45, 0.37);
   }
+  const attachedMaterials = new Set<THREE.Material>();
+  let usedUnit = false;
   for (const batch of batches.values()) {
     const mesh = new THREE.InstancedMesh(
       unit,
@@ -714,9 +717,24 @@ export function buildFinishDistrict(
       batch.matrices.length,
     );
     batch.matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    if (batch.material === materials.foundation)
+      applyArchitectureInstanceUV(mesh, "concrete");
+    else if (batch.material === materials.glazing)
+      applyArchitectureInstanceUV(mesh, "facade");
+    else if (
+      batch.material === materials.pale ||
+      batch.material === materials.dark ||
+      batch.material === materials.accent
+    )
+      applyArchitectureInstanceUV(mesh, "paint");
+    else usedUnit = true;
+    attachedMaterials.add(mesh.material);
     mesh.computeBoundingSphere();
     batch.group.add(mesh);
   }
+  if (!usedUnit) unit.dispose();
+  for (const material of Object.values(materials))
+    if (!attachedMaterials.has(material)) material.dispose();
   root.updateMatrixWorld(true);
   root.userData.spectators = spectators;
   root.userData.foundationFootprints = foundations.map(
