@@ -180,7 +180,7 @@ export function lightReceivers(
           .replace("#include <shadowmap_pars_fragment>", keyFilter)
           .replace(
             "#include <lights_fragment_end>",
-            finish ? lighting + finishShader[finish] : lighting,
+            finish ? `${lighting}\n{${finishShader[finish]}}\n` : lighting,
           );
     };
   }
