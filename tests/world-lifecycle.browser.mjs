@@ -114,6 +114,8 @@ try {
     }
 
     const race = reset(0);
+    const rotor = world.scene.getObjectByName("monsoon-wheel-fabric");
+    const axle = rotor.matrixWorld.clone();
     const canvas = world.renderer.domElement;
     const key = world.scene.children.find(
       (light) => light.isDirectionalLight && light.castShadow,
@@ -146,6 +148,8 @@ try {
       lifecycle,
       rebuilds,
       casters,
+      liftedWater: !rotor.matrixWorld.equals(axle),
+      frozenWheelShadow: rotor.castShadow,
       needsRefresh,
       restoredDepth,
       shadowFrozen,
@@ -182,6 +186,8 @@ try {
       moving.map(() => [false, lit]),
     );
   }
+  assert.equal(report.liftedWater, true);
+  assert.equal(report.frozenWheelShadow, false);
   assert.equal(report.needsRefresh, true);
   assert.equal(report.restoredDepth, true);
   assert.equal(report.shadowFrozen, true);
