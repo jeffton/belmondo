@@ -12,14 +12,15 @@ export function region(
   name: string,
   textures: CircuitTextures,
   environment: EnvironmentSurface,
+  lighting?: SiteLighting,
 ) {
-  const batch = scenicBatch();
+  const batch = scenicBatch(lighting);
   const local = (x: number, z: number, yaw = 0) =>
     siteFrame(batch, new THREE.Vector3(x, 0, z), yaw, environment);
-  function finish(lighting?: SiteLighting) {
+  function finish() {
     const group = new THREE.Group();
     group.name = name;
-    batch.mount(group, name, textures, lighting);
+    batch.mount(group, name, textures);
     scene.add(group);
   }
   return { local, finish };

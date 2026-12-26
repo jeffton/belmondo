@@ -20,7 +20,7 @@ function concentrators(
   environment: EnvironmentSurface,
   mirrors: [x: number, radius: number, z: number][],
 ) {
-  const batch = scenicBatch();
+  const batch = scenicBatch("self-lit");
   const root = new THREE.Group();
   root.name = "solar-concentrators";
   for (const [x, r, z] of mirrors) {

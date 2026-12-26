@@ -77,7 +77,13 @@ export function buildCinderSiphons(
   environment: EnvironmentSurface,
 ) {
   function siphon(name: string, route: SitePoint[]) {
-    const works = region(scene, "cinder-" + name, textures, environment);
+    const works = region(
+      scene,
+      "cinder-" + name,
+      textures,
+      environment,
+      "self-lit",
+    );
     for (const [i, [x, y, z]] of route.entries()) {
       const [ax, , az] = route[i - 1] ?? route[i];
       const [bx, by, bz] = route[i + 1] ?? route[i];

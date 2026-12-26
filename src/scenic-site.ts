@@ -53,7 +53,7 @@ function faceBatch() {
 
 export type SiteLighting = "spill" | "self-lit";
 
-export function scenicBatch() {
+export function scenicBatch(lighting: SiteLighting = "spill") {
   const solid = faceBatch(),
     lamps = faceBatch();
   const lights: { start: THREE.Vector3; end: THREE.Vector3; color: number }[] =
@@ -64,15 +64,9 @@ export function scenicBatch() {
     else lamps.emit(color.lit, vertices);
     parts++;
   }
-  function mount(
-    root: THREE.Group,
-    name: string,
-    textures: CircuitTextures,
-    lighting: SiteLighting = "spill",
-  ) {
-    if (lighting === "spill")
-      for (const { start, end, color } of lights)
-        lightStrip(root, start, end, color, 25, 0.84);
+  function mount(root: THREE.Group, name: string, textures: CircuitTextures) {
+    for (const { start, end, color } of lights)
+      lightStrip(root, start, end, color, 25, 0.84);
     const options = { vertexColors: true, side: THREE.DoubleSide };
     if (solid.indices.length)
       solid.mount(
@@ -88,7 +82,7 @@ export function scenicBatch() {
       lamps.mount(root, name + "-lamps", new THREE.MeshBasicMaterial(options));
     return parts;
   }
-  return { polygon, mount, lights };
+  return { polygon, mount, lights: lighting === "spill" ? lights : null };
 }
 
 /** An upright survey frame: ground at site centre is zero even on a banked turn. */
@@ -113,10 +107,10 @@ export function scenicSite(
     );
   origin.y = environment.heightAt(origin.x, origin.z);
   const batch = scenicBatch();
-  function finish(lighting?: SiteLighting) {
+  function finish() {
     const root = new THREE.Group();
     root.name = name;
-    batch.mount(root, name, textures, lighting);
+    batch.mount(root, name, textures);
     scene.add(root);
     return root;
   }
@@ -154,7 +148,7 @@ export function siteFrame(
   ) {
     const vertices = (d ? [a, b, c, d] : [a, b, c]).map(point);
     polygon(color, vertices);
-    if (typeof color !== "number") {
+    if (lights && typeof color !== "number") {
       const [a, b, c, d] = vertices;
       lights.push({
         start: a.clone().lerp(d ?? c, 0.5),
@@ -176,7 +170,7 @@ export function siteFrame(
       p.clone().add(across).add(along),
       p.clone().sub(across).add(along),
     ];
-    if (typeof color !== "number") {
+    if (lights && typeof color !== "number") {
       const mid = a.clone().lerp(b, 0.5);
       const axis = [across, along, b.clone().sub(mid)].reduce((p, q) =>
         p.lengthSq() > q.lengthSq() ? p : q,

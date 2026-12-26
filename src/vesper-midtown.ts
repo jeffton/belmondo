@@ -1,7 +1,7 @@
 import type * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { region, type Survey } from "./relief.ts";
-import type { SitePoint } from "./scenic-site.ts";
+import type { SiteLighting, SitePoint } from "./scenic-site.ts";
 import type { Track } from "./track.ts";
 
 const night = 0x242541,
@@ -244,12 +244,13 @@ export function buildVesperMidtown(
   textures: CircuitTextures,
   environment: EnvironmentSurface,
 ) {
-  const district = (name: string) =>
+  const district = (name: string, lighting: SiteLighting) =>
     region(
       scene,
       "vesper-" + name,
       { ...textures, concrete: textures.paint },
       environment,
+      lighting,
     );
   const station = (block: ReturnType<typeof region>, u: number) => {
     const f = track.frame(u * track.length);
@@ -260,7 +261,7 @@ export function buildVesperMidtown(
     );
     return { site, deck: f.p.y };
   };
-  const studios = district("broadcast-line");
+  const studios = district("broadcast-line", "self-lit");
   transmitter(studios.local(-92, -268), 345, orchid);
   studioLine(studios.local(408, -268));
   transmitter(studios.local(908, -268), 270, jade);
@@ -268,11 +269,11 @@ export function buildVesperMidtown(
   operaHotel(studios.local(131, -94, 2.7), 177, jade);
   operaHotel(studios.local(-217, -536, 1.86), 247, porcelain);
   studios.finish();
-  const apron = district("east-air-terminal");
+  const apron = district("east-air-terminal", "self-lit");
   skyport(apron.local(1397, 830));
   operaHotel(apron.local(1110, 1988), 299, orchid);
   apron.finish();
-  const festival = district("lantern-festival");
+  const festival = district("lantern-festival", "spill");
   for (const [u, left, right, skew] of [
     [0.446, -88, 65, 10],
     [0.484, -64, 58, -14],
@@ -284,10 +285,10 @@ export function buildVesperMidtown(
     lanterns(site, deck, left, right, skew);
   }
   festival.finish();
-  const hotel = district("opera-hotel");
+  const hotel = district("opera-hotel", "self-lit");
   operaHotel(hotel.local(-971, 1241, -Math.PI / 2), 170, orchid);
   hotel.finish();
-  const links = district("skywalks");
+  const links = district("skywalks", "spill");
   for (const [u, elevation, left, right, light] of [
     [0.652, 44, -76, 58, jade],
     [0.713, 65, -87, 83, porcelain],
