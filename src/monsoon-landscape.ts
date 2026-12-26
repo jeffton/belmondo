@@ -391,15 +391,55 @@ function bucketWheel(
   return wheel;
 }
 
-function noria(s: Site, wheel: THREE.Group) {
+function noria(
+  s: Site,
+  wheel: THREE.Group,
+  water: ReturnType<typeof scenicBatch>,
+) {
   const y = s.deckY + 34;
   wheel.position.copy(s.point([0, y, 0]));
   const axle = s.point([1, y, 0]).sub(wheel.position);
   wheel.rotation.set(0, Math.atan2(-axle.z, axle.x), 0, "YXZ");
-  for (const x of [-16, 16]) {
+  const race = s.deckY - 7;
+  const pool = LOCK_WATER_LEVEL - s.point([0, 0, 0]).y;
+  function flow(
+    profile: number[][],
+    edge: (distance: number, height: number, side: number) => SitePoint,
+    colors: number[],
+  ) {
+    const rows = profile.map(([d, h]) => [
+      s.point(edge(d, h, -1)),
+      s.point(edge(d, h, 1)),
+    ]);
+    for (let i = 1; i < rows.length; i++) {
+      const [a, b] = rows[i - 1],
+        [c, d] = rows[i];
+      water.polygon(colors[i - 1], [a, b, d, c]);
+    }
+  }
+  // A low wave in the existing pump race; both ends meet the channel surface.
+  const wake = [
+    [-36, -0.2],
+    [-25, 1.3],
+    [-20, 2.4],
+    [-14, 1.5],
+    [21, 0.6],
+    [36, -0.2],
+  ];
+  const wash = 0x86dcd9,
+    foam = 0xcbffff;
+  flow(wake, (z, h, side) => [side * 13, race + h, z], [
+    wash,
+    foam,
+    wash,
+    wash,
+    0x63acba,
+  ]);
+  for (const x of [-16.5, 16.5]) {
     const top: SitePoint = [x, y, 0];
+    const foot = s.footing(x, 0, 8, 74, slate, race + 4);
+    s.box(bone, [x, foot, 0], [8.5, 2, 75]);
     for (const z of [-20, 20]) {
-      const foot = s.footing(x, z, 10, 14, slate, y - 35);
       s.beam(concrete, [x, foot, z], top, 7, 9);
     }
     s.box(petrol, top, [8, 17, 19]);
@@ -409,8 +449,24 @@ function noria(s: Site, wheel: THREE.Group) {
   // Raised collection trough from the bucket lips back into the high pool.
   const quay = s.footing(68, 0, 21, 30, slate, y + 3);
   s.box(concrete, [68, quay + 8, 0], [17, 16, 24]);
-  s.beam(petrol, [15, y + 30, 0], [78, y + 18, 0], 16, 8);
-  s.beam(bone, [14, y + 33, 0], [79, y + 21, 0], 18, 3);
+  s.beam(petrol, [13, y + 28, 0], [88, y + 14, 0], 18, 6);
+  for (const z of [-7.5, 7.5])
+    s.beam(bone, [13, y + 31, z], [88, y + 17, z], 3, 6);
+  const outfall = [
+    [9.5, y + 39],
+    [14, y + 32],
+    [88, y + 18],
+    [93, y + 15],
+    [99, pool + 1],
+    [105, pool - 0.3],
+  ];
+  flow(outfall, (x, h, side) => [x, h, side * 6], [
+    foam,
+    0x62c5cc,
+    wash,
+    0x8bcbd9,
+    foam,
+  ]);
   s.beam(enamel, [16, y, 0], [16, y + 29, 0], 6);
   s.beam(slate, [16, y, 0], [50, y + 22, 0], 5);
 }
@@ -619,12 +675,19 @@ export function buildMonsoonLandscape(
     s.finish();
   };
   const rotor = bucketWheel(textures, environment);
+  const water = scenicBatch();
   const wheels = [0.298, 0.378, 0.447, 0.509].map((u, i) => {
     const wheel = rotor.clone();
-    site("noria-" + i, u, 76, (s) => noria(s, wheel), 0, -0.52);
+    site("noria-" + i, u, 76, (s) => noria(s, wheel, water), 0, -0.52);
     scene.add(wheel);
     return wheel;
   });
+  const channels = new THREE.Group();
+  water.mount(channels, "monsoon-noria-water", {
+    ...textures,
+    concrete: textures.water,
+  });
+  scene.add(channels);
   const pumps = environment.animateLandmark;
   environment.animateLandmark = (time) => {
     pumps?.(time);
