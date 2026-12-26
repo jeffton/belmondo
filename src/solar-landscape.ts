@@ -3,6 +3,7 @@ import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { scenicSite, type SitePoint } from "./scenic-site.ts";
 
+import { buildSolarFurnaces } from "./solar-furnaces.ts";
 import { buildSolarGrid } from "./solar-grid.ts";
 
 type Site = ReturnType<typeof scenicSite>;
@@ -81,6 +82,49 @@ function butte(
       [x, site.deckY + height, z + beds.at(-1)![2] * length],
       lower[(i + 1) % rim.length],
     );
+}
+
+function windArch(site: Site) {
+  const rise = 179,
+    dip = -0.13;
+  const strata = [0x833e37, 0xcb6944, 0x904136, 0xf59856, 0xffc885];
+  const ribs = [
+    [-165, -1, -1.4, 50, 5],
+    [-127, 0.66, -1, 40, 1],
+    [-109, 0.85, -1, 47, 3],
+    [-91, 0.86, 0.16, 38, 7],
+    [-78, 0.96, 0.52, 32, 1],
+    [-42, 0.95, 0.71, 26, -4],
+    [-14, 1, 0.79, 19, -6],
+    [23, 1.02, 0.78, 23, 1],
+    [49, 0.97, 0.68, 29, 6],
+    [61, 0.99, 0.47, 36, 4],
+    [75, 0.92, 0.21, 30, 0],
+    [83, 0.97, -1, 39, 4],
+    [109, 0.89, -1, 42, 0],
+    [130, -1, -1.4, 45, -8],
+  ].map(([z, crown, arch, width, x]) => {
+    const crest = site.deckY + rise * crown + z * dip;
+    const floor = site.deckY + rise * arch + z * dip;
+    const section = (d: number): SitePoint[] => [
+      [x + 0.62 * d, floor, z],
+      [x + d, floor + (crest - floor) * 0.32, z],
+      [x + 0.75 * d, crest - 14, z],
+      [x + 0.83 * d, crest - 10, z],
+      [x + 0.52 * d, crest + 0.11 * d, z],
+    ];
+    return [...section(width), ...section(-width).reverse()];
+  });
+  const colors = [...strata, ...strata.slice(0, 4).reverse(), 0x723036];
+  for (let i = 1; i < ribs.length; i++) {
+    const a = ribs[i - 1],
+      b = ribs[i];
+    for (const [j, color] of colors.entries()) {
+      const next = (j + 1) % a.length;
+      site.face(color, a[j], b[j], b[next], a[next]);
+    }
+  }
+  site.finish();
 }
 
 const basalt = 0x433d43,
@@ -167,6 +211,7 @@ export function buildSolarLandscape(
   rim.finish();
 
   buildSolarGrid(scene, textures, environment);
+  buildSolarFurnaces(scene, track, textures, environment);
 
   const saddle = strata("split-saddle", 0.327, -149, -1);
   butte(saddle, -9, -124, 71, 156, 111, 0.15, fin);
@@ -181,6 +226,20 @@ export function buildSolarLandscape(
   butte(bluff, -16, -67, 82, 105, 126, -0.17, dune);
   butte(bluff, 37, 48, 59, 86, 88, -0.2, fin);
   bluff.finish();
+
+  windArch(
+    scenicSite(
+      scene,
+      "solar-salinas-window",
+      track,
+      rock,
+      environment,
+      0.46,
+      -164,
+      -1,
+      0.52,
+    ),
+  );
 
   const lagoon = strata("salinas", 0.497, -292);
   butte(lagoon, 0, -184, 161, 271, 131, -0.19, escarpment);

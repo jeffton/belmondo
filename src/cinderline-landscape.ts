@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
+import { buildCinderSiphons } from "./cinder-siphons.ts";
 import { scenicSite, type SitePoint } from "./scenic-site.ts";
 
 type Site = ReturnType<typeof scenicSite>;
@@ -12,6 +13,55 @@ const enamel = 0xffe6bc,
   rust = 0xd15d38,
   dark = 0x322d3b;
 
+function spill(site: Site, a: SitePoint, b: SitePoint, reach: number) {
+  const lip = (fraction: number, along: number): SitePoint => {
+    const t = 0.48 + 0.23 * along;
+    return [
+      a[0] + (b[0] - a[0]) * t + reach * fraction,
+      a[1] + (b[1] - a[1]) * t,
+      a[2] + (b[2] - a[2]) * t,
+    ];
+  };
+  const flow = [
+    [0, 0, 1, 0],
+    [0.24, 0.12, 0.86, 0.07],
+    [0.37, 0.51, 0.56, -0.13],
+    [0.68, 0.67, 0.78, -0.08],
+    [1, 1, 1.26, 0.28],
+  ].map(([fraction, drop, width, shift]) =>
+    [-1, -0.68, -0.2, 0.16, 0.83, 1].map((edge) => {
+      const p = lip(fraction, edge * width + shift);
+      const floor = site.ground(p[0], p[2]) - 14;
+      p[1] += (floor - p[1]) * drop;
+      return p;
+    }),
+  );
+  for (let i = 1; i < flow.length; i++) {
+    const top = flow[i - 1],
+      base = flow[i];
+    const crust = [
+      oxide,
+      { lit: 0xc83b1c },
+      { lit: i === 1 ? 0xffdf7c : 0xffa53a },
+      { lit: 0xee5c21 },
+      oxide,
+    ];
+    for (const [j, color] of crust.entries()) {
+      site.face(color, top[j], top[j + 1], base[j + 1], base[j]);
+    }
+    for (const edge of [0, 5]) {
+      const behind = ([x, y, z]: SitePoint): SitePoint => [x - reach, y, z];
+      site.face(
+        clinker,
+        top[edge],
+        base[edge],
+        behind(base[edge]),
+        behind(top[edge]),
+      );
+    }
+  }
+}
+
 // Each cross-section runs from a broken toe through an exposed bed of tuff
 // to the long dip slope. The bed stays continuous across displaced blocks.
 function escarpment(
@@ -19,8 +69,9 @@ function escarpment(
   run: number,
   crest: SitePoint[],
   bed: number,
-  melt = false,
+  pours: [number, number][] = [],
 ) {
+  const melt = pours.length > 0;
   const sections = crest.map(([x, h, z], i) => {
     const lip = x + run * 0.09;
     const seam = Math.max(
@@ -52,6 +103,9 @@ function escarpment(
       site.face(tint, a[j], b[j], b[j + 1]);
       site.face(j === 3 ? 0x64525a : tint, a[j], b[j + 1], a[j + 1]);
     }
+  }
+  for (const [i, reach] of pours) {
+    spill(site, sections[i][2], sections[i + 1][2], -Math.sign(run) * reach);
   }
   for (const a of [sections[0], sections.at(-1)!]) {
     for (let j = 1; j < a.length - 1; j++)
@@ -159,6 +213,65 @@ function coldTower(site: Site, x: number, z: number, r: number) {
   site.drum(iron, [x, ground + r * 0.25, z], r * 0.85, r * 0.82, r * 0.5, 16);
 }
 
+function inductionKiln(site: Site, r: number) {
+  const { footing, box, beam, face, drum } = site;
+  const pad = footing(0, 0, r * 2.35, r * 1.72, dark);
+  const y = pad + r * 1.4;
+  const ring = (radius: number, z: number, i: number): SitePoint => {
+    const a = (i * Math.PI) / 8;
+    return [r * radius * Math.cos(a), y + r * radius * Math.sin(a), r * z];
+  };
+  box(iron, [0, pad + 8, 0], [r * 2.3, 17, r * 1.68]);
+  for (const d of [-1, 1]) {
+    beam(enamel, [d * r, pad, 0], [d * r * 0.62, y, 0], r * 0.23, r);
+    beam(
+      rust,
+      [d * r, pad + 14, -r * 0.65],
+      [d * r * 0.72, y - r * 0.5, -r * 0.65],
+      8,
+    );
+  }
+  const rings = [
+    [0.56, 0.73],
+    [1, 0.19],
+    [1, -0.73],
+    [1.04, -0.85],
+    [0.84, -0.85],
+    [0.7, -0.36],
+    [0.41, -0.25],
+  ];
+  const shell = [oxide, iron, rust, enamel, dark, { lit: 0xc8441d }];
+  for (let i = 0; i < 16; i++) {
+    const point = (j: number, d: number) =>
+      ring(rings[j][0], rings[j][1], i + d);
+    for (const [j, color] of shell.entries())
+      face(color, point(j, 0), point(j, 1), point(j + 1, 1), point(j + 1, 0));
+    face(clinker, point(0, 0), point(0, 1), ring(0, 0.73, 0));
+    face({ lit: 0xffac47 }, point(6, 0), point(6, 1), ring(0, -0.25, 0));
+  }
+  for (const d of [-0.48, -0.24, 0, 0.24, 0.48]) {
+    const half = Math.sqrt(0.75 ** 2 - d ** 2) * r;
+    box(dark, [r * d, y, -r * 0.48], [r * 0.105, 2 * half, 6]);
+  }
+  const top = y + r * 1.76;
+  drum(iron, [0, top - r * 0.68, r * 0.33], r * 0.32, r * 0.21, r * 1.36, 10);
+  drum(enamel, [0, top - 9, r * 0.33], r * 0.24, r * 0.24, 11, 10);
+  drum(rust, [0, top, r * 0.33], r * 0.29, r * 0.3, 9, 10);
+  drum(dark, [0, top + 5, r * 0.33], r * 0.22, r * 0.22, 4, 10);
+  const x = r * 0.96,
+    z = r * 0.51;
+  steamMain(
+    site,
+    [
+      [x, pad + 12, z],
+      [x, top - 28, z],
+      [0, top - 28, z],
+    ],
+    8,
+  );
+  site.finish();
+}
+
 function steamMain(site: Site, path: SitePoint[], diameter: number) {
   for (let i = 1; i < path.length; i++) {
     site.beam(enamel, path[i - 1], path[i], diameter);
@@ -244,8 +357,25 @@ export function buildCinderlineLandscape(
   const works = { ...textures, concrete: textures.paint };
   const place = (name: string, u: number, x: number, b = 0) =>
     scenicSite(scene, "cinder-" + name, track, stone, environment, u, x, b);
-  const factory = (name: string, u: number, x: number, b = 0) =>
-    scenicSite(scene, "cinder-" + name, track, works, environment, u, x, b);
+  const factory = (name: string, u: number, x: number, b = 0, yaw = 0) =>
+    scenicSite(
+      scene,
+      "cinder-" + name,
+      track,
+      works,
+      environment,
+      u,
+      x,
+      b,
+      yaw,
+    );
+
+  buildCinderSiphons(scene, works, environment);
+
+  inductionKiln(factory("slag-kiln", 0.619, -118, 0, -0.91), 46);
+  inductionKiln(factory("clinker-kiln", 0.895, -131, -1, -0.19), 36);
+  inductionKiln(factory("return-kiln", 0.962, -113, 0, -0.63), 46);
+  inductionKiln(factory("finishing-kiln", 0.976, -128, 0, -0.65), 38);
 
   const crack = place("hanging-rim", 0.073, 95);
   escarpment(
@@ -327,7 +457,7 @@ export function buildCinderlineLandscape(
       [-4, 70, 94],
     ],
     27,
-    true,
+    [[3, 25]],
   );
   heat.finish();
   const intake = factory("hot-intake", 0.175, 63);
@@ -468,7 +598,10 @@ export function buildCinderlineLandscape(
       [1, 13, 157],
     ],
     10,
-    true,
+    [
+      [1, 24],
+      [3, 17],
+    ],
   );
   tuff.finish();
 
@@ -551,7 +684,10 @@ export function buildCinderlineLandscape(
       [9, 79, 158],
     ],
     23,
-    true,
+    [
+      [1, 33],
+      [3, 31],
+    ],
   );
   basaltFan(vent, 0.09, [
     [0, 36, 39],
@@ -626,7 +762,11 @@ export function buildCinderlineLandscape(
       [17, 51, 83],
       [-12, 23, 135],
     ],
-    15,
+    29,
+    [
+      [2, 25],
+      [4, 32],
+    ],
   );
   ridge.finish();
 
