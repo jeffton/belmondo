@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
+import { buildVesperMidtown } from "./vesper-midtown.ts";
 import { scenicSite, type SitePoint } from "./scenic-site.ts";
 import type { VesperVolume } from "./vesper-districts.ts";
 
@@ -587,6 +588,7 @@ export function buildVesperLandscape(
   textures: CircuitTextures,
   environment: EnvironmentSurface,
 ) {
+  buildVesperMidtown(scene, track, textures, environment);
   const sites = [
     ["observatory", 0.345, -235, 0, observatory],
     ["meridian-wheel", 0.408, -212, -1.03, meridianWheel],

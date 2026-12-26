@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
+import { buildFaultlineWaterworks } from "./faultline-waterworks.ts";
 import { scenicSite, type SitePoint } from "./scenic-site.ts";
 
 type Site = ReturnType<typeof scenicSite>;
@@ -606,6 +607,7 @@ export function buildFaultlineLandscape(
   textures: CircuitTextures,
   environment: EnvironmentSurface,
 ) {
+  buildFaultlineWaterworks(scene, track, textures, environment);
   const strata = { ...textures, concrete: environment.naturalMap! };
   const site = (name: string, u: number, d = 0, b = 0, palette = textures) =>
     scenicSite(scene, "quarry-" + name, track, palette, environment, u, d, b);
