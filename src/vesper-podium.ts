@@ -93,7 +93,10 @@ function apron(
     const gap = across.dot(horizontal);
     if (Math.abs(across.y) < 6) {
       if (gap <= 0) return [crown, crown];
-      const fraction = Math.min(0.5, reach / gap);
+      // Only a second occupied roof can supply the other half of the splitter.
+      const share =
+        roadStructure(track, other.u, other.branch) === "bridge" ? 1 : 0.5;
+      const fraction = Math.min(share, reach / gap);
       const rim = crown.clone().addScaledVector(across, fraction);
       rim.y = crown.y;
       return [crown, rim];

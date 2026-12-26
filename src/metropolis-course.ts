@@ -109,7 +109,7 @@ export const METROPOLIS_COURSE: TrackConfig = {
   },
   banks: [
     [0.055, 0.285, 0.025],
-    [0.355, 0.935, 0.025],
+    [0.36, 0.935, 0.02],
   ],
   jump: null,
   gapLength: null,
