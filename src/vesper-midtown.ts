@@ -187,7 +187,9 @@ function lanterns(
   };
   for (const n of [0, 8]) {
     const [x, y, z] = wire(n);
-    s.box(brass, [x, y - 17, z], [3, 43, 3]);
+    const socket = s.footing(x, z, 6, 6, night, y - 14);
+    s.box(brass, [x, socket + 1, z], [8, 2, 8]);
+    s.box(brass, [x, (socket + y + 4) / 2, z], [3, y + 4 - socket, 3]);
     s.box({ lit: porcelain }, [x, y + 4, z], [4, 2, 4]);
   }
   for (let j = 1; j <= 8; j++) {
@@ -211,6 +213,19 @@ function skywalk(
   right: number,
   light: number,
 ) {
+  for (const x of [left, right]) {
+    const inward = -Math.sign(x);
+    s.footing(x, 0, 10, 21, blue, height - 8);
+    s.box(night, [x, height, 0], [13, 23, 28]);
+    s.box(aluminium, [x + inward * 4, height - 10, 0], [21, 5, 29]);
+    for (const z of [-8, 8])
+      s.beam(
+        aluminium,
+        [x, height - 25, z],
+        [x + inward * 13, height - 10, z],
+        5,
+      );
+  }
   const span = right - left;
   const mid = (right + left) / 2;
   s.box(night, [mid, height, 0], [span, 17, 19]);
@@ -289,14 +304,14 @@ export function buildVesperMidtown(
   operaHotel(hotel.local(-971, 1241, -Math.PI / 2), 170, orchid);
   hotel.finish();
   const links = district("skywalks", "spill");
-  for (const [u, elevation, left, right, light] of [
-    [0.652, 44, -76, 58, jade],
-    [0.713, 65, -87, 83, porcelain],
-    [0.766, 40, -58, 87, orchid],
-    [0.789, 56, -101, 76, jade],
+  for (const [u, elevation, leftFacade, rightFacade, light] of [
+    [0.652, 44, -56, 46, jade],
+    [0.713, 65, -75, 65, porcelain],
+    [0.766, 40, -46, 75, orchid],
+    [0.789, 56, -81, 56, jade],
   ]) {
     const { site, deck } = station(links, u);
-    skywalk(site, deck + elevation, left, right, light);
+    skywalk(site, deck + elevation, leftFacade, rightFacade, light);
   }
   links.finish();
 }
