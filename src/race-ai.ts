@@ -25,8 +25,9 @@ export function aiControls(
         ? -1
         : 1
       : r.branch;
+  const preview = Math.max(0.5, spec.turnTime + 1 / spec.sideGrip + 0.15);
   const look = track.frame(
-    r.contactS + Math.max(18, (r.speed * 0.5) / pace),
+    r.contactS + Math.max(18, (r.speed * preview) / pace),
     intendedBranch,
   );
   const road = track.frame(r.contactS, r.branch);

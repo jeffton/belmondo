@@ -1,4 +1,5 @@
 export const HOVER_REACH = 1.2;
+export const HOVER_DAMPING = 18;
 
 export interface HoverStep {
   height: number;
@@ -10,7 +11,7 @@ export interface HoverStep {
 // The existing powered near-road spring retains its restoring force. Farther
 // away only upward damping acts; a distant surface never attracts the hull.
 export function hoverReaction(height: number, velocity: number, pace: number) {
-  const reaction = -90 * pace * pace * height - 18 * pace * velocity;
+  const reaction = -90 * pace * pace * height - HOVER_DAMPING * pace * velocity;
   return height <= HOVER_REACH ? reaction : Math.max(0, reaction);
 }
 

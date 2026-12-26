@@ -156,7 +156,9 @@ export function collectRacePickups(
         continue;
       r.collectedPickups.add(key);
       if (pad.type === "boost") {
-        r.surge = 1.15;
+        const forward = track.frame(pad.s, pad.branch).tangent;
+        r.velocity.addScaledVector(forward, 10 * pace);
+        r.surge = Math.max(r.surge, 1.15);
         if (!ai) race.emit("boost", "BOOST");
       } else if (race.mode === "trial") {
         r.shield = Math.min(100, r.shield + 10);

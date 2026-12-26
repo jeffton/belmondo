@@ -44,61 +44,91 @@ export function advanceRacerBodies(
         r.aiFire = 4 + ((r.id * 7) % 6);
       }
     }
-    applyControls(r, controls, spec, dt, pace, pace2, classDt);
+    updateTimers(r, dt, classDt);
+    const speed = Math.hypot(r.velocity.x, r.velocity.z);
+    turn(r, controls, speed, dt, pace);
+    accelerate(r, controls, speed, dt, pace);
     advanceHover(race, r, previousYaw.get(r)!, dt, pace, pace2);
   }
 }
 
-function applyControls(
-  r: Racer,
-  controls: RaceInput,
-  spec: (typeof CRAFT)[number],
-  dt: number,
-  pace: number,
-  pace2: number,
-  classDt: number,
-) {
+function updateTimers(r: Racer, dt: number, classDt: number) {
   r.protect = Math.max(0, r.protect - classDt);
   r.surge = Math.max(0, r.surge - classDt);
   r.stun = Math.max(0, r.stun - classDt);
   r.pulseHit = Math.max(0, r.pulseHit - classDt);
   r.weaponHit = Math.max(0, r.weaponHit - dt);
+}
+
+function turn(
+  r: Racer,
+  controls: RaceInput,
+  speed: number,
+  dt: number,
+  pace: number,
+) {
+  const spec = CRAFT[r.craft];
+  const classDt = dt * pace;
   const left = controls.airLeft ?? Math.max(0, controls.air || 0);
   const right = controls.airRight ?? Math.max(0, -(controls.air || 0));
-  const air = controls.air ?? left - right;
-  const airDrag = left + right;
+  const pressure = 1 - Math.exp(-classDt / 0.035);
+  r.brakeLeft += (left - r.brakeLeft) * pressure;
+  r.brakeRight += (right - r.brakeRight) * pressure;
+  const air = r.brakeLeft - r.brakeRight;
   r.pitchTrim +=
     ((controls.pitch || 0) * 0.24 - r.pitchTrim) *
     (1 - Math.exp(-classDt / 0.16));
-  const yawTarget =
-    ((controls.steer || 0) * 0.9 * spec.handling + air * 0.5) *
-    (r.stun ? 0.45 : 1) *
-    pace;
-  r.yawRate += (yawTarget - r.yawRate) * (1 - Math.exp(-classDt / 0.2));
+  const authority = (r.stun ? 0.45 : 1) * pace;
+  const steering = r.yawRate - r.pivotRate;
+  const target = (controls.steer || 0) * 0.9 * spec.handling * authority;
+  r.pivotRate = (air * authority * (0.84 * speed)) / (speed + 55 * pace);
+  r.yawRate =
+    steering +
+    (target - steering) * (1 - Math.exp(-classDt / spec.turnTime)) +
+    r.pivotRate;
   r.yaw += r.yawRate * dt;
+}
+
+function accelerate(
+  r: Racer,
+  controls: RaceInput,
+  speed: number,
+  dt: number,
+  pace: number,
+) {
+  const spec = CRAFT[r.craft];
+  const classDt = dt * pace;
+  const pace2 = pace * pace;
+  const air = r.brakeLeft - r.brakeRight;
+  const airDrag = r.brakeLeft + r.brakeRight;
   const fx = Math.sin(r.yaw),
     fz = Math.cos(r.yaw);
   const rx = fz,
     rz = -fx;
   const lateralSpeed = r.velocity.x * rx + r.velocity.z * rz;
   const grip = (r.grounded ? 110 : 4) * pace2;
-  const lateralForce = clamp(-lateralSpeed * 7 * pace, -grip, grip);
+  // The tail swings out on the inner brake but still catches under a wide slide.
+  const slipGrip = spec.sideGrip * (1 - 0.45 * air * air);
+  const load = Math.min(1, Math.abs(lateralSpeed) / (14 * pace));
+  const sideGrip = slipGrip + (7 - slipGrip) * load * load;
+  const lateralForce = clamp(-lateralSpeed * sideGrip * pace, -grip, grip);
   // Engines supply force; aerodynamic drag determines speed, not a velocity ceiling.
   const boostTarget = r.surge > 0 ? 1 : 0;
   r.boost +=
     (boostTarget - r.boost) *
     (1 - Math.exp(-classDt / (boostTarget ? 0.35 : 1.1)));
+  const throttle = Number(controls.throttle ?? 0);
+  // Engines are primed at the grid; inertia applies to subsequent throttle changes.
+  r.engine ??= throttle;
+  r.engine +=
+    (throttle - r.engine) * (1 - Math.exp(-classDt / spec.engineTime));
   const thrust =
-    ((controls.throttle ? Number(controls.throttle) * spec.thrust : 0) +
-      r.boost * 65) *
+    (r.engine * spec.thrust + r.boost * 65) *
     pace2 *
     // Electrical disruption briefly attenuates engine force, not momentum
     // direction. Control and thrust return continuously; no lateral shove.
     (1 - (r.pulseHit / 0.65) * 0.6);
-  const drag =
-    0.02 * pace +
-    Math.hypot(r.velocity.x, r.velocity.z) * 0.0024 +
-    airDrag * 0.22 * pace;
+  const drag = 0.02 * pace + speed * 0.0024 + airDrag * 0.22 * pace;
   r.velocity.x += (fx * thrust + rx * lateralForce - r.velocity.x * drag) * dt;
   r.velocity.z += (fz * thrust + rz * lateralForce - r.velocity.z * drag) * dt;
   if (!r.grounded) {
@@ -121,6 +151,15 @@ function advanceHover(
   const { track } = race;
   const origin = r.position.clone();
   const initialPitch = r.pitch;
+  let trimLoad = 0;
+  if (r.grounded && r.pitchTrim !== 0) {
+    const back = track.frame(r.contactS - 6, r.branch);
+    const front = track.frame(r.contactS + 6, r.branch);
+    const curvature =
+      Math.abs(front.tangent.y - back.tangent.y) / front.p.distanceTo(back.p);
+    const roadLoad = curvature * (r.velocity.x ** 2 + r.velocity.z ** 2);
+    trimLoad = r.pitchTrim * Math.min(roadLoad * 2, 100 * pace2);
+  }
   let fieldRoad: RoadProjection | null = null;
   let captured = false;
   const sampleHover = (time: number, y: number, vy: number) => {
@@ -163,7 +202,7 @@ function advanceHover(
       -(road.up.x * r.velocity.x + road.up.z * r.velocity.z) / road.up.y;
     fieldRoad = road;
     captured = height < HOVER_REACH;
-    return hoverReaction(height, vy - roadVy, pace);
+    return hoverReaction(height, vy - roadVy, pace) - (captured ? trimLoad : 0);
   };
   const initialReaction = sampleHover(0, r.position.y, r.velocity.y);
   const initialRoad = fieldRoad as RoadProjection | null;
