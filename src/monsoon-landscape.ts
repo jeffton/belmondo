@@ -296,6 +296,106 @@ function lockPier(s: Site, tall: boolean) {
   }
 }
 
+function overlandMain(s: Site, rise: number) {
+  const y = s.deckY + 34;
+  for (const x of [-84, 84]) {
+    const top = s.footing(x, 0, 31, 66, slate, y);
+    s.box(petrol, [x, top + 6, 0], [32, 14, 68]);
+    s.box(bone, [x, top + 14, 0], [38, 6, 74]);
+    s.box(saffron, [x, top - 6, 0], [33, 8, 68]);
+  }
+  for (const z of [-18, 18]) {
+    const p = (i: number): SitePoint => [
+      84 * Math.cos((Math.PI * i) / 10),
+      y + 9 + rise * Math.sin((Math.PI * i) / 10),
+      z,
+    ];
+    for (let i = 0; i < 10; i++) {
+      s.beam(z < 0 ? enamel : petrol, p(i), p(i + 1), 15, 14);
+      s.beam(
+        i === 2 || i === 8 ? saffron : bone,
+        p(i - 0.1),
+        p(i + 0.1),
+        17,
+        16,
+      );
+      if (i % 2 === 1 && z < 0) s.box(slate, [p(i)[0], p(i)[1], 0], [8, 8, 34]);
+    }
+  }
+}
+
+function noria(s: Site) {
+  const y = s.deckY + 34;
+  const point = (x: number, r: number, i: number): SitePoint => {
+    const a = (i * Math.PI) / 10;
+    return [x, y + r * Math.sin(a), r * Math.cos(a)];
+  };
+  for (let i = 0; i < 20; i++) {
+    for (const x of [-10, 10]) {
+      s.face(
+        x < 0 ? bone : petrol,
+        point(x, 35, i),
+        point(x, 40, i),
+        point(x, 40, i + 1),
+        point(x, 35, i + 1),
+      );
+      if (i % 2 === 0)
+        s.beam(
+          x < 0 ? enamel : petrol,
+          point(x, 2, i),
+          point(x, 37, i + 0.7),
+          3.6,
+          4.2,
+        );
+    }
+    s.face(
+      glass,
+      point(-10, 35, i),
+      point(10, 35, i),
+      point(10, 35, i + 1),
+      point(-10, 35, i + 1),
+    );
+    s.face(
+      enamel,
+      point(-10, 40, i),
+      point(10, 40, i),
+      point(10, 40, i + 1),
+      point(-10, 40, i + 1),
+    );
+    s.face(
+      saffron,
+      point(-12, 39, i),
+      point(12, 39, i),
+      point(12, 44, i + 0.32),
+      point(-12, 44, i + 0.32),
+    );
+    s.face(
+      clay,
+      point(-12, 44, i + 0.32),
+      point(12, 44, i + 0.32),
+      point(12, 44, i + 0.47),
+      point(-12, 44, i + 0.47),
+    );
+  }
+  for (const x of [-16, 16]) {
+    const top: SitePoint = [x, y, 0];
+    for (const z of [-20, 20]) {
+      const foot = s.footing(x, z, 10, 14, slate, y - 35);
+      s.beam(concrete, [x, foot, z], top, 7, 9);
+    }
+    s.box(petrol, top, [8, 17, 19]);
+  }
+  s.box(glass, [0, y, 0], [43, 11, 11]);
+  s.box(saffron, [-22, y, 0], [4, 9, 9]);
+  // Raised collection trough from the bucket lips back into the high pool.
+  const quay = s.footing(68, 0, 21, 30, slate, y + 3);
+  s.box(concrete, [68, quay + 8, 0], [17, 16, 24]);
+  s.beam(petrol, [15, y + 30, 0], [78, y + 18, 0], 16, 8);
+  s.beam(bone, [14, y + 33, 0], [79, y + 21, 0], 18, 3);
+  s.beam(enamel, [16, y, 0], [16, y + 29, 0], 6);
+  s.beam(slate, [16, y, 0], [50, y + 22, 0], 5);
+}
+
 function leafMass(
   s: Site,
   [x, y, z]: SitePoint,
@@ -334,6 +434,65 @@ function rainTree(s: Site, x: number, z: number, h: number, spread: number) {
     s.beam(0x584d33, stem, p, h * 0.08);
     leafMass(s, p, spread * 0.72, h * 0.32, color, k * h);
   }
+}
+
+function skyGardens(s: Site, tiers: number, trim: number) {
+  const bed = s.footing(0, 0, 86, 79, slate);
+  const base = Math.max(s.deckY + 3, bed + 12);
+  s.box(petrol, [0, (base + bed) / 2, 0], [78, base - bed, 68]);
+  function terrace(x: number, z: number, y: number, n: number) {
+    const top = y + 22 * n;
+    s.box(glass, [x, (top + y) / 2, z], [58, top - y, 56]);
+    for (let i = 0; i <= n; i++) {
+      const level = y + i * 22;
+      s.box(i % 3 === 0 ? trim : bone, [x, level, z], [69, 5, 66]);
+      if (i < n) {
+        s.box(0x398986, [x, level + 9, z], [59, 5, 57]);
+        s.box(0x348b57, [x + 19, level + 5, z - 26], [29, 7, 14]);
+        if (i % 2 === 0)
+          leafMass(s, [x + 25, level + 11, z - 31], 14, 11, 0x93c646, i);
+      }
+    }
+    for (const sign of [-1, 1]) {
+      s.beam(
+        concrete,
+        [x + sign * 24, y - 3, z - 29],
+        [x + sign * 18, top + 7, z - 29],
+        6,
+      );
+      s.box(
+        petrol,
+        [x + sign * 28, (y + top) / 2, z + 12],
+        [13, top - y + 10, 23],
+      );
+    }
+    s.box(trim, [x - 16, top + 7, z + 5], [18, 10, 41]);
+    for (const side of [-1, 1]) {
+      const centre: SitePoint = [x + 7, top + 27, z];
+      const eave: SitePoint = [x + 7 + side * 35, top + 14, z - 29];
+      s.face(trim, eave, [eave[0], top + 14, z + 29], centre);
+      s.face(
+        trim,
+        [x - 28, top + 14, z + side * 29],
+        [x + 42, top + 14, z + side * 29],
+        centre,
+      );
+      s.beam(
+        bone,
+        [x + 7 + side * 22, top, z],
+        [x + 7 + side * 22, top + 19, z],
+        4,
+      );
+    }
+    return top;
+  }
+  const top = terrace(0, 0, base, tiers);
+  const deck = s.footing(58, 99, 76, 80, slate, base);
+  const lower = terrace(58, 99, deck, tiers - 2);
+  s.beam(petrol, [0, lower - 16, 0], [58, lower - 16, 99], 17, 10);
+  s.beam(bone, [0, lower - 10, 0], [58, lower - 10, 99], 21, 3);
+  s.beam(trim, [0, top - 12, 0], [50, lower - 9, 74], 3);
+  s.beam(bone, [58, lower - 52, 99], [23, lower - 21, 39], 5);
 }
 
 function hillside(s: Site) {
@@ -440,6 +599,31 @@ export function buildMonsoonLandscape(
     draw(s);
     s.finish();
   };
+  for (const [i, u] of [0.298, 0.378, 0.447, 0.509].entries())
+    site("noria-" + i, u, 76, noria, 0, -0.52);
+  site("garden-main", 0.698, 0, (s) => overlandMain(s, 52), 0, 0.41);
+  site("delta-main", 0.963, 0, (s) => overlandMain(s, 38), 0, -0.17);
+  site("civic-gardens", 0.052, 163, (s) => skyGardens(s, 7, clay), 0, 1);
+  site(
+    "polder-gardens",
+    0.219,
+    209,
+    (s) => skyGardens(s, 9, saffron),
+    0,
+    -0.91,
+  );
+  site("works-gardens", 0.244, -213, (s) => skyGardens(s, 6, clay), 0, -0.21);
+  site(
+    "descent-gardens",
+    0.143,
+    -207,
+    (s) => skyGardens(s, 5, enamel),
+    0,
+    -0.36,
+  );
+  site("lock-gardens", 0.628, -148, (s) => skyGardens(s, 5, clay), 0, -0.28);
+  site("garden-tiers", 0.745, 220, (s) => skyGardens(s, 8, enamel), 0, 0.1);
+  site("hill-tiers", 0.759, -176, (s) => skyGardens(s, 5, saffron), 0, -0.97);
   site("headworks", 0.086, 114, headworks);
   site("intake-house", 0.105, -100, (s) =>
     floodOffice(s, 0, 0, s.deckY + 69, 58, 72),

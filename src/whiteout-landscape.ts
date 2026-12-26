@@ -20,7 +20,9 @@ function ice(site: Site, depth: number, crest: SitePoint[], rake: number) {
     const fold = depth * (i % 3 === 1 ? 0.21 : 0.09);
     return [
       [x, Math.min(foot, y) - 56, z],
-      [x + fold, y - (y - foot) * 0.52, z + rake * 0.25],
+      [x + fold, y - (y - foot) * 0.57, z + rake * 0.25],
+      [x + fold * 0.73, y - (y - foot) * 0.48, z + rake * 0.39],
+      [x + fold * 0.65, y - (y - foot) * 0.46, z + rake * 0.41],
       [x + fold * 0.75, y - drift * 1.35, z + rake * 0.78],
       [x + fold, y - drift, z + rake],
       [x + depth * 0.36, y, z + rake],
@@ -28,20 +30,141 @@ function ice(site: Site, depth: number, crest: SitePoint[], rake: number) {
       [rear, Math.min(site.ground(rear, z), y) - 62, z],
     ] as SitePoint[];
   });
-  const facets = [0x498bb3, 0x6acded, 0xb8edfa, ceramic, 0xd7e9f4, 0x84a8c0];
-  const shadow = [0x234f75, 0x478ebf, 0x79cbda, 0xc0e5f1, 0x9bcbdb, 0x456f8b];
+  const facets = [
+    0x478fb8,
+    0x236e94,
+    0x99f4ff,
+    0x62d3f0,
+    0xc9faff,
+    ceramic,
+    0xd7e9f4,
+    0x84a8c0,
+  ];
+  const shadow = [
+    0x21486d, 0x123a5e, 0x50c5e1, 0x308dbc, 0x78d6eb, 0xc0e5f1, 0x9bcbdb,
+    0x456f8b,
+  ];
   for (let i = 1; i < edge.length; i++) {
     const a = edge[i - 1],
       b = edge[i];
     for (let j = 0; j < facets.length; j++) {
-      const color = j < 3 && b[1][1] < a[1][1] ? shadow[j] : facets[j];
+      const color = j < 5 && b[1][1] < a[1][1] ? shadow[j] : facets[j];
       site.face(color, a[j], b[j], b[j + 1]);
-      site.face(j === 1 ? shadow[j] : color, a[j], b[j + 1], a[j + 1]);
+      site.face(j === 3 ? shadow[j] : color, a[j], b[j + 1], a[j + 1]);
     }
   }
   for (const a of [edge[0], edge[edge.length - 1]])
     for (let j = 1; j < a.length - 1; j++)
       site.face(j < 3 ? 0x4c879e : 0xb7e5ef, a[0], a[j], a[j + 1]);
+}
+
+function aperture(s: Site, r: number) {
+  const bed = s.footing(0, 0, r * 1.6, r * 1.36, steel, s.deckY + 7);
+  s.box(ceramic, [0, bed, 0], [r * 1.74, 3, r * 1.6]);
+  const local = (x: number, y: number, z: number): SitePoint => [
+    r * x,
+    bed + r * (1.32 + y),
+    r * z,
+  ];
+  s.drum(navy, local(0, -1.15, 0), r * 0.78, r * 0.67, r * 0.34, 12);
+  s.drum(orange, local(0, -0.96, 0), r * 0.71, r * 0.71, r * 0.08, 12);
+  s.drum(ceramic, local(0, -0.89, 0), r * 0.79, r * 0.79, r * 0.06, 12);
+  for (const sign of [-1, 1]) {
+    for (const side of [-1, 1])
+      s.beam(
+        steel,
+        local(sign * 0.49, -0.87, side * 0.44),
+        local(sign * 1.07, 0, 0),
+        r * 0.165,
+      );
+    s.box(orange, local(sign * 1.02, 0, 0), [0.25 * r, 0.35 * r, 0.31 * r]);
+    s.box(navy, local(sign * 1.07, 0, 0), [0.19 * r, 0.19 * r, 0.35 * r]);
+  }
+  // An open, inclined reflector with its secondary on a four-legged spider.
+  const ring = (i: number, radius: number, depth: number) => {
+    const a = (i * Math.PI) / 12;
+    const h = radius * Math.sin(a);
+    return local(
+      radius * Math.cos(a),
+      0.94 * h + 0.34 * depth,
+      0.34 * h - 0.94 * depth,
+    );
+  };
+  const lens = ring(0, 0, 0.61);
+  for (let i = 0; i < 24; i++) {
+    const edge = (a: number, b: number, c: number, d: number, tint: number) =>
+      s.face(
+        tint,
+        ring(i, a, b),
+        ring(i + 1, a, b),
+        ring(i + 1, c, d),
+        ring(i, c, d),
+      );
+    edge(0.69, -0.11, 0.69, 0.01, navy);
+    edge(0.69, 0.01, 0.9, 0.13, i % 2 ? 0x7bc7e4 : 0xb9effd);
+    edge(0.9, 0.13, 1, 0.13, i % 6 === 0 ? orange : ceramic);
+    edge(1, 0.13, 1, -0.11, steel);
+    edge(1, -0.11, 0.69, -0.11, navy);
+    if (i % 6 === 3) {
+      s.beam(steel, ring(i, 0.89, 0.1), lens, r * 0.045);
+      s.beam(orange, ring(i - 1, 0.93, 0.12), ring(i, 0.93, 0.14), r * 0.09);
+    }
+  }
+  s.box(navy, lens, [r * 0.23, r * 0.25, r * 0.16]);
+  s.box(orange, ring(0, 0, 0.7), [r * 0.17, r * 0.19, r * 0.06]);
+  s.box({ lit: 0xffe6ad }, ring(0, 0, 0.73), [r * 0.07, r * 0.11, r * 0.04]);
+}
+
+function transfer(s: Site, height: number, span: number) {
+  const y = s.deckY + height;
+  const length = span * 2;
+  s.box(navy, [0, y, 0], [length, 14, 16]);
+  s.box(orange, [0, y - 4, 0], [length, 4, 17]);
+  s.box(ceramic, [0, y + 6, 0], [length, 3, 19]);
+  for (const sign of [-1, 1]) {
+    const x = sign * span;
+    const foot = s.footing(x, 0, 34, 41, steel, y - 21);
+    s.box(orange, [x, foot - 15, 0], [35, 4, 42]);
+    for (const z of [-20, 20]) {
+      s.box(navy, [x, foot - 15, z], [13, 30, 4]);
+      s.box(orange, [x, foot - 4, z], [10, 6, 6]);
+      s.beam(ceramic, [x, foot - 8, z], [x - sign * 15, foot + 9, z], 3);
+    }
+    s.box(ceramic, [x, y - 8, 0], [35, 27, 42]);
+    s.box(navy, [x, y + 3, 0], [38, 11, 45]);
+    s.box(orange, [x, y + 11, 0], [41, 6, 47]);
+    s.box(0x86bdce, [x, y + 4, 0], [39, 3, 46]);
+    s.beam(steel, [x, y - 21, 0], [x - sign * 34, y - 5, 0], 14, 6);
+    for (const z of [-14, 14]) {
+      const head: SitePoint = [x - sign * 6, y + 44, z];
+      s.beam(ceramic, [x + sign * 7, y + 11, z], head, 5);
+      s.beam(steel, head, [x - sign * 12, y + 11, z], 3);
+      s.beam(navy, head, [x * 0.26, y + 1, z * 0.52], 2);
+      s.beam(navy, head, [x * 0.56, y + 1, z * 0.52], 2);
+      s.box(orange, head, [6, 8, 7]);
+    }
+    s.box(navy, [x - sign * 6, y + 42, 0], [6, 5, 26]);
+  }
+  for (let i = -3; i <= 3; i++)
+    s.box(steel, [(i * span) / 4, y, 0], [3, 16, 20]);
+}
+
+function cliffGallery(s: Site, bays: number) {
+  const length = bays * 30;
+  const y = s.footing(3, 0, 12, length, steel, s.deckY + 23);
+  s.box(navy, [0, y + 6, 0], [32, 14, length]);
+  s.box(0x5ca7bf, [6, y + 10, 0], [23, 6, length + 1]);
+  s.box(ceramic, [3, y + 15, 0], [44, 5, length + 9]);
+  s.box(orange, [18, y, 0], [9, 4, length + 3]);
+  for (let i = 0; i <= bays; i++) {
+    const z = i * 30 - length / 2;
+    const foot = s.footing(7, z, 16, 6, navy);
+    s.beam(steel, [9, foot, z], [21, y, z], 5);
+    s.beam(ceramic, [23, y - 2, z], [17, y + 14, z], 5);
+    s.beam(orange, [-10, y + 12, z], [-10, y + 29, z], 4);
+    s.beam(steel, [-10, y + 28, z], [24, y + 15, z], 3);
+    if (i < bays) s.box({ lit: 0xffcd87 }, [17, y + 9, z + 15], [2, 2, 17]);
+  }
 }
 
 function receiver(site: Site, x: number, z: number, r: number) {
@@ -189,6 +312,33 @@ export function buildWhiteoutLandscape(
       x,
       b,
     );
+
+  const margin = place("basin-annex", 0.455, -58);
+  cliffGallery(margin, 5);
+  margin.finish();
+  const cut = place("cut-annex", 0.537, -56);
+  cliffGallery(cut, 4);
+  cut.finish();
+  const camp = place("ridge-annex", 0.709, -71);
+  cliffGallery(camp, 6);
+  camp.finish();
+
+  const crossing = place("uplink", 0.14, 0, 0, 0.56);
+  transfer(crossing, 46, 87);
+  crossing.finish();
+  const link = place("core-link", 0.668, 0, 0, -0.54);
+  transfer(link, 56, 128);
+  link.finish();
+
+  const meridian = place("meridian", 0.233, -156, 0, -0.31);
+  aperture(meridian, 64);
+  meridian.finish();
+  const summit = place("zenith", 0.842, 184, -1, 0.26);
+  aperture(summit, 83);
+  summit.finish();
+  const reference = place("reference", 0.974, 127, 0, 0.3);
+  aperture(reference, 62);
+  reference.finish();
 
   const stores = place("field-base", 0.087, 64);
   fieldLab(stores, 0, -10, 88, orange);
