@@ -1,7 +1,12 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
-import { scenicSite, type SitePoint } from "./scenic-site.ts";
+import {
+  scenicBatch,
+  scenicSite,
+  siteFrame,
+  type SitePoint,
+} from "./scenic-site.ts";
 import { LOCK_WATER_LEVEL } from "./hydraulic-lock.ts";
 
 type Site = ReturnType<typeof scenicSite>;
@@ -324,11 +329,15 @@ function overlandMain(s: Site, rise: number) {
   }
 }
 
-function noria(s: Site) {
-  const y = s.deckY + 34;
+function bucketWheel(
+  textures: CircuitTextures,
+  environment: EnvironmentSurface,
+) {
+  const batch = scenicBatch();
+  const s = siteFrame(batch, new THREE.Vector3(), 0, environment);
   const point = (x: number, r: number, i: number): SitePoint => {
     const a = (i * Math.PI) / 10;
-    return [x, y + r * Math.sin(a), r * Math.cos(a)];
+    return [x, r * Math.sin(a), r * Math.cos(a)];
   };
   for (let i = 0; i < 20; i++) {
     for (const x of [-10, 10]) {
@@ -377,6 +386,16 @@ function noria(s: Site) {
       point(-12, 44, i + 0.47),
     );
   }
+  const wheel = new THREE.Group();
+  batch.mount(wheel, "monsoon-wheel", textures);
+  return wheel;
+}
+
+function noria(s: Site, wheel: THREE.Group) {
+  const y = s.deckY + 34;
+  wheel.position.copy(s.point([0, y, 0]));
+  const axle = s.point([1, y, 0]).sub(wheel.position);
+  wheel.rotation.set(0, Math.atan2(-axle.z, axle.x), 0, "YXZ");
   for (const x of [-16, 16]) {
     const top: SitePoint = [x, y, 0];
     for (const z of [-20, 20]) {
@@ -599,8 +618,18 @@ export function buildMonsoonLandscape(
     draw(s);
     s.finish();
   };
-  for (const [i, u] of [0.298, 0.378, 0.447, 0.509].entries())
-    site("noria-" + i, u, 76, noria, 0, -0.52);
+  const rotor = bucketWheel(textures, environment);
+  const wheels = [0.298, 0.378, 0.447, 0.509].map((u, i) => {
+    const wheel = rotor.clone();
+    site("noria-" + i, u, 76, (s) => noria(s, wheel), 0, -0.52);
+    scene.add(wheel);
+    return wheel;
+  });
+  const pumps = environment.animateLandmark;
+  environment.animateLandmark = (time) => {
+    pumps?.(time);
+    for (const wheel of wheels) wheel.rotation.x = time * 0.16;
+  };
   site("garden-main", 0.698, 0, (s) => overlandMain(s, 52), 0, 0.41);
   site("delta-main", 0.963, 0, (s) => overlandMain(s, 38), 0, -0.17);
   site("civic-gardens", 0.052, 163, (s) => skyGardens(s, 7, clay), 0, 1);

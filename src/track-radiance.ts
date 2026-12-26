@@ -78,6 +78,7 @@ const animatedCasters = new Set([
   "dock-hoist-cassette",
   "solar-receiver-jaw",
   "lock-12-ventilators",
+  "monsoon-wheel-fabric",
 ]);
 
 function runningSurface(name: string) {
