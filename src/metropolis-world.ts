@@ -106,7 +106,10 @@ export function buildMetropolis(
     clearsMetropolisRoad,
   );
   const { volumes } = architecture;
-  const tower = volumes.find((v) => v.side === 1 && v.u > 0.84 && v.u < 0.845)!;
+  const tower = volumes.find(
+    (v) =>
+      v.kind === "freight-ward" && v.side === 1 && v.u > 0.83 && v.width >= 48,
+  )!;
   buildYuzuSign(root, tower, box);
   const traffic = buildVesperTraffic(root, architecture, box);
 
@@ -237,7 +240,7 @@ export function buildMetropolis(
       side: THREE.DoubleSide,
     });
     // Stage the local plates in gaps between buildings rather than behind them.
-    for (const [index, u] of [0.09, 0.255, 0.56, 0.84].entries()) {
+    for (const [index, u] of [0.085, 0.229, 0.565, 0.864].entries()) {
       const s = u * track.length;
       const f = track.frame(s);
       const center = f.p.clone().addScaledVector(f.right, f.width + 18);

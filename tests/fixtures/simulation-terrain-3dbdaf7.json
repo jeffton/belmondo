@@ -77,9 +77,9 @@
       "vertices": 40401,
       "gridDigest": "ce027665cdef4b8b4385b596951b373baca069bce65c6046bf3c933f9dd3cf73",
       "heightDigest": "5a5182cd4b0a43cb37000b9f5248bec642cacd126b3172a3fdce18a748fe40fd",
-      "sweepDigest": "308cda0784eeaf2375a5cba41104d4c728bd8599aa6fd7f86c741c3fda2f1039",
+      "sweepDigest": "412385eebb9af5e045eb53ddbf9dfd8c58f6c1e1bb0e52886d0e861d338ed259",
       "probeCount": 3087,
-      "contactCount": 770
+      "contactCount": 415
     }
   }
 }

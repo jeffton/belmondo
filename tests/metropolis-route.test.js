@@ -413,7 +413,33 @@ test("VESPER: measured-speed replay isolates air yaw from air drag", (t) => {
   t.diagnostic(JSON.stringify(results));
 });
 
-for (let speedClass = 0; speedClass < 3; speedClass++) {
+test("VESPER: unassisted STRIKER race pace stays in the field on either route", () => {
+  // Slowest clean C2 STRIKER grid-to-lap mean on the other seven courses:
+  // 193.925 m/s through MONSOON's conduit, without pads or traffic.
+  for (const id of [1, 2]) {
+    const race = new Race(track, 0, "trial", 1, terrain.simulation);
+    race.countdown = 0;
+    race.pickups = [];
+    const ship = race.player;
+    ship.id = id;
+    let speedSum = 0;
+    let samples = 0;
+    let fork = 0;
+    while (ship.lap === 1 && samples < 180 * 120) {
+      race.update(1 / 120, {});
+      assert(!ship.wallTouched && !ship.recoveredThisStep);
+      speedSum += Math.hypot(ship.velocity.x, ship.velocity.z);
+      samples++;
+      if (ship.branch && !track.bounds(ship.contactS, ship.branch).connected)
+        fork = ship.branch;
+    }
+    assert.equal(ship.lap, 2);
+    assert.equal(fork, id === 1 ? -1 : 1);
+    assert(speedSum / samples >= 193.9, `mean speed ${speedSum / samples}`);
+  }
+});
+
+for (let speedClass = 0; speedClass < SPEED_CLASSES.length; speedClass++) {
   for (let craft = 0; craft < CRAFT.length; craft++) {
     for (const branch of [-1, 1]) {
       test(`VESPER: class ${speedClass + 1} ${CRAFT[craft].name}, fork ${branch}, physically earns a clean lap`, (t) => {

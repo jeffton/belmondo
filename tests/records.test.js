@@ -49,6 +49,15 @@ test("course insertion keeps existing records attached to their course and never
   );
 });
 
+test("the city-block time stays separate from the skyline route at the same pace", () => {
+  const vesper = TRACKS.find((track) => track.name === "VESPER CIRCUIT");
+  const oldTime = "vesper-1-finish-end-0-trial-c2-4laps-pace1.4";
+  assert.notEqual(
+    localRecordKey(vesper.layoutId, 0, "trial", SPEED_CLASSES[1], 4),
+    oldTime,
+  );
+});
+
 test("changed physical pace cannot reuse a class record or collide with another tier", () => {
   const keys = new Set();
   for (const spec of SPEED_CLASSES) {

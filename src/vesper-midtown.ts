@@ -1,4 +1,5 @@
-import type * as THREE from "three";
+import * as THREE from "three";
+import { lightStrip } from "./light-sources.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { region, type Survey } from "./relief.ts";
 import type { SiteLighting, SitePoint } from "./scenic-site.ts";
@@ -173,8 +174,60 @@ function operaHotel(s: Survey, high: number, glow: number) {
   }
 }
 
+type Lantern = { center: THREE.Vector3; tint: number };
+
+function lightLanterns(scene: THREE.Object3D, lamps: Lantern[]) {
+  const halo = new THREE.ShaderMaterial({
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    vertexShader: `
+      varying vec2 offset;
+      varying vec3 tint;
+      varying float visibility;
+      void main() {
+        vec4 p = modelViewMatrix * instanceMatrix[3];
+        visibility = 1.0 - smoothstep(230.0, 750.0, -p.z);
+        offset = position.xy;
+        tint = instanceColor;
+        p.xy += offset;
+        // Project the glow just in front of the paper, along the same sightline.
+        p.xyz *= 1.0 - 5.0 / max(10.0, -p.z);
+        gl_Position = projectionMatrix * p;
+      }
+    `,
+    fragmentShader: `
+      varying vec2 offset;
+      varying vec3 tint;
+      varying float visibility;
+      void main() {
+        float r2 = dot(offset, offset);
+        float core = exp2(-0.18 * r2);
+        float haze = 0.29 * exp2(-0.029 * r2);
+        vec3 amber = mix(tint, vec3(1.0, 0.72, 0.30), core);
+        gl_FragColor = vec4(amber, visibility * (0.66 * core + haze));
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const lights = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(32, 32),
+    halo,
+    lamps.length,
+  );
+  lights.name = "vesper-lantern-glow";
+  const placement = new THREE.Matrix4();
+  lamps.forEach(({ center, tint }, i) => {
+    lights.setMatrixAt(i, placement.makeTranslation(center));
+    lights.setColorAt(i, new THREE.Color(tint));
+    lightStrip(lights, center, center, tint, 55, 0.94);
+  });
+  scene.add(lights);
+}
+
 function lanterns(
   s: Survey,
+  lamps: Lantern[],
   deck: number,
   left: number,
   right: number,
@@ -197,12 +250,17 @@ function lanterns(
     s.beam(night, wire(j - 1), knot, 0.8);
     if (j === 8) continue;
     const [x, y, z] = knot;
-    const warm = j % 3 === 1;
-    const ink = warm ? 0xffdd94 : j % 2 ? 0xfc5577 : 0xff7857;
+    const [upper, lower, tint] =
+      j % 3 === 1
+        ? [0xffc66a, 0xff8842, 0xffac51]
+        : j % 2
+          ? [0xff4e5e, 0xdc3046, 0xff4952]
+          : [0xff7339, 0xe84328, 0xff6532];
     s.drum(brass, [x, y - 5, z], 2.1, 1.7, 11, 5);
-    s.drum({ lit: ink }, [x, y - 4, z], 4.1, 2.4, 4, 6);
-    s.drum({ lit: warm ? 0xff9958 : 0xdd3250 }, [x, y - 8, z], 2.5, 4.1, 4, 6);
-    s.box({ lit: 0xff925e }, [x, y - 12, z], [1.4, 3.2, 1.4]);
+    s.drum({ lit: upper }, [x, y - 4, z], 4.1, 2.4, 4, 6);
+    s.drum({ lit: lower }, [x, y - 8, z], 2.5, 4.1, 4, 6);
+    s.box(0xe3542a, [x, y - 12, z], [1.4, 3.2, 1.4]);
+    lamps.push({ center: s.point([x, y - 6, z]), tint });
   }
 }
 
@@ -285,10 +343,11 @@ export function buildVesperMidtown(
   operaHotel(studios.local(-217, -536, 1.86), 247, porcelain);
   studios.finish();
   const apron = district("east-air-terminal", "self-lit");
-  skyport(apron.local(1397, 830));
+  skyport(apron.local(1575, 830));
   operaHotel(apron.local(1110, 1988), 299, orchid);
   apron.finish();
   const festival = district("lantern-festival", "spill");
+  const lamps: Lantern[] = [];
   for (const [u, left, right, skew] of [
     [0.446, -88, 65, 10],
     [0.484, -64, 58, -14],
@@ -297,9 +356,10 @@ export function buildVesperMidtown(
     [0.606, -60, 64, -12],
   ]) {
     const { site, deck } = station(festival, u);
-    lanterns(site, deck, left, right, skew);
+    lanterns(site, lamps, deck, left, right, skew);
   }
   festival.finish();
+  lightLanterns(scene, lamps);
   const hotel = district("opera-hotel", "self-lit");
   operaHotel(hotel.local(-971, 1241, -Math.PI / 2), 170, orchid);
   hotel.finish();

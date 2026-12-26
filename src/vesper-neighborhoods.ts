@@ -454,9 +454,9 @@ export function buildVesperNeighborhoods(
 ) {
   const quarters = [
     ["exchange", 0, 735, 0, exchange],
-    ["skyrail", 1680, 0, -Math.PI / 2, skyrail],
+    ["skyrail", 1900, 0, -Math.PI / 2, skyrail],
     ["old-town", -1920, 0, -Math.PI / 2, oldTown],
-    ["north-bank", 0, -935, 0, northBank],
+    ["north-bank", 0, -1475, 0, northBank],
     ["south-quarters", 0, 2100, 0, southQuarters],
   ] as const;
   for (const [name, x, z, yaw, build] of quarters) {

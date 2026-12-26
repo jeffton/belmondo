@@ -12,6 +12,7 @@ import {
 } from "../src/metropolis-world.ts";
 import { newCourseRecipe, biomeLandHeight } from "../src/new-course-recipes.ts";
 import { getTrackPickups } from "../src/pickups.ts";
+import { circuitSources } from "../src/light-sources.ts";
 import { createSky, paintSky } from "../src/sky.ts";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -168,6 +169,24 @@ test("VESPER architecture grounds on actual rendered terrain and clears banked h
           "city datum does not swell into rooftops",
         );
       }
+    }
+  }
+  const lanterns = circuitSources(root.getObjectByName("vesper-lantern-glow"));
+  for (const u of [0.446, 0.484, 0.537, 0.583, 0.606]) {
+    const road = track.frame(u * track.length);
+    for (const lane of [-1, 0, 1]) {
+      const point = road.p
+        .clone()
+        .addScaledVector(road.right, lane * road.width);
+      assert(
+        lanterns.some(
+          ({ start, radius, color }) =>
+            start.y > point.y &&
+            start.distanceTo(point) < radius &&
+            color.r > color.b,
+        ),
+        `warm lantern light reaches the deck at ${u}, lane ${lane}`,
+      );
     }
   }
   assert(root.getObjectByName("broken-neon-deck-reflections"));

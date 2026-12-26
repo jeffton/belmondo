@@ -453,12 +453,12 @@
       "window": [0.935, 0.104],
       "road": {
         "outside": [
-          4204,
-          "a92b91051b9252a9279952582c0cb8a176bbc946f0c9ede14b6cee4c429226f9"
+          4278,
+          "dfb761bb67113ce7f281559bb943f655331afaf1c2d3fde8a76059807185b0b6"
         ],
         "home": [
-          852,
-          "4dc27dd1fb85bbf48502acff0667d4f16a9f8875adc0bec642aa2f898e9207c9"
+          866,
+          "bab04d4297a2fe499766e32f46595f75a66b4972d5fe616446059b9e2e4cfea1"
         ]
       },
       "terrain": {
@@ -498,22 +498,22 @@
         ],
         "tops": {
           "outside": [
-            7919,
-            "0b06d34e2f1a56b7a72abbd62560755cf07bf6bd5a866396ce23b989f3a3aa89"
+            7980,
+            "783df9c7b9c3fadd4aa4d61daf68dbcb673a3e41ee6ad99eeff2404300fa309c"
           ],
           "home": [
-            1781,
-            "42906c1e695eb74cf762ed5d85a5a879ed630fe274a3f3439905df884643c04e"
+            1888,
+            "aa40f74b42a9c6249c059bc210556dbc4e880405779f64b23792a571881e6142"
           ]
         },
         "walls": {
           "outside": [
-            7958,
-            "bccde4b1dd168d66a417b325a2090b40014c16930e25b24fc65b290c61f4d1c2"
+            8044,
+            "a18e2d7e2b005d0741a9f2e8e5e7c7cf218d091751cc729e2413d6f93b21ef76"
           ],
           "home": [
-            1780,
-            "6c44b58392aea155f68a5d312bb3d26a5492fb7520874597831d985ae6a327f0"
+            1862,
+            "b7c76d472e1794807be330463ea26d0c27b6c0cdcc429c3e061a705bcf91bfae"
           ]
         }
       }

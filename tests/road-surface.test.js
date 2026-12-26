@@ -54,7 +54,7 @@ const RENDER_FIXTURES = [
   [
     "VESPER CIRCUIT",
     "vesper-1-finish-end",
-    "d1b2bc67d2a2e51024c91b5456c87f0335f24ef74e0f194835897e8abe22488c",
+    "b7deeaa195318f5284192991c7a1307eff67136a6184342f198f358265a0660e",
   ],
 ];
 // These indices belong to the frozen fixtures above, not the course menu.

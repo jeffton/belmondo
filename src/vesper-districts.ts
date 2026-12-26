@@ -567,11 +567,11 @@ function planVesperTraffic(
 ) {
   const lanes = [];
   for (const [u, side, length, height, kind] of [
-    [0.145, 1, 180, 44, "skyport-delivery"],
+    [0.174, 1, 180, 44, "skyport-delivery"],
     [0.235, 1, 155, 39, "terrace-commute"],
     [0.515, -1, 145, 38, "market-delivery"],
     [0.75, 1, 205, 46, "civic-skytram"],
-    [0.855, -1, 170, 38, "freight-shuttle"],
+    [0.889, -1, 170, 38, "freight-shuttle"],
   ] satisfies [number, number, number, number, string][]) {
     const f = track.frame(u * track.length);
     const forward = new THREE.Vector3(f.tangent.x, 0, f.tangent.z).normalize();

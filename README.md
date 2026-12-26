@@ -29,7 +29,7 @@ Difficulty progression:
 - **Faultline:** highland-rim esses, an exposed quarry-bench fork versus a deep mineral bore, a curved cross-pit launch and low extraction shelves weaving beneath the upper approach.
 - **Cinderline — 8.2 km:** three continuous-deck compression waves, a basalt-gorge S-route versus a broad banked caldera rim, and grounded geothermal works.
 - **Noctilucent — 6.1 km:** grade-separated figure-eight with a 124 m-high crossing. A dock hoist lowers a freight cassette on the quay before the descent into the home straight.
-- **Vesper Circuit:** tight elevated metropolitan turns, tunnels and sustained airbrake demands.
+- **Vesper Circuit:** climb past the skyport, dive into the split-level terminal and race back through the lantern market and civic skywalks. The skyline route has separate time records; trophies and unlocks stay with the circuit.
 
 Grandstands and road-integrated checkerboard line each complete home straight. Both crossing levels use their actual road surfaces; proximity cannot award progress on another part of the circuit.
 
