@@ -3,26 +3,9 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { bakeLights } from "../src/circuit-light-volume.ts";
 import { circuitSources, lightStrip, skyCover } from "../src/light-sources.ts";
-
-function texel(texture, { x, y, z }) {
-  const { image } = texture;
-  const i = 4 * (x + image.width * (y + image.height * z));
-  return Array.from(image.data.subarray(i, i + 4));
-}
+import { brickSample, texel } from "./helpers/light-volume.js";
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
-
-function brickSample(bake, page, local) {
-  const { circuitOrigin, circuitPages, circuitIrradiance, circuitDirection } =
-    bake.uniforms;
-  const index = page.clone().sub(circuitOrigin.value);
-  const slot = texel(circuitPages.value, index);
-  assert.equal(slot[3], 255);
-  const p = v(...slot)
-    .multiplyScalar(9)
-    .add(local);
-  return [texel(circuitIrradiance.value, p), texel(circuitDirection.value, p)];
-}
 
 test("sparse light bricks agree across negative-world seams; unrouted bricks stay empty", () => {
   const scene = new THREE.Group();

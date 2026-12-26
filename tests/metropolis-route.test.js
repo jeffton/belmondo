@@ -413,7 +413,7 @@ test("VESPER: measured-speed replay isolates air yaw from air drag", (t) => {
   t.diagnostic(JSON.stringify(results));
 });
 
-test("VESPER: unassisted STRIKER race pace stays in the field on either route", () => {
+test("VESPER: STRIKER AI without pads maintains race pace on either route", () => {
   // Slowest clean C2 STRIKER grid-to-lap mean on the other seven courses:
   // 193.925 m/s through MONSOON's conduit, without pads or traffic.
   for (const id of [1, 2]) {

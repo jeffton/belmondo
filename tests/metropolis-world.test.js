@@ -13,6 +13,8 @@ import {
 import { newCourseRecipe, biomeLandHeight } from "../src/new-course-recipes.ts";
 import { getTrackPickups } from "../src/pickups.ts";
 import { circuitSources } from "../src/light-sources.ts";
+import { bakeLights } from "../src/circuit-light-volume.ts";
+import { nearestLight } from "./helpers/light-volume.js";
 import { createSky, paintSky } from "../src/sky.ts";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -172,23 +174,21 @@ test("VESPER architecture grounds on actual rendered terrain and clears banked h
     }
   }
   const lanterns = circuitSources(root.getObjectByName("vesper-lantern-glow"));
+  const spill = bakeLights(lanterns);
   for (const u of [0.446, 0.484, 0.537, 0.583, 0.606]) {
     const road = track.frame(u * track.length);
     for (const lane of [-1, 0, 1]) {
       const point = road.p
         .clone()
         .addScaledVector(road.right, lane * road.width);
+      const [[red, , blue], [, y]] = nearestLight(spill, point);
       assert(
-        lanterns.some(
-          ({ start, radius, color }) =>
-            start.y > point.y &&
-            start.distanceTo(point) < radius &&
-            color.r > color.b,
-        ),
-        `warm lantern light reaches the deck at ${u}, lane ${lane}`,
+        red > blue && y > 128,
+        `warm overhead light reaches the deck at ${u}, lane ${lane}`,
       );
     }
   }
+  spill.dispose();
   assert(root.getObjectByName("broken-neon-deck-reflections"));
   const signs = root.children.filter((o) => o.name === "vesper-municipal-sign");
   assert.equal(signs.length, 4, "all municipal signs clear the race corridor");
