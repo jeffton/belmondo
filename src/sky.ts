@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { cloudFront, ridgeLight } from "./sky-weather.ts";
 import { celestialDirection, COURSE_LIGHTING } from "./course-lighting.ts";
 import { EXPANSION_SKIES } from "./expansion-skies.ts";
 import { vesperTower, vesperFacade } from "./vesper-sky.ts";
@@ -7,6 +8,13 @@ const TAU = Math.PI * 2;
 const stories: Record<string, import("./expansion-skies.ts").SkyStory> = {
   ...EXPANSION_SKIES,
   "PALM BREAKER": {
+    weather: {
+      shade: 0x8db6de,
+      rim: 0xfff6d2,
+      depth: 4.1,
+      stretch: 1.45,
+      opacity: 0.92,
+    },
     dusk: 0x9dd5ef,
     cloud: 0xfff4dc,
     ridge: 0x7dbbc4,
@@ -49,6 +57,9 @@ const stories: Record<string, import("./expansion-skies.ts").SkyStory> = {
       [0.17, 0.15, 0.29, 0.032],
       [0.37, 0.115, 0.41, 0.016],
       [0.795, 0.105, 0.32, 0.023],
+      [0.402, 0.112, 0.138, 0.033],
+      [0.678, 0.105, 0.18, 0.051],
+      [0.956, 0.1, 0.2, 0.011],
     ],
     cities: [
       [0.19, 0.245, 0.055, "terraces"],
@@ -57,6 +68,15 @@ const stories: Record<string, import("./expansion-skies.ts").SkyStory> = {
     ],
   },
   "SOLAR ARRAY": {
+    weather: {
+      relief: 0.12,
+      shade: 0x9a6280,
+      rim: 0xffdc87,
+      depth: 3.7,
+      stretch: 4.4,
+      opacity: 0.9,
+      underlit: true,
+    },
     dusk: 0xd59e70,
     cloud: 0xe6b58f,
     ridge: 0xaa765d,
@@ -100,9 +120,11 @@ const stories: Record<string, import("./expansion-skies.ts").SkyStory> = {
       [1, 0.055],
     ],
     clouds: [
+      [0.085, 0.19, 0.53, 0.011],
       [0.08, 0.2, 0.3, 0.018],
       [0.4, 0.16, 0.38, 0.022],
       [0.73, 0.25, 0.28, 0.025],
+      [0.86, 0.16, 0.46, 0.016],
     ],
     cities: [
       [0.24, 0.29, 0.068, "power"],
@@ -110,6 +132,13 @@ const stories: Record<string, import("./expansion-skies.ts").SkyStory> = {
     ],
   },
   NOCTILUCENT: {
+    weather: {
+      shade: 0x16264a,
+      rim: 0x87bddd,
+      depth: 3.6,
+      stretch: 3.7,
+      opacity: 0.63,
+    },
     dusk: 0x354e66,
     cloud: 0x50627c,
     ridge: 0x263d5d,
@@ -159,8 +188,11 @@ const stories: Record<string, import("./expansion-skies.ts").SkyStory> = {
 };
 
 const rgb = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
-const blend = (a: number[], b: number[], t: number) =>
-  a.map((v: number, i: number) => v + (b[i] - v) * t);
+const blend = (a: number[], b: number[], t: number) => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const smooth = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a));
@@ -233,51 +265,17 @@ function cityAt(groups: [number, number, number, string][], u: number) {
   return null;
 }
 
-// Two banks frame the airport bearing (.545). These are silhouettes on the
-// existing panorama, not billboard sprites or an extra layer of transparency.
-const tradeWinds = [
-  [0.341, 0.052, 0.15],
-  [0.386, 0.042, 0.16],
-  [0.414, 0.035, 0.15],
-  [0.438, 0.026, 0.128],
-  [0.455, 0.021, 0.076],
-  [0.483, 0.025, 0.045],
-  [0.602, 0.023, 0.075],
-  [0.625, 0.032, 0.142],
-  [0.638, 0.038, 0.217],
-  [0.673, 0.034, 0.31],
-  [0.698, 0.041, 0.28],
-  [0.733, 0.053, 0.15],
-];
-function coralClouds(u: number) {
-  let top = 0;
-  for (const [center, width, height] of tradeWinds) {
-    const x = (u - center) / width;
-    if (Math.abs(x) < 1) top = Math.max(top, height * Math.sqrt(1 - x * x));
-  }
-  const base =
-    0.037 + 0.011 * Math.cos(37 * u) + 0.055 * smooth(0.608, 0.687, u);
-  const sunset = 1 - smooth(0.012, 0.225, Math.abs(u - 0.546));
-  const edge = 0.007 * Math.sin(310 * u) + 0.004 * Math.cos(490 * u);
-  return (pixel: number[], latitude: number) => {
-    const pink =
-      sunset *
-      smooth(0.019, 0.115, latitude) *
-      (1 - smooth(0.115, 0.44, latitude));
-    let sky = blend(pixel, [255, 171, 146], pink * 0.87);
-    if (latitude > base && latitude < top + base) {
-      const h = latitude - base;
-      const shade = smooth(0, 0.009, h - top * 0.58 - edge);
-      const rim = smooth(0, 0.008, h - top * 0.88 - edge);
-      const sunlit = blend([255, 167, 130], [255, 232, 174], rim);
-      sky = blend(
-        sky,
-        blend([212, 129, 149], sunlit, shade),
-        smooth(0, 0.083, h) * smooth(0, 0.005, top - h),
-      );
-    }
-    return sky;
-  };
+function coralAfterglow(u: number) {
+  const warmth = 1 - smooth(0.012, 0.225, Math.abs(u - 0.546));
+  return (pixel: number[], latitude: number) =>
+    blend(
+      pixel,
+      [255, 171, 146],
+      warmth *
+        0.87 *
+        smooth(0.019, 0.115, latitude) *
+        (1 - smooth(0.115, 0.44, latitude)),
+    );
 }
 
 function nightShiningClouds(u: number) {
@@ -358,8 +356,7 @@ export function paintSky(
   const story = stories[config.name],
     night = config.name === "NOCTILUCENT" || config.biome === "metropolis";
   const fog = rgb(fogHex),
-    dusk = rgb(story.dusk),
-    clouds = rgb(story.cloud);
+    dusk = rgb(story.dusk);
   const zenith = rgb(new THREE.Color(config.sky).multiplyScalar(0.65).getHex());
   const farColor = rgb(story.ridge),
     nearColor = rgb(story.foreground),
@@ -373,7 +370,7 @@ export function paintSky(
   const data = new Uint8Array(width * height * 4);
   // Approximate silhouette coverage over a latitude texel. Hard row cutoffs turn
   // shallow distant ridges into long stair steps even with linear GPU filtering.
-  const halfTexel = Math.PI / (height - 1) / 2;
+  const halfTexel = (0.65 * Math.PI) / (height - 1);
   const coverage = (edge: number, latitude: number) =>
     1 - smooth(edge - halfTexel, edge + halfTexel, latitude);
   const rows = Array.from({ length: height }, (_, y) => {
@@ -383,8 +380,12 @@ export function paintSky(
         ? fog
         : latitude < 0.13
           ? blend(fog, dusk, smooth(0, 0.13, latitude))
-          : blend(dusk, zenith, smooth(0.13, 1.2, latitude));
-    return { latitude, color };
+          : blend(dusk, zenith, smooth(0.13, night ? 0.72 : 0.81, latitude));
+    const glowProfile =
+      Math.exp(-(((latitude - sunHeight) / 0.31) ** 2)) *
+      smooth(0, 0.09, latitude) *
+      (1 - smooth(1.05, 1.5, latitude));
+    return { latitude, color, glowProfile };
   });
   for (let x = 0; x < width; x++) {
     const u = x / (width - 1),
@@ -392,7 +393,7 @@ export function paintSky(
     const sunDistance = distance(angle, sunAngle);
     const cloudscape =
       config.name === "PALM BREAKER" && u > 0.28 && u < 0.79
-        ? coralClouds(u)
+        ? coralAfterglow(u)
         : config.name === "NOCTILUCENT" && u > 0.41 && u < 0.87
           ? nightShiningClouds(u)
           : null;
@@ -400,37 +401,27 @@ export function paintSky(
     // Painted mountains cannot pretend to occlude a foreground sun/moon mesh.
     const pocket = 1 - smooth(0.13, 0.32, sunDistance);
     const limit = sunHeight - 0.075;
+    const relief = ridgeLight(story, u, sunAngle);
     const farHeight = Math.min(
-      profile(story.far, u, story.ridgeStyle !== "angular"),
-      0.3 * (1 - pocket) + limit * pocket,
+      profile(story.far, u, story.ridgeStyle !== "angular") * relief.height,
+      0.42 * (1 - pocket) + limit * pocket,
     );
     const nearHeight = Math.min(
-      profile(story.near, u, false),
+      profile(story.near, u, false) * relief.near,
       0.3 * (1 - pocket) + limit * pocket,
     );
     const city = cityAt(story.cities, u);
     const cityHeight = city
       ? Math.min(city.height, 0.3 * (1 - pocket) + limit * pocket)
       : 0;
-    const cloudBands = story.clouds
-      .map(([center, spread, altitude, thickness]) => {
-        const d = distance(angle, (center - 0.5) * TAU) / (spread * TAU);
-        const body = clamp(1 - d * d);
-        return {
-          middle: altitude + 0.014 * Math.sin(angle * 5 + center * 9),
-          half: thickness * body * (0.85 + 0.15 * Math.sin(angle * 19)),
-          opacity: body * 0.52,
-        };
-      })
-      .filter((cloud) => cloud.half > 0);
+    const front = cloudFront(config.name, story, u, sunAngle);
+    const directionalGlow =
+      Math.exp(-((sunDistance / 0.88) ** 2)) * glowStrength;
     for (let y = 0; y < height; y++) {
-      const { latitude, color } = rows[y];
+      const { latitude, color, glowProfile } = rows[y];
       let pixel = color;
       if (latitude > 0) {
-        const glow =
-          Math.exp(
-            -((sunDistance / 0.65) ** 2 + ((latitude - sunHeight) / 0.2) ** 2),
-          ) * glowStrength;
+        const glow = directionalGlow * glowProfile;
         if (glow) pixel = blend(pixel, glowColor, glow);
         if (cloudscape && latitude < 0.75) pixel = cloudscape(pixel, latitude);
         if (
@@ -451,27 +442,42 @@ export function paintSky(
               (1 - d * d) * Math.sin(h * Math.PI) * 0.32,
             );
         }
-        for (const cloud of cloudBands) {
-          const edge = Math.abs(latitude - cloud.middle) / cloud.half;
-          const clearMoon =
-            pocket * (1 - smooth(0.1, 0.24, Math.abs(latitude - sunHeight)));
-          if (edge < 1)
-            pixel = blend(
-              pixel,
-              clouds,
-              cloud.opacity * (1 - smooth(0.65, 1, edge)) * (1 - clearMoon),
-            );
+        if (latitude > 0.02 && latitude < 0.9) {
+          const cloudCover = smooth(
+            0.065 ** 2,
+            0.21 ** 2,
+            sunDistance * sunDistance + (latitude - sunHeight) ** 2,
+          );
+          pixel = front(
+            pixel,
+            latitude,
+            cloudCover * smooth(0.02, 0.1, latitude),
+          );
         }
         const haze = smooth(0.002, 0.055, latitude);
         const farCoverage = coverage(farHeight, latitude);
         if (farCoverage > 0) {
+          const crest = latitude / farHeight;
+          const ridge = relief.sun * smooth(0.24, 0.93, crest);
+          const folds =
+            smooth(0.03, 0.15, latitude) *
+            smooth(
+              0.29,
+              0.68,
+              ridge + (1 - crest) * Math.sin(angle * 137 + latitude * 49),
+            );
           const ridgeColor = snowColor
             ? blend(
                 farColor,
                 snowColor,
-                smooth(farHeight * 0.6, farHeight * 0.9, latitude) * 0.7,
+                smooth(
+                  relief.snowline - 0.033,
+                  relief.snowline + 0.03,
+                  latitude,
+                ) *
+                  (0.36 + folds * 0.5),
               )
-            : farColor;
+            : blend(farColor, dusk, folds * 0.16);
           pixel = blend(pixel, ridgeColor, haze * 0.82 * farCoverage);
         }
         const nearCoverage = coverage(nearHeight, latitude);

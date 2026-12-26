@@ -4,6 +4,11 @@ import type { Track } from "./track.ts";
 import type { CraftTrails } from "./craft-trails.ts";
 import type { CraftShadow } from "./craft-shadow.ts";
 import { lightCraftShadow } from "./craft-penumbra.ts";
+import {
+  finishShader,
+  weatheringPlate,
+  type Finish,
+} from "./landscape-finish.ts";
 
 // One hardware 2×2 PCF lookup at the circuit's fixed shadow texel scale.
 const keyFilter = `
@@ -86,11 +91,12 @@ function runningSurface(name: string) {
 }
 
 export function lightReceivers(
-  scene: THREE.Object3D,
+  scene: THREE.Scene,
   track: Track,
   trails: CraftTrails,
 ) {
   const volume = circuitVolume(scene, track);
+  const relief = weatheringPlate(track.config.name);
   const materials = new WeakSet<THREE.Material>();
   const glow = trails.wake;
   const uniforms = {
@@ -154,18 +160,26 @@ export function lightReceivers(
     materials.add(material);
     const compile = material.onBeforeCompile;
     const key = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => key + ":track-radiance:" + wakes;
+    const finish: Finish | undefined = material.map?.userData.landscape;
+    material.customProgramCacheKey = () =>
+      `${key}:track-radiance:${wakes}:${finish}`;
     material.onBeforeCompile = function (shader, renderer) {
       compile.call(this, shader, renderer);
       Object.assign(shader.uniforms, uniforms);
+      if (finish)
+        shader.uniforms.landscapeMap = {
+          value: finish === "stone" ? relief : scene.background,
+        };
+      const lighting = wakes ? receive : receive.replace(wakeContribution, "");
       shader.fragmentShader =
+        (finish ? "uniform sampler2D landscapeMap;\n" : "") +
         volumeShader +
         (wakes ? wakeCode : "") +
         shader.fragmentShader
           .replace("#include <shadowmap_pars_fragment>", keyFilter)
           .replace(
             "#include <lights_fragment_end>",
-            wakes ? receive : receive.replace(wakeContribution, ""),
+            finish ? lighting + finishShader[finish] : lighting,
           );
     };
   }
@@ -195,6 +209,9 @@ export function lightReceivers(
       projection.margin = 2.4;
       lightCraftShadow(projection, direction, night, uniforms, wakeCode);
     },
-    dispose: volume.dispose,
+    dispose() {
+      volume.dispose();
+      relief.dispose();
+    },
   };
 }

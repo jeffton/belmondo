@@ -181,6 +181,9 @@ export function circuitTextures(
       ctx.fillRect(random() * 128, random() * 128, 3 + random() * 10, 1);
     }
   });
+  rock.userData.landscape = "stone";
+  water.userData.landscape = "water";
+  facade.userData.landscape = "glass";
   return {
     concrete,
     rock,

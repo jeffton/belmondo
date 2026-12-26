@@ -16,7 +16,10 @@ export function mineralGroundTexture(
     }
   const texture = new THREE.DataTexture(pixels, 64, 64);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.magFilter = THREE.NearestFilter;
+  texture.userData.landscape = "stone";
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
 }

@@ -1,6 +1,17 @@
 // Original authored panoramas: open ocean, inhabited terrain and signature
 // landforms occupy different bearings rather than repeating around the sphere.
+interface Weather {
+  shade: number;
+  rim: number;
+  depth: number;
+  stretch: number;
+  opacity: number;
+  underlit?: boolean;
+  relief?: number;
+}
+
 export interface SkyStory {
+  weather: Weather;
   dusk: number;
   cloud: number;
   ridge: number;
@@ -23,6 +34,14 @@ export interface SkyStory {
 }
 export const EXPANSION_SKIES: Record<string, SkyStory> = {
   FAULTLINE: {
+    weather: {
+      relief: 0.18,
+      shade: 0x74949e,
+      rim: 0xfff7db,
+      depth: 4.3,
+      stretch: 1.75,
+      opacity: 0.96,
+    },
     dusk: 0xc4d7d2,
     cloud: 0xf0f0e5,
     ridge: 0x688f89,
@@ -65,6 +84,7 @@ export const EXPANSION_SKIES: Record<string, SkyStory> = {
       [1, 0.045],
     ],
     clouds: [
+      [0.03, 0.126, 0.54, 0.018],
       [0.14, 0.24, 0.34, 0.026],
       [0.42, 0.32, 0.22, 0.018],
       [0.73, 0.2, 0.42, 0.035],
@@ -72,6 +92,14 @@ export const EXPANSION_SKIES: Record<string, SkyStory> = {
     cities: [],
   },
   "VESPER CIRCUIT": {
+    weather: {
+      shade: 0x2d2448,
+      rim: 0xff986a,
+      depth: 2.1,
+      stretch: 3.1,
+      opacity: 0.85,
+      underlit: true,
+    },
     dusk: 0x5e485c,
     cloud: 0x93716f,
     ridge: 0x504858,
@@ -106,13 +134,21 @@ export const EXPANSION_SKIES: Record<string, SkyStory> = {
     ],
   },
   WHITEOUT: {
+    weather: {
+      relief: 0.15,
+      shade: 0x84a8c9,
+      rim: 0xfffcf6,
+      depth: 2.8,
+      stretch: 2.8,
+      opacity: 0.87,
+    },
     dusk: 0xc2dce4,
     cloud: 0xe7f0ee,
     ridge: 0x77a0b5,
     foreground: 0x587f98,
     skyline: 0x416f89,
     ridgeStyle: "angular",
-    snow: 0xd1edf3,
+    snow: 0xf2fcff,
     far: [
       [0, 0.09],
       [0.055, 0.15],
@@ -149,6 +185,7 @@ export const EXPANSION_SKIES: Record<string, SkyStory> = {
       [1, 0.035],
     ],
     clouds: [
+      [0.97, 0.165, 0.56, 0.02],
       [0.12, 0.17, 0.39, 0.045],
       [0.43, 0.19, 0.26, 0.038],
       [0.77, 0.17, 0.43, 0.035],
@@ -159,10 +196,18 @@ export const EXPANSION_SKIES: Record<string, SkyStory> = {
     ],
   },
   MONSOON: {
+    weather: {
+      relief: 0.16,
+      shade: 0x506485,
+      rim: 0xfff5dc,
+      depth: 3.25,
+      stretch: 1.24,
+      opacity: 0.97,
+    },
     dusk: 0x9fc9e1,
     cloud: 0xd4e1e8,
-    ridge: 0x32846d,
-    foreground: 0x205d4b,
+    ridge: 0x568b8b,
+    foreground: 0x28655c,
     skyline: 0x2e8060,
     far: [
       [0, 0.08],
@@ -199,7 +244,8 @@ export const EXPANSION_SKIES: Record<string, SkyStory> = {
     ],
     clouds: [
       [0.09, 0.22, 0.32, 0.07],
-      [0.4, 0.24, 0.44, 0.055],
+      [0.37, 0.28, 0.47, 0.073],
+      [0.41, 0.166, 0.18, 0.021],
       [0.76, 0.2, 0.28, 0.065],
     ],
     cities: [
@@ -210,6 +256,14 @@ export const EXPANSION_SKIES: Record<string, SkyStory> = {
     ],
   },
   CINDERLINE: {
+    weather: {
+      shade: 0x503f5a,
+      rim: 0xff995d,
+      depth: 6.7,
+      stretch: 2.1,
+      opacity: 0.92,
+      underlit: true,
+    },
     dusk: 0xc89189,
     cloud: 0xa57983,
     ridge: 0x71536d,
@@ -252,7 +306,9 @@ export const EXPANSION_SKIES: Record<string, SkyStory> = {
       [1, 0.02],
     ],
     clouds: [
+      [0.098, 0.23, 0.53, 0.025],
       [0.18, 0.18, 0.31, 0.022],
+      [0.465, 0.219, 0.39, 0.014],
       [0.84, 0.2, 0.39, 0.026],
     ],
     cities: [
