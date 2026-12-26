@@ -99,6 +99,12 @@ export interface Racer {
   velocity: THREE.Vector3;
   yaw: number;
   yawRate: number;
+  pivotRate: number;
+  brakeLeft: number;
+  brakeRight: number;
+  engine: number | null;
+  wallTime: number;
+  landingRebound: number;
   pitchTrim: number;
   pitch: number;
   pitchRate: number;
@@ -248,7 +254,10 @@ export class Race {
       r.position.y += HOVER;
       r.velocity = new THREE.Vector3();
       r.yaw = Math.atan2(f.tangent.x, f.tangent.z);
-      r.yawRate = 0;
+      r.yawRate = r.pivotRate = 0;
+      r.brakeLeft = r.brakeRight = 0;
+      r.engine = null;
+      r.wallTime = r.landingRebound = 0;
       r.pitchTrim = 0;
       r.pitch = -Math.asin(f.tangent.y);
       r.pitchRate = 0;
@@ -339,7 +348,10 @@ export class Race {
     r.position.y += HOVER;
     r.velocity.set(0, 0, 0);
     r.yaw = Math.atan2(f.tangent.x, f.tangent.z);
-    r.yawRate = 0;
+    r.yawRate = r.pivotRate = 0;
+    r.brakeLeft = r.brakeRight = 0;
+    r.engine = null;
+    r.wallTime = r.landingRebound = 0;
     r.pitchTrim = 0;
     r.pitch = -Math.asin(f.tangent.y);
     r.pitchRate = 0;

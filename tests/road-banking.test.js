@@ -15,13 +15,13 @@ const track = makeTrack(TRACK_INDEX.COAST);
 const terrain = createTerrain(track);
 const step = 1 / 120;
 const canal = 0.215 * track.length;
-// Exact pre-respawn replays from ee73f8b; its complete traces also match
-// 965fb5b. The terminal overflight tick is asserted separately at the grid.
+// The replay includes brake buildup, yaw, rail damage and scrape events.
+// The terminal overflight tick is asserted separately at the grid.
 const baseline = [
-  "97aeee5b504e3b02c94ba883825ec75a0d3ba65cb5b8e60d05870df34b4a63f8",
-  "b08d12816472c633b76746e080ed6e5017245f6e253b98c0594904832210d7df",
-  "f6dc545909336b4cb0361e55af74118ab78092473827ece8f9f9bd7f2797c57b",
-  "d868b65e14175c31d343592351dcc4dabf168811c3ad27abebee10f1be93f07e",
+  "2b543a055e326121b01d2b7d8e4980c007bb8cf3d4e1b035d3c7d2f56844583c",
+  "2416e133d27637ec5ad802f517c1862ea79f5c01661051b972064a972fd98d80",
+  "f934a93def3530734d394fea38ece8e88cf89edecbd15ddf8a54226d341c593e",
+  "f8a714cafe0407ae2d0b9ba4bad523c473e01245ccaca3dc69054374b9f2863c",
 ];
 
 function replay(speedClass, direction, side, speed, offset, altitude = 2.2) {
@@ -145,7 +145,7 @@ function compareClass(speedClass) {
 }
 
 for (const [index, speedClass] of SPEED_CLASSES.entries()) {
-  test(`Palm canal bridge ${speedClass.name}: exact legacy approach, impact, exit and true overflight`, () => {
+  test(`Palm canal bridge ${speedClass.name}: exact approach, impact, exit and true overflight`, () => {
     assert.equal(compareClass(index), baseline[index]);
   });
 }

@@ -6,7 +6,7 @@ import {
   solveContacts,
   writeCraftVertices,
 } from "./contacts.ts";
-import { HOVER_REACH } from "./hover-support.ts";
+import { HOVER_DAMPING, HOVER_REACH } from "./hover-support.ts";
 import { RAIL_PROFILE, railBounds, respondToRail } from "./rail-profile.ts";
 import { advanceRaceProgress, collectRacePickups } from "./race-progress.ts";
 import {
@@ -35,6 +35,70 @@ export interface RacerHistory {
   previousYaw: Map<Racer, number>;
   previousPitch: Map<Racer, number>;
   previousRoute: Map<Racer, { s: number; branch: number }>;
+}
+
+function landingRebound(
+  r: Racer,
+  up: THREE.Vector3,
+  closing: number,
+  pace: number,
+) {
+  const grade = Math.atan2(
+    up.x * Math.sin(r.yaw) + up.z * Math.cos(r.yaw),
+    up.y,
+  );
+  const mismatch = Math.abs(r.pitch - grade);
+  return clamp(closing, 0, 24 * pace) * clamp((mismatch - 0.13) * 3, 0, 0.7);
+}
+
+// Capture can precede hull contact by several frames. Store the available
+// rebound at capture and release it once, when the field compresses.
+function settleLanding(
+  r: Racer,
+  road: RoadProjection,
+  wasGrounded: boolean,
+  touchingDeck: boolean,
+  height: number,
+  pace: number,
+) {
+  if (!r.grounded) {
+    r.landingRebound = 0;
+    return;
+  }
+  if (wasGrounded && !r.landingRebound) return;
+  const normalSpeed = r.velocity.dot(road.up);
+  if (!wasGrounded && !touchingDeck)
+    r.landingRebound = landingRebound(r, road.up, -normalSpeed, pace);
+  if (normalSpeed > 0) r.landingRebound = 0;
+  if (!r.landingRebound || (height > 0 && !touchingDeck)) return;
+  // A steep nose can touch before the spring has compressed. Damping alone
+  // must be able to stop the rebound within the remaining suspension travel.
+  const travel = Math.max(0, HOVER_REACH - height) * road.up.y;
+  const rebound = Math.min(r.landingRebound, travel * HOVER_DAMPING * pace);
+  const impulse = Math.min(r.landingRebound * 1.5, rebound - normalSpeed);
+  r.velocity.addScaledVector(road.up, impulse);
+  r.landingRebound = 0;
+}
+
+function applyRailFriction(
+  race: Race,
+  r: Racer,
+  impact: number,
+  classDt: number,
+) {
+  const grind = Math.min(1, r.wallTime / 0.18);
+  const retain = Math.exp(
+    -0.16 * impact ** 2 - (0.12 + 2.88 * grind) * classDt,
+  );
+  // Drag the whole velocity: braking just XZ on an uphill rail launches the ship.
+  r.velocity.multiplyScalar(retain);
+  if (r.protect <= 0) r.shield -= classDt * (5 + 5 * grind) + impact ** 2;
+  if (impact > 0.4) r.stun = Math.max(r.stun, 0.3 * impact);
+  if (r.id === 0 && r.contactSound === 0) {
+    race.emit("scrape", "IMPACT");
+    r.contactSound = 0.3;
+  }
+  r.wallTime += classDt;
 }
 
 export function resolveRaceContacts(
@@ -104,6 +168,15 @@ export function resolveRaceContacts(
     const x = position.clone().sub(road.point).dot(road.wallAxis);
     return x >= bounds.min - 0.05 && x <= bounds.max + 0.05;
   };
+  const impacts = new Map<Racer, number>();
+  function railContact(r: Racer, road: RoadProjection, side: number) {
+    const speed = r.velocity.length();
+    const closing = respondToRail(r, road, side);
+    const severity = Math.min(1, closing / (12 * pace + speed * 0.1));
+    impacts.set(r, Math.max(impacts.get(r) ?? 0, severity));
+    r.wallTouched = true;
+    r.wallSide = side;
+  }
   const constrainWall = (r: Racer) => {
     if (terrainImpacts.has(r)) return;
     r.contactMoved = true;
@@ -123,9 +196,7 @@ export function resolveRaceContacts(
       return;
     const sign = x < min ? -1 : 1;
     r.position.addScaledVector(road.right, clamp(x, min, max) - x);
-    respondToRail(r, road, sign);
-    r.wallTouched = true;
-    r.wallSide = sign;
+    railContact(r, road, sign);
   };
   // Resolve static barriers before hover contact as well as between pair iterations.
   for (const r of active) {
@@ -200,6 +271,13 @@ export function resolveRaceContacts(
         const normalVelocity = r.velocity.dot(contact.up);
         if (normalVelocity < 0)
           r.velocity.addScaledVector(contact.up, -normalVelocity);
+        if (!r.grounded)
+          r.landingRebound = landingRebound(
+            r,
+            contact.up,
+            -normalVelocity,
+            pace,
+          );
         // Complete the remaining motion along the contacted surface. Landing
         // removes penetration momentum, never forward/tangential momentum.
         r.position
@@ -286,7 +364,6 @@ export function resolveRaceContacts(
     const splitterEntry = crossesSplitter(r, railRoad);
     r.contactS = road.s;
     r.x = road.x;
-    r.vx = r.velocity.dot(road.wallAxis);
     const gap = track.gap(u);
     const height = r.position.y - roadHeight(road, r.position) - HOVER;
     // Rail faces follow the authored frame, not the triangulated deck normal.
@@ -294,6 +371,7 @@ export function resolveRaceContacts(
     const onDeck = railRoad.x >= min - 0.05 && railRoad.x <= max + 0.05;
     r.grounded =
       touchingDeck || (!gap && fieldContact && onDeck && height < HOVER_REACH);
+    settleLanding(r, road, wasGrounded, touchingDeck, height, pace);
     advanceRaceProgress(
       race,
       r,
@@ -325,16 +403,8 @@ export function resolveRaceContacts(
           railRoad.right,
           clamp(railRoad.x, min, max) - railRoad.x,
         );
-      respondToRail(r, railRoad, sign);
-      r.wallTouched = true;
-      r.wallSide = sign;
-      r.velocity.x *= Math.exp(-3 * classDt);
-      r.velocity.z *= Math.exp(-3 * classDt);
-      if (r.protect <= 0) r.shield -= classDt * 10;
-      if (r.stun === 0) {
-        r.stun = 0.3;
-        if (!ai) race.emit("scrape", "IMPACT");
-      }
+      railContact(r, railRoad, sign);
+      applyRailFriction(race, r, impacts.get(r)!, classDt);
       // Banked corrections can move the closest centreline station slightly.
       // Settle against the final rendered face, not the pre-contact plane.
       const settledRoad = projectRoad(track, r.position, r.contactS, r.branch);
@@ -349,7 +419,7 @@ export function resolveRaceContacts(
       );
       r.contactS = settledRoad.s;
       r.x = clamp(settledX, settled.min, settled.max);
-    }
+    } else r.wallTime = 0;
     if (!r.grounded) r.offroad += classDt;
     if (r.shield <= 0) {
       race.eliminate(r);
@@ -369,9 +439,10 @@ export function resolveRaceContacts(
       return;
     }
     r.h = Math.max(0, r.position.y - roadHeight(road, r.position) - HOVER);
+    collectRacePickups(race, r, previous);
+    r.vx = r.velocity.dot(road.wallAxis);
     r.vy = r.velocity.y;
     r.speed = Math.hypot(r.velocity.x, r.velocity.z);
-    collectRacePickups(race, r, previous);
     r.shield = clamp(r.shield, 0, 100);
   }
 }

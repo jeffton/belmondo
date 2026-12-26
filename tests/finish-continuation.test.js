@@ -17,6 +17,7 @@ function approach(race, racer, distance = 2) {
   racer.velocity.copy(frame.tangent).multiplyScalar(racer.speed);
   racer.yaw = Math.atan2(frame.tangent.x, frame.tangent.z);
   racer.yawRate = racer.pitchTrim = racer.stun = 0;
+  racer.engine = 0;
   racer.grounded = true;
   racer.checkpoint = { s, branch: 0, gate: racer.gate };
 }

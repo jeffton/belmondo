@@ -49,14 +49,15 @@ export function railBounds(
   };
 }
 
-export function respondToRail(hull: Hull, road: Road, side: number): void {
+export function respondToRail(hull: Hull, road: Road, side: number): number {
   const normal = railFaceNormal(road, side);
   const outward = hull.velocity.dot(normal);
-  if (outward <= 0) return;
+  if (outward <= 0) return 0;
   const previousUp = hull.velocity.dot(road.up);
   hull.velocity.addScaledVector(normal, (-outward * 1.25) / normal.lengthSq());
   // The impact shoe absorbs a positive upward kick, not the energy transfer
   // of a descending impact. Reflection and this damping both remove energy.
   const upwardKick = hull.velocity.dot(road.up) - Math.max(0, previousUp);
   if (upwardKick > 0) hull.velocity.addScaledVector(road.up, -upwardKick);
+  return outward / normal.length();
 }
