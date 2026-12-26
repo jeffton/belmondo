@@ -134,7 +134,7 @@ for (const [index, build] of [
   test(`${track.config.name}: landscape faces clear the swept banks, forks and flight lanes`, () => {
     const root = new THREE.Group();
     const terrain = createTerrain(track);
-    const textures = { concrete: null, paint: null, rock: null };
+    const textures = { concrete: null, paint: null, rock: null, water: null };
     const environment = {
       heightAt: terrain.heightAt,
       terrain,
