@@ -51,6 +51,8 @@ function faceBatch() {
   return { emit, mount, indices };
 }
 
+export type SiteLighting = "spill" | "self-lit";
+
 export function scenicBatch() {
   const solid = faceBatch(),
     lamps = faceBatch();
@@ -62,9 +64,15 @@ export function scenicBatch() {
     else lamps.emit(color.lit, vertices);
     parts++;
   }
-  function mount(root: THREE.Group, name: string, textures: CircuitTextures) {
-    for (const { start, end, color } of lights)
-      lightStrip(root, start, end, color, 25, 0.84);
+  function mount(
+    root: THREE.Group,
+    name: string,
+    textures: CircuitTextures,
+    lighting: SiteLighting = "spill",
+  ) {
+    if (lighting === "spill")
+      for (const { start, end, color } of lights)
+        lightStrip(root, start, end, color, 25, 0.84);
     const options = { vertexColors: true, side: THREE.DoubleSide };
     if (solid.indices.length)
       solid.mount(
@@ -105,10 +113,10 @@ export function scenicSite(
     );
   origin.y = environment.heightAt(origin.x, origin.z);
   const batch = scenicBatch();
-  function finish() {
+  function finish(lighting?: SiteLighting) {
     const root = new THREE.Group();
     root.name = name;
-    batch.mount(root, name, textures);
+    batch.mount(root, name, textures, lighting);
     scene.add(root);
     return root;
   }

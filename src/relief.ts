@@ -1,6 +1,11 @@
 import * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
-import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
+import {
+  scenicBatch,
+  siteFrame,
+  type SiteLighting,
+  type SitePoint,
+} from "./scenic-site.ts";
 
 export function region(
   scene: THREE.Object3D,
@@ -11,10 +16,10 @@ export function region(
   const batch = scenicBatch();
   const local = (x: number, z: number, yaw = 0) =>
     siteFrame(batch, new THREE.Vector3(x, 0, z), yaw, environment);
-  function finish() {
+  function finish(lighting?: SiteLighting) {
     const group = new THREE.Group();
     group.name = name;
-    batch.mount(group, name, textures);
+    batch.mount(group, name, textures, lighting);
     scene.add(group);
   }
   return { local, finish };
