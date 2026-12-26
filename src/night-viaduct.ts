@@ -113,6 +113,40 @@ export function buildNightViaduct(
     }
   }
 
+  function harp(t: number, side: number) {
+    const tower = frame(t);
+    const across = tower.right.clone().setY(0).normalize();
+    const at = (out: number, height: number) =>
+      offset(tower, out * side, height);
+    const heel = at(31, -23);
+    const crown = at(60, 127);
+    beam(hardware, at(10, -23), heel, 20, 10, tower.tangent);
+    beam(steel, at(7, -71), heel, 11, 12, tower.tangent);
+    beam(concrete, heel, crown, 15, 20, across);
+    beam(steel, at(41, 28), at(64, 132), 11, 22, across);
+    beam(hardware, at(60, 117), at(63, 135), 19, 26, across);
+    beam(lamps, at(62, 129), at(63, 134), 20, 27, across);
+    for (const dir of [-1, 1]) {
+      for (let i = 1; i <= 5; i++) {
+        const f = frame(t + dir * (0.02 + i * 0.041));
+        const socket = offset(f, side * 27, -5);
+        const head = at(41 + i * 4, 33 + i * 17);
+        beam(hardware, offset(f, side * 14, -5), socket, 5, 6, f.tangent);
+        beam(steel, offset(f, side * 15, -12), socket, 4, 4, f.tangent);
+        beam(concrete, socket, head, 2.4, 2.4, across);
+        beam(steel, socket, socket.clone().lerp(head, 0.115), 4.6, 4.6, across);
+        beam(
+          lamps,
+          socket.clone().lerp(head, 0.115),
+          socket.clone().lerp(head, 0.14),
+          4.8,
+          4.8,
+          across,
+        );
+      }
+    }
+  }
+
   const groundingContacts = [];
   for (const t of supports) {
     const f = frame(t);
@@ -121,6 +155,7 @@ export function buildNightViaduct(
     // The two shafts lean towards a narrow waist. Raked heads transfer the
     // deck load back out to the truss; transverse ties keep the legs together.
     for (const side of [-1, 1]) {
+      if (t === 0.24 || t === 0.75) harp(t, side);
       const foot = crossbeam(side * 24, 0);
       foot.y = environment.heightAt(foot.x, foot.z) - 6;
       groundingContacts.push(foot);

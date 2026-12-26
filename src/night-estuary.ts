@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { downlink, fittingBasin, nightShift } from "./night-shift.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { NIGHT_HARBOR_SEA } from "./night-harbor.ts";
 import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
@@ -406,6 +407,13 @@ export function buildNightEstuary(
   environment: EnvironmentSurface,
 ) {
   outerSound(scene, textures, environment);
+  const relay = region(scene, "night-harbor-relay", textures, environment);
+  downlink(relay.local(-2635, -1020, 0.94), 435, 118);
+  downlink(relay.local(-2680, -746, 1.35), 332, 78);
+  const pier = relay.local(-2657, -882, 0);
+  pier.box(shale, [0, -6, 0], [62, 47, 215]);
+  pier.box(steel, [0, 20, 0], [70, 9, 215]);
+  relay.finish();
   const districts = [
     ["north-crossing", northCrossing],
     ["furnace-island", furnaceIsland],
@@ -418,6 +426,29 @@ export function buildNightEstuary(
     const batch = scenicBatch();
     const z = name === "north-crossing" ? -110 : 0;
     build(siteFrame(batch, new THREE.Vector3(0, 0, z), 0, environment));
+    if (name === "bulk-pier")
+      fittingBasin(
+        siteFrame(batch, new THREE.Vector3(-1130, 0, 736), -0.64, environment),
+      );
+    if (name === "inland-terminal")
+      nightShift(batch, environment, [
+        [580, 403, 1.57, 154, 4],
+        [551, 250, 1.57, 255, 8],
+        [579, 111, 1.57, 207, 6],
+        [550, -78, 1.57, 138, 3],
+        [588, -196, 1.02, 148, 4],
+        [403, -244, 0, 238, 8],
+        [265, -244, 0, 176, 5],
+        [125, -223, 0, 140, 3],
+      ]);
+    if (name === "north-crossing")
+      nightShift(batch, environment, [
+        [-212, -1080, -0.23, 302, 9],
+        [-367, -1047, -0.23, 358, 11],
+        [-508, -1013, -0.23, 415, 13],
+        [-634, -931, -0.71, 336, 9],
+        [-742, -822, -0.71, 284, 7],
+      ]);
     if (name === "roadstead" || name === "bulk-pier") {
       const ferry = name === "roadstead";
       const berth = ferry

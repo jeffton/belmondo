@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
+import { lidoWheel, oceanClub, ridgeLift } from "./palm-promenade.ts";
 import type { SitePoint } from "./scenic-site.ts";
 import { region, type Survey } from "./relief.ts";
 
@@ -224,8 +225,63 @@ export function buildPalmArchipelago(
     draw(area.local(0, 0));
     area.finish();
   };
+  const enamel = { ...textures, concrete: textures.paint };
+  const promenade = region(scene, "palm-lido", enamel, environment);
+  limestone(promenade.local(0, 0), [
+    [-570, 1708, 46, 61, 0],
+    [-477, 1696, 91, 154, -9],
+    [-402, 1680, 114, 234, 3],
+    [-314, 1681, 108, 222, 2],
+    [-236, 1677, 95, 162, 20],
+    [-163, 1639, 36, 37, 8],
+  ]);
+  lidoWheel(promenade.local(-353, 1675, -1.02));
+  promenade.finish();
+  const lift = region(scene, "palm-ridge-lift", enamel, environment);
+  ridgeLift(lift.local(0, 0));
+  lift.finish();
   district("needle-gate", seaGate);
-  district("bell-hill", hillTown);
+  const hill = region(scene, "palm-bell-hill", textures, environment);
+  hillTown(hill.local(0, 0));
+  oceanClub(hill.local(-1460, 434, 2.77), 122, 8, coral);
+  oceanClub(hill.local(-1304, 402, 2.67), 122, 4, mint);
+  quarter(hill.local(0, 0), [
+    [-1601, 443, 164, 92, 59, mint, coral],
+    [-1538, 337, 167, 119, 63, shell, lagoon],
+    [-1396, 318, 164, 95, 52, cream, coral],
+    [-1254, 292, 175, 123, 68, mint, coral],
+    [-1174, 422, 161, 91, 52, cream, lagoon],
+  ]);
+  hill.finish();
+  const gardenResort = region(
+    scene,
+    "palm-winter-gardens",
+    enamel,
+    environment,
+  );
+  quarter(gardenResort.local(0, 0), [
+    [-1810, -968, 133, 81, 73, cream, coral],
+    [-1768, -1112, 111, 85, 87, shell, lagoon],
+    [-1500, -1067, 102, 124, 75, cream, coral],
+    [-1584, -1204, 99, 69, 55, mint, coral],
+  ]);
+  const gardens = gardenResort.local(-1651, -1091, -1.34);
+  const roof = oceanClub(gardens, 78, 9, mint);
+  gardens.beam(cream, [-19, roof, 14], [-19, roof + 91, 14], 3);
+  gardens.face(
+    coral,
+    [-19, roof + 91, 14],
+    [28, roof + 79, 14],
+    [-19, roof + 72, 14],
+  );
+  const sunroom = gardenResort.local(-1636, -940, -1.57);
+  const gardenDeck = sunroom.footing(0, 0, 133, 126, shell, 100);
+  sunroom.drum(cream, [0, gardenDeck + 31, 0], 64, 56, 62, 12);
+  sunroom.drum(windows, [0, gardenDeck + 80, 0], 56, 62, 36, 12);
+  sunroom.drum(coral, [0, gardenDeck + 102, 0], 69, 70, 10, 12);
+  sunroom.drum(lagoon, [0, gardenDeck + 123, 0], 62, 44, 34, 12);
+  sunroom.drum(mint, [0, gardenDeck + 145, 0], 44, 4, 11, 12);
+  gardenResort.finish();
   district("old-port", (s) => {
     limestone(s, [
       [-1619, 1488, 70, 61, 6],
@@ -287,6 +343,23 @@ export function buildPalmArchipelago(
       [-2240, -1581, 25, 35, 0],
     ]);
   });
+  const marina = region(scene, "palm-marina-club", enamel, environment);
+  oceanClub(marina.local(173, -931, 1.13), 38, 8, coral);
+  oceanClub(marina.local(196, -765, 1.47), 38, 5, mint);
+  const link = marina.local(0, 0);
+  for (const [material, y, h, w] of [
+    [cream, 126, 5, 39],
+    [windows, 136, 16, 30],
+    [coral, 145, 5, 45],
+  ])
+    link.beam(material, [173, y, -906], [196, y, -791], w, h);
+  quarter(link, [
+    [198, -1078, 84, 86, 75, mint, coral],
+    [288, -1034, 73, 62, 81, cream, coral],
+    [299, -884, 102, 68, 124, cream, lagoon],
+    [312, -744, 69, 74, 92, shell, coral],
+  ]);
+  marina.finish();
   district("eastern-roadstead", (s) => {
     limestone(s, [
       [343, -127, 40, 41, 5],
