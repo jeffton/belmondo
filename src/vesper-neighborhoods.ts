@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { railBed, studioExpress } from "./vesper-express.ts";
+import { nightGlazing } from "./night-glazing.ts";
 import { VESPER_STREET_DATUM } from "./metropolis-course.ts";
 import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
 
@@ -493,7 +494,7 @@ export function buildVesperNeighborhoods(
     ["south-quarters", 0, 2100, 0, southQuarters],
   ] as const;
   for (const [name, x, z, yaw, build] of quarters) {
-    const batch = scenicBatch();
+    const batch = scenicBatch("spill", nightGlazing(textures));
     const origin = new THREE.Vector3(x, VESPER_STREET_DATUM, z);
     build(siteFrame(batch, origin, yaw, environment));
     const root = new THREE.Group();
@@ -506,12 +507,7 @@ export function buildVesperNeighborhoods(
   studioExpress(siteFrame(batch, new THREE.Vector3(), 0, environment));
   const studio = new THREE.Group();
   studio.name = "vesper-studio-express";
-  batch.mount(studio, studio.name, textures);
-  const hull = studio.children[0] as THREE.Mesh<
-    THREE.BufferGeometry,
-    THREE.MeshLambertMaterial
-  >;
-  hull.material.map = null;
+  batch.mount(studio, studio.name, { concrete: null });
   const south = studio.clone();
   south.name = "vesper-south-express";
   scene.add(studio, south);

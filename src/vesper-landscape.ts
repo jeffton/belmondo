@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { nightGlazing } from "./night-glazing.ts";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { buildVesperMidtown } from "./vesper-midtown.ts";
@@ -605,6 +606,7 @@ export function buildVesperLandscape(
       offset,
       0,
       angle,
+      name === "observatory" ? nightGlazing(textures) : undefined,
     );
     build(site);
     site.finish();

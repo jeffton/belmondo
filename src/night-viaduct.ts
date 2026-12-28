@@ -135,12 +135,21 @@ export function buildNightViaduct(
         beam(steel, offset(f, side * 15, -12), socket, 4, 4, f.tangent);
         beam(concrete, socket, head, 2.4, 2.4, across);
         beam(steel, socket, socket.clone().lerp(head, 0.115), 4.6, 4.6, across);
+        const collar = socket.clone().lerp(head, 0.115);
+        const cable = head.clone().sub(socket).normalize();
+        const ring = (d: number) => collar.clone().addScaledVector(cable, d);
+        beam(hardware, collar, ring(3.4), 5, 5, across);
+        const inward = across
+          .clone()
+          .addScaledVector(cable, -across.dot(cable))
+          .normalize()
+          .multiplyScalar(-side * 2.5);
         beam(
           lamps,
-          socket.clone().lerp(head, 0.115),
-          socket.clone().lerp(head, 0.14),
-          4.8,
-          4.8,
+          ring(0.6).add(inward),
+          ring(2.6).add(inward),
+          0.35,
+          3.6,
           across,
         );
       }

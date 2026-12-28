@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { scenicBatch, siteFrame } from "./scenic-site.ts";
+import { nightGlazing } from "./night-glazing.ts";
 import { buildFrontage } from "./district-frontages.ts";
 import { terrainFooting } from "./terrain-footprint.ts";
 
@@ -68,6 +69,8 @@ export function buildRouteDistricts(
     track.config.name,
   );
   const districts = ROUTE_DISTRICTS[course];
+  const glazing =
+    track.config.name === "NOCTILUCENT" ? nightGlazing(textures) : undefined;
   const root = new THREE.Group();
   root.name = "route-districts";
   parent.add(root);
@@ -154,7 +157,7 @@ export function buildRouteDistricts(
       const bottom = Math.min(...heights) - 1;
 
       const key = Math.floor(center.x / 256) + ":" + Math.floor(center.z / 256);
-      if (!cells.has(key)) cells.set(key, scenicBatch());
+      if (!cells.has(key)) cells.set(key, scenicBatch("spill", glazing));
       const site = siteFrame(
         cells.get(key)!,
         center.clone().setY(floor),

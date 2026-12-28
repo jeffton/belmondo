@@ -7,7 +7,12 @@ import { terrainFooting } from "./terrain-footprint.ts";
 export type SitePoint = [number, number, number];
 type Finish = number | { lit: number };
 
-function faceBatch() {
+export interface LampSurface {
+  map: THREE.Texture;
+  uv: (vertices: THREE.Vector3[], uv: number[]) => void;
+}
+
+function faceBatch(surface?: LampSurface) {
   const positions: number[] = [];
   const colors: number[] = [];
   const uv: number[] = [];
@@ -27,9 +32,11 @@ function faceBatch() {
     for (const p of vertices) {
       positions.push(p.x, p.y, p.z);
       colors.push(tint.r, tint.g, tint.b);
+      if (surface) continue;
       if (y > x && y > z) uv.push(p.x / 24, p.z / 24);
       else uv.push((x > z ? p.z : p.x) / 24, p.y / 24);
     }
+    surface?.uv(vertices, uv);
     indices.push(first, first + 1, first + 2);
     if (vertices.length === 4) indices.push(first, first + 2, first + 3);
   }
@@ -53,9 +60,12 @@ function faceBatch() {
 
 export type SiteLighting = "spill" | "self-lit";
 
-export function scenicBatch(lighting: SiteLighting = "spill") {
+export function scenicBatch(
+  lighting: SiteLighting = "spill",
+  surface?: LampSurface,
+) {
   const solid = faceBatch(),
-    lamps = faceBatch();
+    lamps = faceBatch(surface);
   const lights: { start: THREE.Vector3; end: THREE.Vector3; color: number }[] =
     [];
   let parts = 0;
@@ -64,7 +74,11 @@ export function scenicBatch(lighting: SiteLighting = "spill") {
     else lamps.emit(color.lit, vertices);
     parts++;
   }
-  function mount(root: THREE.Group, name: string, textures: CircuitTextures) {
+  function mount(
+    root: THREE.Group,
+    name: string,
+    textures: { concrete: THREE.Texture | null },
+  ) {
     for (const { start, end, color } of lights)
       lightStrip(root, start, end, color, 25, 0.84);
     const options = { vertexColors: true, side: THREE.DoubleSide };
@@ -79,7 +93,11 @@ export function scenicBatch(lighting: SiteLighting = "spill") {
         }),
       );
     if (lamps.indices.length)
-      lamps.mount(root, name + "-lamps", new THREE.MeshBasicMaterial(options));
+      lamps.mount(
+        root,
+        name + "-lamps",
+        new THREE.MeshBasicMaterial({ ...options, map: surface?.map ?? null }),
+      );
     return parts;
   }
   return { polygon, mount, lights: lighting === "spill" ? lights : null };
@@ -96,6 +114,7 @@ export function scenicSite(
   offset: number,
   branch = 0,
   angle = 0,
+  surface?: LampSurface,
 ) {
   const f = track.frame(u * track.length, branch);
   const heading = Math.atan2(f.tangent.x, f.tangent.z);
@@ -106,7 +125,7 @@ export function scenicSite(
       offset,
     );
   origin.y = environment.heightAt(origin.x, origin.z);
-  const batch = scenicBatch();
+  const batch = scenicBatch("spill", surface);
   function finish() {
     const root = new THREE.Group();
     root.name = name;

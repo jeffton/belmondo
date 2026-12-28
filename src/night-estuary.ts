@@ -6,6 +6,7 @@ import {
   relayTower,
 } from "./night-shift.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
+import { nightGlazing } from "./night-glazing.ts";
 import { NIGHT_HARBOR_SEA } from "./night-harbor.ts";
 import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
 import { region, ridge, type Ridge } from "./relief.ts";
@@ -440,7 +441,14 @@ export function buildNightEstuary(
   environment: EnvironmentSurface,
 ) {
   outerSound(scene, textures, environment);
-  const relay = region(scene, "night-harbor-relay", textures, environment);
+  const relay = region(
+    scene,
+    "night-harbor-relay",
+    textures,
+    environment,
+    "spill",
+    nightGlazing(textures),
+  );
   function receiver(x: number, z: number, y: number, radius: number) {
     relayTower(relay.local(x, z), y);
     const head = scenicBatch("self-lit");
@@ -468,7 +476,7 @@ export function buildNightEstuary(
     ["grain-harbor", grainHarbor],
   ] as const;
   for (const [name, build] of districts) {
-    const batch = scenicBatch();
+    const batch = scenicBatch("spill", nightGlazing(textures));
     const z = name === "north-crossing" ? -110 : 0;
     build(siteFrame(batch, new THREE.Vector3(0, 0, z), 0, environment));
     if (name === "bulk-pier")

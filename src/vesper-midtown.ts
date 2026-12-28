@@ -4,6 +4,7 @@ import { lightStrip } from "./light-sources.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { region, type Survey } from "./relief.ts";
 import type { SiteLighting, SitePoint } from "./scenic-site.ts";
+import { nightGlazing } from "./night-glazing.ts";
 import type { Track } from "./track.ts";
 
 const night = 0x242541,
@@ -315,6 +316,7 @@ export function buildVesperMidtown(
       { ...textures, concrete: textures.paint },
       environment,
       lighting,
+      name === "lantern-festival" ? undefined : nightGlazing(textures),
     );
   const station = (block: ReturnType<typeof region>, u: number) => {
     const f = track.frame(u * track.length);

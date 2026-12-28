@@ -1,3 +1,4 @@
+import { nightGlazing } from "./night-glazing.ts";
 import type { Track, TrackFrame } from "./track.ts";
 import type { CircuitTextures } from "./environment.ts";
 import type { EnvironmentSurface } from "./environment.ts";
@@ -67,6 +68,24 @@ export function buildMetropolis(
     color: 0xffffff,
     toneMapped: false,
   });
+  const windows = new THREE.MeshBasicMaterial({
+    map: nightGlazing(textures).map,
+    toneMapped: false,
+  });
+  // Box UVs span whole rooms. Thin trim uses a single bright cove, not a row of offices.
+  windows.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `
+      #include <begin_vertex>
+      vec2 rooms = max(vec2(1.0), floor(architectureSize / 6.5 + 0.5));
+      float first = floor(dot(instanceMatrix[3].xz, vec2(0.5, 0.125)));
+      vMapUv = vec2((mod(first, 8.0) + uv.x * rooms.x) / 8.0, uv.y * rooms.y);
+      if (min(architectureSize.x, architectureSize.y) < 3.0)
+        vMapUv = vec2(0.06, 0.38 + 0.48 * uv.y);
+    `,
+    );
+  };
   const batches = new Map<
     string,
     {
@@ -211,16 +230,21 @@ export function buildMetropolis(
   };
   const attachedMaterials = new Set<THREE.Material>();
   for (const { material, shape, parts } of batches.values()) {
-    const base = material === "neon" ? neon : claddingMaterials[material];
+    const base =
+      material === "neon"
+        ? shape === "box"
+          ? windows
+          : neon
+        : claddingMaterials[material];
     const mesh = new THREE.InstancedMesh(shapes[shape], base, parts.length);
     parts.forEach((p, i) => {
       mesh.setMatrixAt(i, p.matrix);
       mesh.setColorAt(i, tint.setHex(p.color));
     });
-    if (shape === "box" && material !== "neon")
+    if (shape === "box")
       applyArchitectureInstanceUV(
         mesh,
-        material === "tower"
+        material === "tower" || material === "neon"
           ? "facade"
           : material === "market"
             ? "paint"

@@ -118,7 +118,8 @@ export function downlink(s: Survey, y: number, radius: number) {
     s.beam(oxide, bowl(i, 1, 0.32), bowl(i + 1, 1, 0.32), 6);
     if (i % 4 === 0) s.beam(slate, bowl(i, 1, 0.32), focus, 4);
   }
-  s.box({ lit: 0xff7562 }, focus, [15, 15, 16]);
+  s.box(slate, focus, [16, 16, 18]);
+  s.box({ lit: 0xff7562 }, focus, [17, 4, 19]);
 }
 
 export function fittingBasin(s: Survey) {

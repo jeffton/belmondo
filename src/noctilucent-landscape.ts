@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { nightGlazing } from "./night-glazing.ts";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { scenicSite, type SitePoint } from "./scenic-site.ts";
@@ -17,6 +18,38 @@ const amber = { lit: 0xffbd70 },
   fogLamp = { lit: 0x92d8e6 },
   red = { lit: 0xf46d5c };
 const quayLevel = (s: Site) => NIGHT_HARBOR_QUAY - s.point([0, 0, 0]).y;
+
+function wheelhouse(
+  s: Site,
+  light: { lit: number },
+  [x, y, z]: SitePoint,
+  [width, h, depth]: SitePoint,
+) {
+  const w = width / 2,
+    d = depth / 2;
+  for (const sign of [-1, 1]) {
+    const front = z + sign * d,
+      side = x + sign * w;
+    s.face(
+      light,
+      [x - w, y - h / 2, front],
+      [x + w, y - h / 2, front],
+      [x + w, y + h / 2, front],
+      [x - w, y + h / 2, front],
+    );
+    s.face(
+      light,
+      [side, y - h / 2, z - d],
+      [side, y - h / 2, z + d],
+      [side, y + h / 2, z + d],
+      [side, y + h / 2, z - d],
+    );
+  }
+  s.box(alloy, [x, y - h / 2 - 0.8, z], [width + 4, 1.8, depth + 4]);
+  for (const end of [-1, 1])
+    for (const side of [-1, 1])
+      s.box(ink, [x + side * w, y, z + end * d], [3, h + 2, 3]);
+}
 
 function radarStation(s: Site) {
   const y = s.deckY;
@@ -52,7 +85,7 @@ function customs(s: Site) {
   }
   s.box(porcelain, [0, top, 0], [85, 9, 142]);
   s.box(girder, [0, top + 14, 21], [59, 21, 76]);
-  s.box(amber, [0, top + 22, 21], [61, 6, 78]);
+  wheelhouse(s, amber, [0, top + 22, 21], [61, 6, 78]);
   s.box(ink, [0, top + 27, 21], [72, 5, 88]);
   s.beam(oxide, [-35, top, -62], [-25, top + 38, -19], 6);
   s.beam(oxide, [-25, top + 38, -19], [-21, top, 18], 6);
@@ -71,7 +104,7 @@ function caisson(s: Site, side: number) {
   s.box(ink, [0, top - 30, 0], [68, 47, 122]);
   s.box(oxide, [0, top - 7, 0], [82, 15, 144]);
   s.box(girder, [0, top + 13, 0], [66, 27, 120]);
-  s.box(amber, [0, top + 17, 0], [68, 9, 122]);
+  wheelhouse(s, amber, [0, top + 17, 0], [68, 9, 122]);
   s.box(alloy, [0, top + 29, 0], [84, 9, 140]);
   for (const z of [-51, -24, 24, 51])
     s.box(ink, [-side * 34, top + 13, z], [6, 26, 6]);
@@ -126,7 +159,13 @@ function shipHall(s: Site) {
     [-15, 33, 40],
     [42, 55, 18],
   ]) {
-    s.box(amber, [x, eaves + 6 + h / 2, -123], [w, h, 3]);
+    s.face(
+      amber,
+      [x - w / 2, eaves + 6, -124],
+      [x + w / 2, eaves + 6, -124],
+      [x + w / 2, eaves + 6 + h, -124],
+      [x - w / 2, eaves + 6 + h, -124],
+    );
     s.box(girder, [x, eaves + 6 + h / 2, -125], [4, h + 1, 2]);
   }
   for (const z of [-80, 24, 80]) {
@@ -181,7 +220,7 @@ function gantry(s: Site) {
   s.box(ink, [0, head - 16, 0], [97, 38, 115]);
   s.box(alloy, [0, head + 3, 0], [109, 9, 137]);
   s.box(girder, [0, head - 35, -40], [86, 42, 55]);
-  s.box(amber, [0, head - 33, -40], [88, 13, 57]);
+  wheelhouse(s, amber, [0, head - 33, -40], [88, 13, 57]);
   const jib: SitePoint = [-46, head + 49, -241];
   const counter: SitePoint = [30, head + 12, 144];
   s.beam(oxide, jib, [0, head, 0], 20, 24);
@@ -217,7 +256,7 @@ function pilotStation(s: Site) {
     s.beam(girder, [0, crane - 72, z], [46, crane - 25, z], 13);
   }
   s.box(ink, [17, cabinY, 0], [86, cabinHeight, 105]);
-  s.box(amber, [17, crane - 13, 0], [89, 10, 109]);
+  wheelhouse(s, amber, [17, crane - 13, 0], [89, 10, 109]);
   s.box(alloy, [17, crane - 4, 0], [98, 9, 119]);
   s.beam(porcelain, [-8, crane, -20], a, 11);
   s.beam(oxide, a, b, 8);
@@ -237,13 +276,13 @@ function reeferLift(s: Site) {
     }
     s.box(oxide, [0, upper, z], [77, 27, 42]);
     s.box(ink, [0, upper + 21, z], [55, 17, 36]);
-    s.box(fogLamp, [0, upper + 25, z], [57, 8, 38]);
+    wheelhouse(s, fogLamp, [0, upper + 25, z], [57, 8, 38]);
     s.box(alloy, [0, upper + 33, z], [65, 8, 44]);
   }
   s.box(ink, [0, upper - 6, 0], [64, 17, 150]);
   s.box(oxide, [0, upper + 8, 0], [14, 14, 144]);
   s.box(girder, [12, upper - 32, -6], [53, 48, 55]);
-  s.box(amber, [12, upper - 37, -6], [55, 9, 57]);
+  wheelhouse(s, amber, [12, upper - 37, -6], [55, 9, 57]);
   s.box(porcelain, [12, upper - 56, -6], [67, 7, 67]);
 }
 
@@ -257,11 +296,11 @@ function signalYard(s: Site) {
     s.box(red, [-18, top + 41, z], [12, 7, 16]);
   }
   s.box(ink, [0, top - 44, 0], [85, 39, 119]);
-  s.box(fogLamp, [0, top - 38, 0], [87, 9, 122]);
+  wheelhouse(s, fogLamp, [0, top - 38, 0], [87, 9, 122]);
   s.box(alloy, [0, top - 28, 0], [93, 9, 129]);
   s.box(plum, [-12, top - 5, 0], [59, 42, 88]);
   s.box(ink, [-12, top + 19, 0], [62, 21, 109]);
-  s.box(amber, [-12, top + 23, 0], [64, 7, 112]);
+  wheelhouse(s, amber, [-12, top + 23, 0], [64, 7, 112]);
   s.box(porcelain, [-12, top + 32, 0], [76, 6, 118]);
 }
 
@@ -278,7 +317,12 @@ function terminalMole(s: Site) {
     const t = y + extra;
     s.box(enamel, [x, y + extra / 2, z], [width, extra, depth]);
     s.box(girder, [x, t - 7, z], [width + 4, 18, depth + 4]);
-    s.box(z < 0 ? amber : fogLamp, [x, t - 5, z], [width + 6, 7, depth + 6]);
+    wheelhouse(
+      s,
+      z < 0 ? amber : fogLamp,
+      [x, t - 5, z],
+      [width + 6, 7, depth + 6],
+    );
     s.box(porcelain, [x, t + 3, z], [width + 11, 7, depth + 10]);
   }
   for (const z of [-74, -33, 17, 82]) {
@@ -355,6 +399,7 @@ export function buildNoctilucentLandscape(
       x,
       branch,
       yaw,
+      nightGlazing(textures),
     );
     draw(s);
     s.finish();

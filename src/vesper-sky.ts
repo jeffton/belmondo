@@ -41,23 +41,16 @@ export function vesperFacade(
       : [27, 25, 40];
   const level = latitude / height;
   if (local > 0.88 || level < 0.16) return color;
-  // Crisp aviation beacon / crown glow band at tower tops.
-  if (level > 0.93 && local > 0.36 && local < 0.62) {
-    return tower % 2 === 0 ? [92, 224, 238] : [235, 146, 88];
-  }
-  if (level > 0.88) return color;
-  // Occupied office blocks, a service spine or an unlit residential tower.
-  // Palette and layout belong to whole buildings, not individual source pixels.
   const warm = tower % 5 !== 2;
-  const light = warm ? [216, 138, 82] : [88, 186, 206];
-  if (tower % 4 === 0 && local > 0.27 && local < 0.35) return light;
-  const bands = tower % 4 === 1 ? [0.32, 0.62] : tower % 4 === 2 ? [0.74] : [];
-  if (
-    !side &&
-    local > 0.3 &&
-    local < (warm ? 0.78 : 0.69) &&
-    bands.some((band) => Math.abs(level - band) < 0.038)
-  )
-    return light;
-  return color;
+  const lamp = warm ? [231, 154, 95] : [99, 197, 212];
+  const bay = Math.floor(local * 14);
+  const floor = Math.floor(latitude * 148);
+  const row = (floor + 2 * tower) % (5 + (tower % 3));
+  const shaft = tower % 4 === 0 && bay === 4;
+  const crown = level > 0.94 && local > 0.38 && local < 0.63;
+  if (side || (!shaft && !crown && (level > 0.85 || row > 2))) return color;
+  const dark = (bay * 3 + tower + Math.floor(floor / 4)) % 7 < 2;
+  const intensity = crown ? 0.85 : shaft ? 0.52 : row === 0 ? 0.69 : 0.3;
+  const light = intensity * (dark ? 0.14 : 1);
+  return color.map((v, i) => v + light * (lamp[i] - v));
 }

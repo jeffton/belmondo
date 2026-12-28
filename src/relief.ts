@@ -4,6 +4,7 @@ import {
   scenicBatch,
   siteFrame,
   type SiteLighting,
+  type LampSurface,
   type SitePoint,
 } from "./scenic-site.ts";
 
@@ -13,8 +14,9 @@ export function region(
   textures: CircuitTextures,
   environment: EnvironmentSurface,
   lighting?: SiteLighting,
+  surface?: LampSurface,
 ) {
-  const batch = scenicBatch(lighting);
+  const batch = scenicBatch(lighting, surface);
   const local = (x: number, z: number, yaw = 0) =>
     siteFrame(batch, new THREE.Vector3(x, 0, z), yaw, environment);
   function finish() {
