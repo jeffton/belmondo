@@ -506,7 +506,12 @@ export function buildVesperNeighborhoods(
   studioExpress(siteFrame(batch, new THREE.Vector3(), 0, environment));
   const studio = new THREE.Group();
   studio.name = "vesper-studio-express";
-  batch.mount(studio, studio.name, { ...textures, concrete: textures.paint });
+  batch.mount(studio, studio.name, textures);
+  const hull = studio.children[0] as THREE.Mesh<
+    THREE.BufferGeometry,
+    THREE.MeshLambertMaterial
+  >;
+  hull.material.map = null;
   const south = studio.clone();
   south.name = "vesper-south-express";
   scene.add(studio, south);

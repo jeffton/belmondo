@@ -1,53 +1,64 @@
 import * as THREE from "three";
 import { region, type Survey } from "./relief.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
-import type { SitePoint } from "./scenic-site.ts";
+import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
 
 const shell = 0xffe6bc,
   jade = 0x53b8aa,
   coral = 0xff6142,
-  gold = 0xffb03d,
   stone = 0xa48168,
   shadow = 0x22535f;
+
+function cabinShape(
+  environment: EnvironmentSurface,
+  textures: CircuitTextures,
+) {
+  const batch = scenicBatch();
+  const s = siteFrame(batch, new THREE.Vector3(), 0, environment);
+  s.box(shadow, [0, -3.5, 0], [2.5, 8, 2.5]);
+  s.box(shell, [0, -8, 0], [20, 2, 17]);
+  const rim = (i: number, y: number, w: number): SitePoint => {
+    const a = (i * Math.PI) / 4 + Math.PI / 8;
+    return [w * Math.cos(a), y, 0.82 * w * Math.sin(a)];
+  };
+  for (let i = 0; i < 8; i++) {
+    const band = (y: number, r: number, h: number, t: number, paint: number) =>
+      s.face(
+        paint,
+        rim(i, y, r),
+        rim(i + 1, y, r),
+        rim(i + 1, h, t),
+        rim(i, h, t),
+      );
+    band(-9, 9.8, -16, 10, i % 2 ? 0x377c97 : 0x274860);
+    band(-16, 10, -18, 10.6, shell);
+    band(-18, 10.6, -23, 8.5, 0xff9637);
+    band(-23, 8.5, -25, 6.6, 0xc53621);
+    s.face(shadow, rim(i, -25, 6.6), rim(i + 1, -25, 6.6), [0, -25, 0]);
+  }
+  const template = new THREE.Group();
+  batch.mount(template, "cabin", textures);
+  return template.children[0] as THREE.Mesh;
+}
 
 function gondolas(
   name: string,
   count: number,
   bounds: THREE.Sphere,
-  paint: THREE.Texture,
+  cabin: THREE.Mesh,
 ) {
-  const cabin: [SitePoint, SitePoint, number | null][] = [
-    [[0, -4, 0], [3, 9, 3], shadow],
-    [[0, -9, 0], [20, 3, 17], shell],
-    [[0, -15, 0], [16, 10, 14], shadow],
-    [[0, -21, 0], [18, 8, 16], null],
-    [[-7, -14, 0], [2, 10, 15], null],
-    [[7, -14, 0], [2, 10, 15], null],
-  ];
-  const cars = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(),
-    new THREE.MeshLambertMaterial({ map: paint, flatShading: true }),
-    count * cabin.length,
-  );
+  const cars = new THREE.InstancedMesh(cabin.geometry, cabin.material, count);
   cars.name = name;
   cars.boundingSphere = bounds;
   cars.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const tint = new THREE.Color();
-  for (let i = 0; i < cars.count; i++) {
-    const color = cabin[i % cabin.length][2];
-    const livery = Math.floor(i / cabin.length) % 2 ? gold : coral;
-    cars.setColorAt(i, tint.setHex(color ?? livery));
-  }
   const matrix = new THREE.Matrix4();
   const pin = new THREE.Vector3();
+  for (let i = 0; i < count; i++)
+    cars.setColorAt(i, new THREE.Color(i % 2 ? 0xffffff : 0xff9f94));
   function update(position: (index: number, target: THREE.Vector3) => void) {
     for (let i = 0; i < count; i++) {
       position(i, pin);
-      for (let j = 0; j < cabin.length; j++) {
-        const [[x, y, z], size] = cabin[j];
-        matrix.makeScale(...size).setPosition(pin.x + x, pin.y + y, pin.z + z);
-        cars.setMatrixAt(i * cabin.length + j, matrix);
-      }
+      cars.setMatrixAt(i, matrix.makeTranslation(pin.x, pin.y, pin.z));
     }
     cars.instanceMatrix.needsUpdate = true;
   }
@@ -167,17 +178,18 @@ export function buildPromenade(
   const wheel = region(rotor, "palm-rim", enamel, environment);
   wheelRim(wheel.local(0, 0));
   wheel.finish();
+  const cabin = cabinShape(environment, enamel);
   const seats = gondolas(
     "palm-lido-gondolas",
     16,
     new THREE.Sphere(new THREE.Vector3(), 138),
-    enamel.paint,
+    cabin,
   );
   axle.add(rotor, seats.cars);
   const lift = region(scene, "palm-ridge-lift", enamel, environment);
   const { cable, bounds } = ridgeLift(lift.local(0, 0));
   lift.finish();
-  const tram = gondolas("palm-cable-cars", 8, bounds, enamel.paint);
+  const tram = gondolas("palm-cable-cars", 8, bounds, cabin);
   const rate = 23 / cable.getLength();
   scene.add(axle, tram.cars);
   function update(time: number) {

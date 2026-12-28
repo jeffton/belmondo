@@ -62,13 +62,20 @@ function cab(s: Survey, sign: number) {
     s.face(midnight, p(6, side), p(5, side), rear(26, 11), rear(28, 10));
     s.face(satin, p(7, side), p(6, side), rear(28, 10));
     s.face(enamel, p(1, side), p(2, side), p(3, side), p(4, side));
-    s.face(midnight, p(1, side), p(4, side), p(5, side));
+    s.face(pearl, p(1, side), p(4, side), p(5, side));
     s.face(
       { lit: 0x8fbbd4 },
       rear(20, 11.12),
       [sign * 129, 22, side * 9.5],
       [sign * 118, 26, side * 10.4],
       rear(26, 11.12),
+    );
+    s.face(
+      { lit: 0x96aab6 },
+      rear(14.1, 11.1),
+      [sign * 139, 16, side * 7.5],
+      [sign * 137, 17, side * 8.2],
+      rear(15, 11.1),
     );
     s.box({ lit: 0xffeac2 }, [sign * 147.7, 16, side * 4.8], [5, 1.8, 1.9]);
   }
@@ -135,6 +142,13 @@ export function studioExpress(s: Survey) {
           wall(a, h, top),
         );
       }
+      s.face(
+        { lit: 0xb1a59f },
+        wall(a + 2, 14),
+        wall(b - 2, 14),
+        wall(b - 2, 15),
+        wall(a + 2, 15),
+      );
       for (let i = 0; i < 7; i++) {
         const k = x + (i - 3) * 9;
         const tint = (i + car * 3) % 7;
