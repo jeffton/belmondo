@@ -54,6 +54,7 @@ import { shakeHitShip, shakeHitCockpit } from "./weapon-hit.ts";
 import { circuitTextures } from "./materials.ts";
 import { buildTrackLighting } from "./track-lighting.ts";
 import { createSky } from "./sky.ts";
+import { COURSE_LIGHTING } from "./course-lighting.ts";
 import { buildEnvironment } from "./environment.ts";
 import { buildSceneryActivity } from "./scenery-activity.ts";
 import { buildRacingInfrastructure } from "./racing-infrastructure.ts";
@@ -258,12 +259,7 @@ export class World {
     );
     this.textures = textures;
     this.scene.background = createSky(cfg, fogColor, prepared?.sky);
-    const metropolis = cfg.biome === "metropolis";
-    this.scene.fog = new THREE.Fog(
-      fogColor,
-      faultline ? 900 : flagship ? 260 : metropolis ? 230 : 200,
-      faultline ? 3600 : metropolis ? 1320 : 1180,
-    );
+    this.scene.fog = new THREE.Fog(fogColor, ...COURSE_LIGHTING[cfg.name].haze);
     this.lighting = buildTrackLighting(this.scene, track);
     yield;
     const environment = buildEnvironment(

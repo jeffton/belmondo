@@ -10,7 +10,13 @@ import { buildMonsoonWatershed } from "./monsoon-watershed.ts";
 import { buildNightEstuary } from "./night-estuary.ts";
 import { buildVesperNeighborhoods } from "./vesper-neighborhoods.ts";
 
-const regions = new Map([
+type Landscape = (
+  scene: THREE.Object3D,
+  textures: CircuitTextures,
+  environment: EnvironmentSurface,
+) => void | ((time: number) => void);
+
+const regions = new Map<string, Landscape>([
   ["PALM BREAKER", buildPalmArchipelago],
   ["MONSOON", buildMonsoonWatershed],
   ["WHITEOUT", buildWhiteoutSound],
@@ -27,5 +33,15 @@ export function buildHinterland(
   textures: CircuitTextures,
   environment: EnvironmentSurface,
 ) {
-  regions.get(track.config.name)?.(scene, textures, environment);
+  const animate = regions.get(track.config.name)?.(
+    scene,
+    textures,
+    environment,
+  );
+  if (!animate) return;
+  const previous = environment.animateLandmark;
+  environment.animateLandmark = (time) => {
+    previous?.(time);
+    animate(time);
+  };
 }

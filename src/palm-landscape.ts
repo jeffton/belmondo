@@ -349,7 +349,13 @@ function headland(
   }
 }
 
-function thicket(site: Site, at: Local, width: number, height: number) {
+function thicket(
+  site: Site,
+  at: Local,
+  width: number,
+  height: number,
+  grounded = false,
+) {
   const [x, y, z] = at;
   const leaves = [
     [-0.22, -0.47, 0.75],
@@ -365,6 +371,7 @@ function thicket(site: Site, at: Local, width: number, height: number) {
         [height * b * 0.53, width * 0.45, width * 0.66, 0x234d41, 0x47724b],
         [height * b, width * 0.26, width * 0.44, 0x588250, 0x8e9f4d],
       ],
+      grounded,
     );
   }
 }
@@ -434,6 +441,38 @@ export function buildPalmLandscape(
     hotel(s, [0, y, 0], w, d, floors, slide, trim);
     return s;
   };
+
+  // The garden ridge separates the long views from the finish and ferry quay.
+  const hammock = (u: number, offset: number, scale: number) => {
+    const s = site(u, offset);
+    for (const [x, z, height, span] of [
+      [-13, 35, 27, 42],
+      [12, -42, 19, 34],
+      [-28, -15, 16, 35],
+      [0, 2, 34, 43],
+    ]) {
+      const px = x * scale,
+        pz = z * scale;
+      const base = s.ground(px, pz);
+      thicket(s, [px, base - 5, pz], span * scale, height * scale, true);
+      palm(s, [px, base, pz], (height + 23) * scale, x * 0.39);
+    }
+  };
+  hammock(0.247, -153, 1.12);
+  hammock(0.255, -295, 1.34);
+  hammock(0.273, -126, 0.93);
+  hammock(0.546, 186, 0.94);
+  hammock(0.573, 139, 0.79);
+  hammock(0.588, 83, 0.79);
+  hammock(0.615, 114, 0.91);
+  hammock(0.633, 101, 1.04);
+  hammock(0.653, 93, 1.14);
+  hammock(0.666, 90, 0.82);
+  hammock(0.679, 164, 1.12);
+  hammock(0.933, -191, 1.38);
+  hammock(0.961, -214, 1.23);
+  hammock(0.98, -143, 0.86);
+  hammock(0.012, -286, 1.32);
 
   // The waterfront curls up to the open-air regatta gardens.
   resort(0.034, -129, 2, 52, 98, 4, 5);

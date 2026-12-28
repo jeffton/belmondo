@@ -215,7 +215,34 @@ export function buildCoastSkywayQuay(
   box(23, 47, 139, 142, 1, 34, "deck");
   box(-12, 6, 116, 126, -9, 10, "concrete");
   box(-10, 4, 118, 124, -9.5, -9, "deck");
-  box(-109, -102, 124, 129, 12, 23, "lining");
-  box(-107, -106, 91, 124, 17, 18, "lining");
-  box(-110, -103, 89, 93, 15, 20, "signal");
+  const hoist = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(),
+    new THREE.MeshLambertMaterial({ flatShading: true }),
+    5,
+  );
+  hoist.name = "palm-quay-trolley";
+  hoist.rotation.y = Math.atan2(forward.x, forward.z);
+  hoist.position.copy(origin);
+  hoist.boundingSphere = new THREE.Sphere(new THREE.Vector3(-71, 78, 17), 78);
+  hoist.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  [0x294350, 0x243546, 0x243546, 0xffcd6c, 0xe66642].forEach((tint, i) =>
+    hoist.setColorAt(i, new THREE.Color(tint)),
+  );
+  const part = new THREE.Matrix4();
+  function update(time: number) {
+    const t = time * 0.68;
+    const x = -71 + 33 * Math.cos(t);
+    const y = 38 + 56 * Math.sin(t) ** 2;
+    hoist.setMatrixAt(0, part.makeScale(14, 7, 18).setPosition(x, 126, 17));
+    for (const [i, z] of [9, 25].entries())
+      hoist.setMatrixAt(
+        i + 1,
+        part.makeScale(1.6, 123 - y, 1.6).setPosition(x, (123 + y) / 2, z),
+      );
+    hoist.setMatrixAt(3, part.makeScale(21, 4, 26).setPosition(x, y, 17));
+    hoist.setMatrixAt(4, part.makeScale(17, 12, 23).setPosition(x, y - 8, 17));
+    hoist.instanceMatrix.needsUpdate = true;
+  }
+  update(0);
+  return { hoist, update };
 }

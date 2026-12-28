@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
-import { lidoWheel, oceanClub, ridgeLift } from "./palm-promenade.ts";
+import { buildPromenade, oceanClub } from "./palm-promenade.ts";
 import type { SitePoint } from "./scenic-site.ts";
 import { region, type Survey } from "./relief.ts";
 
@@ -22,7 +22,7 @@ const cream = 0xffe6ba,
 function limestone(s: Coast, sections: Section[]) {
   const strata = [
     0x898772, 0xd1b483, 0x9a795d, 0xe6cc9a, 0x40735a, 0x72954c, 0x98b25c,
-    0x4b8055, 0xdcbc8e, 0x927057, 0xc0ad86, 0x767a68,
+    0x4b8055, 0xffe6b3, 0x806454, 0xdcbc8e, 0x927057, 0xc0ad86, 0x767a68,
   ];
   const slices = sections.map(([x, z, r, h, lean]) => {
     const p = (span: number, level: number, drift: number): SitePoint => [
@@ -39,7 +39,9 @@ function limestone(s: Coast, sections: Section[]) {
       p(-0.39, 0.89, 0.82),
       p(-0.13, 1, 1),
       p(0.27, 0.96, 0.84),
-      p(0.5, 0.76, 0.52),
+      p(0.52, 0.836, 0.66),
+      p(0.51, 0.788, 0.55),
+      p(0.39, 0.757, 0.48),
       p(0.52, 0.49, 0.19),
       p(0.73, 0.46, 0.12),
       p(0.85, 0.17, 0.02),
@@ -59,50 +61,63 @@ function limestone(s: Coast, sections: Section[]) {
 
 function seaGate(s: Coast) {
   limestone(s, [
-    [-3360, 939, 28, 63, 0],
-    [-3290, 942, 95, 243, -31],
-    [-3208, 903, 123, 296, -24],
-    [-3155, 921, 91, 226, -12],
-    [-3122, 916, 65, 112, 4],
+    [-532, -61, 58, 88, 0],
+    [-449, -40, 136, 236, 51],
+    [-399, -14, 152, 447, 34],
+    [-327, 4, 197, 515, 20],
+    [-264, 15, 173, 593, 3],
+    [-189, 23, 150, 528, -40],
+    [-141, 22, 107, 401, -40],
+    [-113, 12, 51, 147, 12],
   ]);
   limestone(s, [
-    [-3002, 902, 58, 107, 0],
-    [-2965, 885, 88, 193, -12],
-    [-2922, 886, 84, 207, -8],
-    [-2870, 857, 64, 76, -14],
-    [-2821, 849, 13, 22, 0],
+    [116, -6, 62, 241, -19],
+    [162, -11, 126, 436, 28],
+    [206, -15, 143, 478, 6],
+    [292, -51, 182, 414, 6],
+    [347, -118, 166, 272, -80],
+    [409, -139, 131, 344, -28],
+    [464, -189, 122, 378, -19],
+    [526, -226, 42, 69, -25],
   ]);
   const vault = [
-    [-3172, 39, 201, 920, 52],
-    [-3119, 90, 183, 907, 44],
-    [-3081, 121, 172, 906, 34],
-    [-3035, 114, 169, 903, 37],
-    [-2996, 76, 184, 891, 41],
-    [-2955, 40, 167, 890, 54],
+    [-222, 113, 475, 6, 98],
+    [-140, 281, 501, -4, 80],
+    [-82, 357, 446, 11, 81],
+    [-48, 384, 459, 8, 77],
+    [60, 368, 433, 18, 59],
+    [122, 326, 470, 0, 80],
+    [151, 261, 434, -6, 90],
+    [201, 111, 394, -12, 94],
   ].map(([x, low, top, z, w]): SitePoint[] => [
     [x, low, z - w],
     [x, top - 16, z - w - 5],
     [x, top, z - w * 0.68],
-    [x, top - 7, z + w * 0.66],
-    [x, top - 30, z + w],
-    [x, low, z + w],
+    [x, top - 6, z + w * 0.55],
+    [x, top - 20, z + w * 1.21],
+    [x, top - 34, z + w * 1.29],
+    [x, top - 41, z + w * 0.99],
+    [x, low + 9, z + w * 1.03],
+    [x, low, z + w * 0.82],
   ]);
   for (let i = 1; i < vault.length; i++) {
     const a = vault[i - 1],
       b = vault[i];
-    [0xddbf95, 0x56834a, 0x87a852, 0x53804d, 0xc5ac84, 0x866950].forEach(
-      (tint, j) => {
-        const next = (j + 1) % a.length;
-        s.face(tint, a[j], a[next], b[next], b[j]);
-      },
-    );
+    [
+      0xddbf95, 0x56834a, 0x87a852, 0x79934d, 0xffe9aa, 0x6a453d, 0xd7b581,
+      0x928067, 0x5c504a,
+    ].forEach((tint, j) => {
+      const next = (j + 1) % a.length;
+      s.face(tint, a[j], a[next], b[next], b[j]);
+    });
   }
   limestone(s, [
-    [-3167, 1510, 22, 22, 0],
-    [-3090, 1530, 94, 88, 11],
-    [-3035, 1553, 108, 159, 35],
-    [-2964, 1564, 48, 53, 4],
-    [-2926, 1594, 16, 19, 0],
+    [-591, 193, 26, 33, 5],
+    [-512, 217, 94, 187, 11],
+    [-436, 204, 108, 259, 35],
+    [-391, 210, 89, 217, 61],
+    [-346, 218, 48, 123, 4],
+    [-266, 246, 16, 19, 0],
   ]);
 }
 
@@ -215,6 +230,169 @@ function regattaBay(s: Coast) {
   s.box(0x6a8880, [-910, -12, 1724], [18, 25, 61]);
 }
 
+function windwardKeys(s: Coast) {
+  limestone(s, [
+    [-2914, 2011, 21, 51, 10],
+    [-2826, 1982, 134, 208, -3],
+    [-2710, 2047, 206, 284, -51],
+    [-2612, 2064, 190, 426, -62],
+    [-2500, 2115, 216, 508, -17],
+    [-2435, 2106, 192, 472, 24],
+    [-2311, 2160, 145, 299, 33],
+    [-2075, 2110, 87, 181, 16],
+    [-1970, 2078, 24, 43, 7],
+  ]);
+  limestone(s, [
+    [-2146, 2297, 43, 117, 0],
+    [-1884, 2260, 146, 343, 64],
+    [-1796, 2242, 175, 377, 19],
+    [-1735, 2223, 184, 551, 23],
+    [-1634, 2156, 202, 491, 44],
+    [-1587, 2130, 192, 354, 96],
+    [-1504, 2125, 143, 387, 68],
+    [-1402, 2110, 80, 207, 15],
+    [-1348, 2123, 31, 48, 0],
+  ]);
+  quarter(s, [
+    [-2682, 1954, 281, 103, 55, shell, coral],
+    [-2569, 1951, 327, 89, 49, cream, lagoon],
+    [-2458, 1975, 401, 116, 71, cream, coral],
+    [-2351, 2020, 326, 77, 57, mint, coral],
+    [-2247, 2059, 236, 114, 51, shell, lagoon],
+  ]);
+}
+
+// Stepped terrazzo wings, blue-green curtain wall and sun fins at the crown.
+function strandHotel(
+  s: Coast,
+  x: number,
+  z: number,
+  h: number,
+  w: number,
+  accent: number,
+) {
+  const d = w * 0.71;
+  s.box(0x9d846d, [x, 17, z], [w + 23, 102, d + 18]);
+  s.box(cream, [x, 68, z], [w + 27, 8, d + 22]);
+  const top = h - 39;
+  s.box(windows, [x, (top + 66) / 2, z], [w, top - 66, d]);
+  for (const side of [-1, 1]) {
+    const wing = top - w * (side < 0 ? 0.23 : 0.61);
+    const cx = x + w * 0.42 * side;
+    s.box(cream, [cx, (wing + 62) / 2, z], [w * 0.28, wing - 62, d + 11]);
+    s.box(accent, [cx, wing - 16, z], [w * 0.3, 11, d + 13]);
+    s.box(
+      windows,
+      [cx + side * w * 0.14, (wing + 50) / 2, z],
+      [4, wing - 99, d * 0.6],
+    );
+  }
+  for (let y = top - 13; y > 81; y -= 38)
+    s.box(mint, [x, y, z], [w * 1.17, 7, d + 3]);
+  s.box(cream, [x, top, z], [w + 6, 10, d + 9]);
+  s.box(accent, [x, top + 14, z], [w * 0.75, 19, d * 0.8]);
+  s.box(cream, [x, top + 28, z], [w * 0.5, 12, d * 0.76]);
+  s.box(shell, [x, h - 33, z], [w * 0.19, 74, d + 12]);
+}
+
+function sunsetCauseway(s: Coast) {
+  limestone(s, [
+    [-1070, 123, 40, 58, 12],
+    [-951, 122, 151, 226, -45],
+    [-876, 87, 189, 334, -36],
+    [-789, 68, 205, 381, -28],
+    [-731, 55, 195, 322, 24],
+    [-619, 16, 134, 176, 38],
+    [-497, 2, 47, 63, 14],
+  ]);
+  limestone(s, [
+    [496, -38, 37, 48, 0],
+    [621, -22, 134, 178, 38],
+    [811, 3, 179, 161, 22],
+    [921, -67, 225, 279, -39],
+    [1014, -66, 208, 183, 12],
+    [1139, -43, 44, 69, 0],
+  ]);
+  s.box(windows, [0, 151, 0], [1290, 25, 54]);
+  s.box(cream, [0, 166, 0], [1291, 9, 63]);
+  for (const x of [-476, 0, 476]) {
+    const span = x === 0 ? 240 : 236;
+    for (const z of [-29, 29]) {
+      const pin = (t: number): SitePoint => {
+        const rise = x === 0 ? t * t : ((1 - Math.sign(x) * t) / 2) ** 2;
+        return [x + t * span, 176 + 212 * rise, z];
+      };
+      for (let j = 0; j < 12; j++) {
+        const point = pin(j / 6 - 1);
+        s.beam(coral, point, pin((j + 1) / 6 - 1), 7);
+        if (j > 0) s.beam(shell, [point[0], 162, z], point, 4);
+      }
+    }
+  }
+  for (const side of [-1, 1]) {
+    const x = side * 240;
+    s.box(0x958570, [x, 19, 0], [71, 96, 124]);
+    s.box(cream, [x, 69, 0], [77, 12, 126]);
+    for (const z of [-35, 35]) {
+      s.box(shell, [x, 232, z], [44, 335, 29]);
+      s.box(coral, [x, 258, z], [19, 337, 32]);
+      s.box(cream, [x, 418, z], [36, 19, 30]);
+      s.box(cream, [x, 437, z], [19, 27, 19]);
+    }
+    for (const y of [125, 335, 381]) s.box(cream, [x, y, 0], [42, 18, 75]);
+    for (const dx of [143, 255])
+      s.box(shell, [x + dx * side, 57, 0], [21, 176, 49]);
+  }
+  strandHotel(s, 735, 88, 319, 126, coral);
+  strandHotel(s, 861, 104, 436, 86, lagoon);
+  strandHotel(s, 998, 120, 238, 122, coral);
+  quarter(s, [
+    [-802, 216, 197, 122, 73, mint, coral],
+    [-681, 188, 153, 95, 89, cream, lagoon],
+    [641, 151, 110, 79, 71, shell, coral],
+    [736, 196, 141, 96, 74, cream, lagoon],
+    [874, 222, 108, 148, 77, shell, coral],
+    [1032, 217, 131, 111, 58, cream, coral],
+  ]);
+}
+
+function northGardens(s: Coast) {
+  limestone(s, [
+    [-869, 224, 83, 147, -21],
+    [-774, 262, 155, 204, -31],
+    [-678, 291, 133, 271, -26],
+    [-578, 281, 128, 245, 21],
+    [-472, 331, 184, 179, 24],
+    [-349, 418, 126, 224, 9],
+    [-261, 470, 99, 149, 11],
+    [-186, 459, 57, 86, 7],
+  ]);
+  quarter(s, [
+    [-746, 408, 193, 78, 62, shell, coral],
+    [-644, 411, 222, 108, 71, cream, lagoon],
+    [-541, 425, 191, 79, 83, mint, coral],
+    [-432, 488, 164, 103, 63, cream, coral],
+    [-444, 157, 187, 86, 58, shell, lagoon],
+    [-351, 251, 181, 64, 69, cream, coral],
+    [-296, 339, 194, 81, 69, mint, coral],
+  ]);
+  const x = -576,
+    z = 285;
+  s.drum(cream, [x, 163, z], 95, 83, 224, 12);
+  s.drum(windows, [x, 290, z], 80, 74, 30, 12);
+  s.drum(coral, [x, 305, z], 85, 83, 8, 12);
+  for (const side of [-1, 1]) {
+    const dx = x + side * 64;
+    s.drum(shell, [dx, 221, z], 43, 38, 116);
+    s.drum(lagoon, [dx, 293, z], 39, 30, 32);
+    s.drum(mint, [dx, 317, z], 30, 7, 17);
+  }
+  s.drum(lagoon, [x, 330, z], 72, 63, 43, 12);
+  s.drum(mint, [x, 366, z], 63, 38, 29, 12);
+  s.drum(cream, [x, 387, z], 38, 13, 14, 12);
+  s.drum(coral, [x, 402, z], 9, 4, 19);
+}
+
 export function buildPalmArchipelago(
   scene: THREE.Object3D,
   textures: CircuitTextures,
@@ -235,12 +413,21 @@ export function buildPalmArchipelago(
     [-236, 1677, 95, 162, 20],
     [-163, 1639, 36, 37, 8],
   ]);
-  lidoWheel(promenade.local(-353, 1675, -1.02));
+  const animate = buildPromenade(scene, promenade, enamel, environment);
   promenade.finish();
-  const lift = region(scene, "palm-ridge-lift", enamel, environment);
-  ridgeLift(lift.local(0, 0));
-  lift.finish();
-  district("needle-gate", seaGate);
+  const westernPassage = region(
+    scene,
+    "palm-needle-gate",
+    textures,
+    environment,
+  );
+  seaGate(westernPassage.local(-3250, 971, 1.19));
+  westernPassage.finish();
+  district("windward-keys", windwardKeys);
+  const crossing = region(scene, "palm-sunset-causeway", textures, environment);
+  sunsetCauseway(crossing.local(-1442, -2110, 0.06));
+  crossing.finish();
+  district("north-gardens", northGardens);
   const hill = region(scene, "palm-bell-hill", textures, environment);
   hillTown(hill.local(0, 0));
   oceanClub(hill.local(-1460, 434, 2.77), 122, 8, coral);
@@ -322,7 +509,10 @@ export function buildPalmArchipelago(
       [-395, -811, 96, 65, 53, mint, shell],
     ]);
   });
-  district("regatta-bay", regattaBay);
+  const regatta = region(scene, "palm-regatta-bay", enamel, environment);
+  regattaBay(regatta.local(0, 0));
+  oceanClub(regatta.local(-1027, 1920, 1.8), 277, 5, coral);
+  regatta.finish();
   district("outer-cape", (s) => {
     limestone(s, [
       [-3390, -481, 60, 58, 0],
@@ -360,6 +550,36 @@ export function buildPalmArchipelago(
     [312, -744, 69, 74, 92, shell, coral],
   ]);
   marina.finish();
+  district("ocean-drive", (s) => {
+    limestone(s, [
+      [287, -1520, 92, 62, 0],
+      [341, -1653, 124, 156, 63],
+      [436, -1684, 176, 222, 42],
+      [459, -1592, 177, 152, 18],
+      [471, -1445, 169, 123, 21],
+      [610, -1382, 211, 183, 25],
+      [752, -1341, 196, 268, -11],
+      [907, -1270, 147, 214, -24],
+      [976, -1050, 88, 78, 7],
+    ]);
+    quarter(s, [
+      [374, -1460, 135, 86, 75, mint, coral],
+      [458, -1385, 158, 73, 55, cream, lagoon],
+      [516, -1322, 136, 68, 58, shell, coral],
+    ]);
+    strandHotel(s, 390, -1212, 238, 86, lagoon);
+    strandHotel(s, 525, -1172, 361, 122, coral);
+    strandHotel(s, 659, -1112, 295, 91, cream);
+    strandHotel(s, 763, -1027, 441, 86, lagoon);
+    strandHotel(s, 894, -920, 223, 122, coral);
+    quarter(s, [
+      [407, -1042, 111, 92, 83, shell, lagoon],
+      [506, -1003, 117, 91, 64, mint, coral],
+      [612, -951, 128, 103, 63, cream, coral],
+      [713, -893, 153, 89, 60, shell, lagoon],
+      [809, -801, 108, 123, 66, cream, coral],
+    ]);
+  });
   district("eastern-roadstead", (s) => {
     limestone(s, [
       [343, -127, 40, 41, 5],
@@ -400,4 +620,5 @@ export function buildPalmArchipelago(
       [800, 602, 61, 68, 65, coral, cream],
     ]);
   });
+  return animate;
 }

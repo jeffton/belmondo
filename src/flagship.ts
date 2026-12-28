@@ -693,9 +693,13 @@ export function buildFlagship(
     steel: metal,
     signal: vermilion,
   };
-  buildCoastSkywayQuay(track, environment.heightAt, (points, kind, uv) =>
-    sheet(points, quayMaterials[kind], uv),
+  const skyway = buildCoastSkywayQuay(
+    track,
+    environment.heightAt,
+    (points, kind, uv) => sheet(points, quayMaterials[kind], uv),
   );
+  group.add(skyway.hoist);
+  environment.animateLandmark = skyway.update;
   buildPalmLandscape(group, track, environment);
 
   // 02: a scalloped ferry hall, gangways and mooring structures share one quay.

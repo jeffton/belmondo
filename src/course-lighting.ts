@@ -7,6 +7,7 @@ export function celestialDirection(course: string) {
 }
 
 export interface CourseLighting {
+  haze: [near: number, far: number];
   direction: [number, number, number];
   skyGlow: [[number, number, number], number];
   hemisphere: [number, number];
@@ -19,6 +20,7 @@ export interface CourseLighting {
 }
 export const COURSE_LIGHTING: Record<string, CourseLighting> = {
   FAULTLINE: {
+    haze: [900, 3600],
     direction: [-0.52, 0.48, 0.68],
     skyGlow: [[207, 224, 213], 0.06],
     hemisphere: [0xbcd8eb, 0x53523d],
@@ -30,6 +32,7 @@ export const COURSE_LIGHTING: Record<string, CourseLighting> = {
     flare: false,
   },
   "VESPER CIRCUIT": {
+    haze: [230, 1320],
     direction: [0.25, 0.24, -0.8],
     skyGlow: [[228, 140, 108], 0.13],
     hemisphere: [0x9ca3e1, 0x97474c],
@@ -41,6 +44,7 @@ export const COURSE_LIGHTING: Record<string, CourseLighting> = {
     flare: false,
   },
   "PALM BREAKER": {
+    haze: [330, 1690],
     direction: [-0.73, 0.54, 0.33],
     skyGlow: [[184, 224, 245], 0.12],
     hemisphere: [0xdcf3ff, 0x609293],
@@ -52,6 +56,7 @@ export const COURSE_LIGHTING: Record<string, CourseLighting> = {
     flare: false,
   },
   "SOLAR ARRAY": {
+    haze: [240, 1620],
     direction: [0.75, 0.18, -0.6],
     skyGlow: [[255, 190, 96], 0.39],
     hemisphere: [0xaac7ea, 0x84472d],
@@ -63,6 +68,7 @@ export const COURSE_LIGHTING: Record<string, CourseLighting> = {
     flare: true,
   },
   NOCTILUCENT: {
+    haze: [220, 1640],
     direction: [-0.4, 0.16, -0.7],
     skyGlow: [[197, 216, 239], 0.06],
     hemisphere: [0x81b3ee, 0x353156],
@@ -74,6 +80,7 @@ export const COURSE_LIGHTING: Record<string, CourseLighting> = {
     flare: false,
   },
   WHITEOUT: {
+    haze: [200, 1360],
     direction: [-0.25, 0.4, 0.85],
     skyGlow: [[216, 235, 242], 0.08],
     // Crisp glacial sun against cooler ice-blue shadow bounce.
@@ -86,6 +93,7 @@ export const COURSE_LIGHTING: Record<string, CourseLighting> = {
     flare: false,
   },
   MONSOON: {
+    haze: [200, 1420],
     direction: [0.5, 0.32, 0.6],
     skyGlow: [[183, 211, 230], 0.09],
     hemisphere: [0xb4ddea, 0x47604c],
@@ -97,6 +105,7 @@ export const COURSE_LIGHTING: Record<string, CourseLighting> = {
     flare: true,
   },
   CINDERLINE: {
+    haze: [240, 1620],
     direction: [-0.6, 0.24, -0.25],
     skyGlow: [[255, 157, 89], 0.38],
     // Heat and mineral dust lift the bridge soffits from below while the

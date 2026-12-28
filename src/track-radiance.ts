@@ -79,6 +79,17 @@ const animatedCasters = new Set([
   "solar-receiver-jaw",
   "lock-12-ventilators",
   "monsoon-wheel-fabric",
+  "whiteout-dish-fabric",
+  "palm-rim-fabric",
+  "palm-lido-gondolas",
+  "palm-cable-cars",
+  "night-tracking-dish-fabric",
+  "vesper-studio-express-fabric",
+  "palm-quay-trolley",
+  "quarry-ore-carriers",
+  "quarry-winding-wheels-fabric",
+  "faultline-bucket-wheel",
+  "solar-tracking-dishes-fabric",
 ]);
 
 function runningSurface(name: string) {
