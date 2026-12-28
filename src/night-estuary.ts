@@ -1,5 +1,10 @@
 import * as THREE from "three";
-import { downlink, fittingBasin, nightShift } from "./night-shift.ts";
+import {
+  downlink,
+  fittingBasin,
+  nightShift,
+  relayTower,
+} from "./night-shift.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { NIGHT_HARBOR_SEA } from "./night-harbor.ts";
 import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
@@ -199,6 +204,34 @@ function northCrossing(s: Wharf) {
   for (const x of [-2360, -1015]) s.box(rust, [x, 79, -1480], [73, 123, 108]);
   s.beam(petrol, [-2410, 106, -1430], [-2320, 29, -1310], 22, 21);
   s.box(shale, [-2320, 22, -1310], [52, 33, 55]);
+}
+
+function grainHarbor(s: Wharf) {
+  reclaim(s, 1065, 1160, 136, 666, 19);
+  mill(s, 1065, 1400, 19, 201, 91, 140);
+  for (const z of [880, 959, 1038, 1117]) {
+    const top = z < 1000 ? 242 : 167;
+    s.drum(steel, [1065, (top + 19) / 2, z], 38, 38, top - 19, 10);
+    s.drum(petrol, [1065, top + 8, z], 39, 18, 19, 10);
+    s.drum(rust, [1065, top - 22, z], 39, 39, 12, 10);
+    if (top < 200) s.box(shale, [1065, 219, z], [24, 76, 26]);
+  }
+  s.box(shale, [1065, 269, 1113], [33, 28, 478]);
+  s.box(sodium, [1047, 271, 1109], [5, 7, 423]);
+  for (const [z, h, reach] of [
+    [1225, 480, -263],
+    [1336, 370, 156],
+  ]) {
+    for (const side of [-1, 1]) {
+      s.beam(chalk, [1065 + side * 51, 17, z], [1065, h, z], 19, 17);
+    }
+    const tip: SitePoint = [1065, h - 68, z + reach];
+    s.beam(rust, [1065, 286, z], tip, 26, 19);
+    s.beam(steel, [1065, h, z], tip, 6);
+    s.box(shale, [1065, 279, z], [67, 51, 64]);
+    s.box(ice, [1065, 285, z], [72, 11, 68]);
+    s.box(port, [1065, h, z], [15, 11, 14]);
+  }
 }
 
 function furnaceIsland(s: Wharf) {
@@ -408,8 +441,19 @@ export function buildNightEstuary(
 ) {
   outerSound(scene, textures, environment);
   const relay = region(scene, "night-harbor-relay", textures, environment);
-  downlink(relay.local(-2635, -1020, 0.94), 435, 118);
-  downlink(relay.local(-2680, -746, 1.35), 332, 78);
+  function receiver(x: number, z: number, y: number, radius: number) {
+    relayTower(relay.local(x, z), y);
+    const head = scenicBatch("self-lit");
+    downlink(siteFrame(head, new THREE.Vector3(), 0, environment), y, radius);
+    const pivot = new THREE.Group();
+    pivot.name = "night-tracking-dish";
+    head.mount(pivot, pivot.name, textures);
+    scene.add(pivot);
+    pivot.position.set(x, 0, z);
+    return pivot;
+  }
+  const main = receiver(-2635, -1020, 435, 118);
+  const remote = receiver(-2680, -746, 332, 78);
   const pier = relay.local(-2657, -882, 0);
   pier.box(shale, [0, -6, 0], [62, 47, 215]);
   pier.box(steel, [0, 20, 0], [70, 9, 215]);
@@ -421,6 +465,7 @@ export function buildNightEstuary(
     ["dry-dock", dryDock],
     ["inland-terminal", terminal],
     ["roadstead", roadstead],
+    ["grain-harbor", grainHarbor],
   ] as const;
   for (const [name, build] of districts) {
     const batch = scenicBatch();
@@ -443,6 +488,9 @@ export function buildNightEstuary(
       ]);
     if (name === "north-crossing")
       nightShift(batch, environment, [
+        [-2451, -1367, 0, 359, 8],
+        [-2309, -1377, 0, 296, 7],
+        [-2172, -1401, 0.26, 391, 11],
         [-212, -1080, -0.23, 302, 9],
         [-367, -1047, -0.23, 358, 11],
         [-508, -1013, -0.23, 415, 13],
@@ -464,4 +512,10 @@ export function buildNightEstuary(
     batch.mount(root, root.name, textures);
     scene.add(root);
   }
+  const update = (time: number) => {
+    main.rotation.y = 0.94 + 0.74 * Math.sin(time * 0.53);
+    remote.rotation.y = 1.35 - 0.8 * Math.sin(time * 0.68);
+  };
+  update(0);
+  return update;
 }

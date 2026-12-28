@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
+import { studioExpress } from "./vesper-midtown.ts";
 import { VESPER_STREET_DATUM } from "./metropolis-course.ts";
 import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
 
@@ -400,7 +401,39 @@ function northBank(s: Block) {
   }
 }
 
+function southExpress(s: Block) {
+  s.box(slate, [1082, 247, 19], [1412, 15, 33]);
+  s.box({ lit: 0xb77a85 }, [1082, 249, 2], [1412, 5, 3]);
+  for (const x of [433, 696, 919, 1160, 1447, 1731]) {
+    s.box(lagoon, [x, 120, 19], [31, 241, 31]);
+    for (const sign of [-1, 1])
+      s.beam(lilac, [x, 172, 19], [x + sign * 64, 242, 19], 25, 16);
+  }
+  for (const x of [476, 1688]) {
+    s.box(slate, [x, 225, 19], [172, 32, 81]);
+    s.box({ lit: apricot }, [x, 233, 19], [176, 6, 85]);
+    for (const side of [-1, 1])
+      s.box(lilac, [x, 260, 19 + side * 33], [170, 45, 13]);
+    s.box(lagoon, [x, 287, 19], [191, 12, 88]);
+  }
+  crown(s, [1640, 267, 121, 105, 341], slate, aqua, -1);
+  crown(s, [1491, 300, 87, 107, 267], lagoon, lavender, 1);
+  crown(s, [792, 273, 113, 132, 307], slate, peach, 1);
+  flats(
+    s,
+    [
+      [574, 281, 162, 162, 191],
+      [975, 332, 114, 139, 236],
+      [1159, 290, 168, 110, 150],
+      [1804, 176, 110, 118, 187],
+    ],
+    lagoon,
+    apricot,
+  );
+}
+
 function southQuarters(s: Block) {
+  southExpress(s);
   avenue(s, -1810, -348, 0, [-1558, -1123, -716]);
   flats(
     s,
@@ -468,4 +501,23 @@ export function buildVesperNeighborhoods(
     batch.mount(root, root.name, textures);
     scene.add(root);
   }
+
+  const batch = scenicBatch("self-lit");
+  studioExpress(siteFrame(batch, new THREE.Vector3(), 0, environment));
+  const studio = new THREE.Group();
+  studio.name = "vesper-studio-express";
+  batch.mount(studio, studio.name, textures);
+  const south = studio.clone();
+  south.name = "vesper-south-express";
+  scene.add(studio, south);
+  const update = (time: number) => {
+    studio.position.set(408 + 264 * Math.sin(time * 0.26), 154, -268);
+    south.position.set(
+      1082 + 541 * Math.cos(time * 0.18),
+      VESPER_STREET_DATUM + 247,
+      2119,
+    );
+  };
+  update(0);
+  return update;
 }

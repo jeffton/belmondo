@@ -78,12 +78,15 @@ export function nightShift(
   }
 }
 
-export function downlink(s: Survey, y: number, radius: number) {
+export function relayTower(s: Survey, y: number) {
   const bed = s.footing(0, 0, 124, 128, slate, 34);
   s.drum(girder, [0, (bed + y - 80) / 2, 0], 55, 24, y - 80 - bed, 8);
   s.drum(oxide, [0, y - 131, 0], 36, 31, 42, 8);
   s.drum(slate, [0, y - 82, 0], 47, 53, 34);
   s.drum({ lit: sodium }, [0, y - 76, 0], 51, 53, 9);
+}
+
+export function downlink(s: Survey, y: number, radius: number) {
   for (const sign of [-1, 1]) {
     s.beam(girder, [sign * 34, y - 72, 0], [sign * 14, y, -8], 17);
     s.beam(oxide, [sign * 14, y, -8], [0, y, -3], 12);

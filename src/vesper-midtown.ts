@@ -53,13 +53,16 @@ function studioLine(s: Survey) {
     for (const side of [-1, 1])
       s.beam(aluminium, [x, y - 59, 0], [x + 54 * side, y - 7, 0], 22, 10);
   }
-  for (const x of [126, 201, 276, 351]) {
-    s.box(night, [x, y + 17, 0], [73, 21, 23]);
-    s.box(brass, [x, y + 27, 0], [73, 5, 25]);
+}
+
+export function studioExpress(s: Survey) {
+  for (const x of [-112.5, -37.5, 37.5, 112.5]) {
+    s.box(night, [x, 17, 0], [73, 21, 23]);
+    s.box(brass, [x, 27, 0], [73, 5, 25]);
     for (const side of [-1, 1]) {
-      s.box({ lit: porcelain }, [x, y + 19, side * 11], [58, 8, 3]);
+      s.box({ lit: porcelain }, [x, 19, side * 11], [58, 8, 3]);
       for (const dx of [-17, 0, 17])
-        s.box(night, [x + dx, y + 19, side * 12], [4, 10, 3]);
+        s.box(night, [x + dx, 19, side * 12], [4, 10, 3]);
     }
   }
 }
