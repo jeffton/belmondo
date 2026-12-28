@@ -72,6 +72,7 @@ try {
       world.time = 1;
       world.draw(race, 1 / 60, demo);
       const time = smoke.material.uniforms.time.value;
+      world.renderer.render(world.scene, world.camera);
       const rendered = { ...world.renderer.info.render };
       window.drawVentAt = (dt) => {
         smoke.visible = dt !== null;
