@@ -1,7 +1,12 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
-import { scenicSite, type SitePoint } from "./scenic-site.ts";
+import {
+  scenicBatch,
+  scenicSite,
+  siteFrame,
+  type SitePoint,
+} from "./scenic-site.ts";
 
 type Site = ReturnType<typeof scenicSite>;
 const orange = 0xff7436,
@@ -167,15 +172,24 @@ function cliffGallery(s: Site, bays: number) {
   }
 }
 
-function receiver(site: Site, x: number, z: number, r: number) {
-  const y = site.footing(x, z, r, r, steel);
+function receiver(
+  base: Site,
+  r: number,
+  textures: CircuitTextures,
+  environment: EnvironmentSurface,
+  z = 0,
+) {
+  const y = base.footing(0, z, r, r, steel);
+  base.drum(navy, [0, y + r * 0.23, z], r * 0.53, r * 0.37, r * 0.46);
+  base.drum(orange, [0, y + r * 0.48, z], r * 0.4, r * 0.4, 0.12 * r);
+  const mount = base.finish();
+  const batch = scenicBatch();
+  const site = siteFrame(batch, new THREE.Vector3(), 0, environment);
   const local = (u: number, v: number, w: number): SitePoint => [
-    x + u * r,
-    y + (1.46 + v) * r,
-    z + w * r,
+    u * r,
+    v * r,
+    w * r,
   ];
-  site.drum(navy, local(0, -1.23, 0), r * 0.53, r * 0.37, r * 0.46);
-  site.drum(orange, local(0, -0.98, 0), r * 0.4, r * 0.4, 0.12 * r);
   for (const side of [-1, 1]) {
     site.beam(steel, local(0, -0.94, side * 0.17), local(0, 0, 0), 0.23 * r);
     site.beam(
@@ -216,6 +230,15 @@ function receiver(site: Site, x: number, z: number, r: number) {
     if (i % 4 === 0) site.beam(navy, bowl(1, i), focus, 0.045 * r);
   }
   site.box(orange, focus, [0.21 * r, 0.19 * r, 0.21 * r]);
+  const dish = new THREE.Group();
+  batch.mount(dish, "whiteout-dish", textures);
+  mount.add(dish);
+  dish.position.copy(base.point([0, y + 1.46 * r, z]));
+  const axis = base.point([1, 0, z]).sub(base.point([0, 0, z]));
+  const bearing = Math.atan2(-axis.z, axis.x);
+  return (angle: number) => {
+    dish.rotation.y = bearing + angle;
+  };
 }
 
 function fieldLab(
@@ -445,8 +468,7 @@ export function buildWhiteoutLandscape(
   );
   chin.finish();
   const basin = place("basin-aerial", 0.258, -72);
-  receiver(basin, 0, 0, 32);
-  basin.finish();
+  const scanBasin = receiver(basin, 32, structure, environment);
   const lip = glacier("basin-shelf", 0.372, -74);
   ice(
     lip,
@@ -464,8 +486,7 @@ export function buildWhiteoutLandscape(
   );
   lip.finish();
   const apron = place("optical-relay", 0.41, -92, 0, 0.5);
-  receiver(apron, 0, 0, 44);
-  apron.finish();
+  const scanApron = receiver(apron, 44, structure, environment);
 
   const run = glacier("wind-carve", 0.555, 83);
   ice(
@@ -588,8 +609,15 @@ export function buildWhiteoutLandscape(
   );
   serac.finish();
   const pass = place("ridge-relay", 0.848, -136, 1);
-  receiver(pass, 0, -26, 45);
-  pass.finish();
+  const scanPass = receiver(pass, 45, structure, environment, -26);
+  const animate = environment.animateLandmark;
+  environment.animateLandmark = (time) => {
+    animate?.(time);
+    scanBasin(0.74 * Math.sin(time * 0.61));
+    scanApron(0.68 * Math.sin(time * 0.52 + 1.7));
+    scanPass(0.77 * Math.sin(time * 0.57 + 1.1));
+  };
+  environment.animateLandmark(0);
   const wall = glacier("frozen-cape", 0.862, -144, 1);
   ice(
     wall,

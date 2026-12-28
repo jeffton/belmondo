@@ -469,6 +469,34 @@ function noria(
   ]);
   s.beam(enamel, [16, y, 0], [16, y + 29, 0], 6);
   s.beam(slate, [16, y, 0], [50, y + 22, 0], 5);
+
+  // The headrace wall carries the split millhouse, with the flume between its wings.
+  for (const side of [-1, 1]) {
+    const z = side * 37;
+    const floor = s.footing(51, z, 27, 49, slate, pool + 5);
+    const roof = y + (side < 0 ? 23 : 51);
+    s.box(concrete, [51, (floor + roof) / 2, z], [26, roof - floor, 48]);
+    s.box(petrol, [47, roof - 8, z], [36, 16, 51]);
+    s.box(glass, [46, roof - 6, z], [38, 7, 52]);
+    s.box(bone, [46, roof + 2, z], [43, 4, 56]);
+    s.box(saffron, [34, roof - 15, z], [12, 4, 52]);
+    s.beam(slate, [38, floor, z], [24, roof - 16, z], 4);
+  }
+  s.box(enamel, [49, y + 9, 0], [19, 9, 30]);
+  s.box(glass, [37, pool - 7, -47], [4, 17, 24]);
+  s.box(saffron, [34, pool + 2, -47], [8, 3, 26]);
+  flow(
+    [
+      [36, pool - 1],
+      [30, pool - 2],
+      [24, pool - 7],
+      [14, race + 2],
+      [9, race + 2.5],
+      [-3, race - 0.3],
+    ],
+    (x, h, side) => [x, h, -47 + side * 10],
+    [foam, wash, 0x56baca, foam, wash],
+  );
 }
 
 function leafMass(
@@ -674,14 +702,10 @@ export function buildMonsoonLandscape(
     draw(s);
     s.finish();
   };
-  const rotor = bucketWheel(textures, environment);
+  const wheel = bucketWheel(textures, environment);
   const water = scenicBatch();
-  const wheels = [0.298, 0.378, 0.447, 0.509].map((u, i) => {
-    const wheel = rotor.clone();
-    site("noria-" + i, u, 76, (s) => noria(s, wheel, water), 0, -0.52);
-    scene.add(wheel);
-    return wheel;
-  });
+  site("outlet-mill", 0.507, 88, (s) => noria(s, wheel, water));
+  scene.add(wheel);
   const channels = new THREE.Group();
   water.mount(channels, "monsoon-noria-water", {
     ...textures,
@@ -691,7 +715,7 @@ export function buildMonsoonLandscape(
   const pumps = environment.animateLandmark;
   environment.animateLandmark = (time) => {
     pumps?.(time);
-    for (const wheel of wheels) wheel.rotation.x = time * 0.16;
+    wheel.rotation.x = -time * 0.32;
   };
   site("garden-main", 0.698, 0, (s) => overlandMain(s, 52), 0, 0.41);
   site("delta-main", 0.963, 0, (s) => overlandMain(s, 38), 0, -0.17);

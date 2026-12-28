@@ -251,7 +251,57 @@ function highBasin(s: Delta) {
   s.box(saffron, [263, 135, -61], [142, 7, 30]);
 }
 
+function karst(s: Delta, x: number, z: number, height: number, radius: number) {
+  const rim = [
+    [-1, -0.15],
+    [-0.62, -0.74],
+    [0.12, -0.9],
+    [0.75, -0.55],
+    [1, 0.1],
+    [0.47, 0.65],
+    [-0.56, 0.69],
+  ].map(([dx, dz], i) => {
+    const point = (r: number, h: number): SitePoint => [
+      x + dx * radius * r,
+      h * height,
+      z + dz * radius * r,
+    ];
+    const lip = 0.86 + dx * 0.04 + (i % 3) * 0.035;
+    return [
+      point(1.43, 0),
+      point(0.84, 0.42 + dz * 0.12),
+      point(0.67, lip - 0.09),
+      point(0.7, lip),
+      point(0.48, lip + 0.06),
+    ];
+  });
+  const crown: SitePoint = [x, height, z];
+  rim.forEach((a, i) => {
+    const b = rim[(i + 1) % rim.length];
+    [canopy, i % 2 ? 0x84a498 : 0xa2b4a1, 0x41784b, 0x72a846].forEach(
+      (color, j) => s.face(color, a[j], b[j], b[j + 1], a[j + 1]),
+    );
+    s.face(upland(i % 6), a[4], b[4], crown);
+  });
+  grove(s, [
+    [x + radius * 0.28, z, height + radius * 0.19, radius * 0.51],
+    [
+      x - radius * 0.23,
+      z - radius * 0.11,
+      height + radius * 0.05,
+      radius * 0.42,
+    ],
+    [x + radius * 0.41, z - radius * 0.52, height * 0.8, radius * 0.46],
+  ]);
+}
+
 function southPolders(s: Delta) {
+  karst(s, 679, 1460, 149, 39);
+  karst(s, 651, 1575, 194, 34);
+  karst(s, 1104, 1316, 219, 71);
+  karst(s, 1196, 1341, 287, 107);
+  karst(s, 1285, 1352, 249, 86);
+  karst(s, 1372, 1273, 188, 80);
   ridge(s, [
     [-789, 1178, 66, 103, 7],
     [-665, 1191, 117, 311, 49],
@@ -313,6 +363,9 @@ function southPolders(s: Delta) {
 }
 
 function tideBarrier(s: Delta) {
+  karst(s, 1532, -727, 261, 70);
+  karst(s, 1621, -751, 318, 95);
+  karst(s, 1705, -822, 224, 85);
   ridge(s, [
     [1756, -681, 82, 178, 11],
     [1853, -659, 127, 326, 50],
