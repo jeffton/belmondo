@@ -576,13 +576,16 @@ function planVesperTraffic(
     const f = track.frame(u * track.length);
     const forward = new THREE.Vector3(f.tangent.x, 0, f.tangent.z).normalize();
     const right = new THREE.Vector3(forward.z, 0, -forward.x);
-    const center = f.p.clone().addScaledVector(right, side * (f.width + 48));
+    const turnRadius = kind === "civic-skytram" ? 0 : 24;
+    const center = f.p
+      .clone()
+      .addScaledVector(right, side * (f.width + 48 + turnRadius));
     center.y += height;
     const volume = {
       center,
       right,
       forward,
-      width: 10,
+      width: turnRadius ? 2 * turnRadius + 16 : 10,
       depth: length + 24,
       bottom: center.y - 8,
       top: center.y + 5,
@@ -620,6 +623,7 @@ function planVesperTraffic(
       piers,
       yaw: Math.atan2(forward.x, forward.z),
       direction: side,
+      turnRadius,
       speed: kind === "civic-skytram" ? 24 : 18 + lanes.length * 3,
       length,
     });
@@ -647,13 +651,61 @@ function commuterGeometry() {
     g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     parts.push(g);
   };
-  add(new THREE.BoxGeometry(5.8, 2.3, 14), 0x5f7585, 0, 0, 0);
-  add(new THREE.BoxGeometry(4.8, 1.8, 7), 0x243c52, 0, 1.7, -1);
-  add(new THREE.BoxGeometry(5.9, 0.55, 0.7), 0x90cdd2, 0, 0.1, 7);
-  add(new THREE.BoxGeometry(4.7, 0.4, 0.8), 0xb0755e, 0, 0, -7);
+  const hull = (
+    width: number,
+    height: number,
+    length: number,
+    deck: boolean,
+  ) => {
+    const geometry = new THREE.BoxGeometry(width, height, length);
+    const p = geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const nose = p.getZ(i) > 0;
+      const top = p.getY(i) > 0;
+      p.setX(i, p.getX(i) * (nose ? 0.7 : 1) * (top === deck ? 0.76 : 1));
+      if (deck && top && nose) p.setZ(i, p.getZ(i) - 2.4);
+      if (!deck && !top) p.setY(i, p.getY(i) + (nose ? 0.65 : 0));
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  };
+  add(hull(6.6, 2.5, 14, false), 0x8097a4, 0, 0, 0);
+  add(hull(5.4, 2, 8, true), 0x416578, 0, 1.6, -0.9);
+  add(new THREE.BoxGeometry(4.2, 0.6, 0.6), 0xb0c8ce, 0, 0.3, 6.7);
+  add(new THREE.BoxGeometry(4.8, 0.55, 0.7), 0xe7a877, 0, -0.55, -7);
   const geometry = mergeGeometries(parts);
   parts.forEach((part) => part.dispose());
   return geometry;
+}
+
+function placeCommuter(
+  transform: THREE.Object3D,
+  lane: ReturnType<typeof planVesperTraffic>[number],
+  time: number,
+  car: number,
+) {
+  const radius = lane.turnRadius;
+  const straight = lane.length - 2 * radius;
+  const leg = straight + Math.PI * radius;
+  const distance = (time * lane.speed + (car * 2 * leg) / 3) % (2 * leg);
+  const returning = distance >= leg;
+  const phase = returning ? distance - leg : distance;
+  const direction = returning ? -lane.direction : lane.direction;
+  const angle = Math.max(0, (phase - straight) / radius);
+  const lateral = -radius * Math.cos(angle);
+  const along =
+    Math.min(phase, straight) - straight / 2 + radius * Math.sin(angle);
+  transform.position
+    .copy(lane.center)
+    .addScaledVector(lane.right, lateral * direction)
+    .addScaledVector(lane.forward, along * direction);
+  transform.rotation.set(
+    0,
+    lane.yaw + angle + (direction < 0 ? Math.PI : 0),
+    0.26 * Math.sin(angle),
+    "YXZ",
+  );
+  transform.scale.setScalar(1);
 }
 
 /** Small continuous city traffic in measured, road-clear air/street lanes. */
@@ -690,17 +742,17 @@ export function buildVesperTraffic(
   const count = lanes.length * 3;
   const traffic = new THREE.InstancedMesh(geometry, material, count);
   traffic.name = "vesper-city-traffic";
-  // Animated instances share one compact city-wide batch. Bounds cover each
-  // complete swept lane and do not need per-frame recomputation.
   const bounds = new THREE.Box3();
   for (const lane of lanes) {
-    for (const direction of [-1, 1]) {
-      const p = lane.center
-        .clone()
-        .addScaledVector(lane.forward, direction * (lane.length / 2 + 12));
-      bounds.expandByPoint(p.clone().addScalar(10));
-      bounds.expandByPoint(p.clone().addScalar(-10));
-    }
+    for (const side of [-1, 1])
+      for (const end of [-1, 1]) {
+        const corner = lane.center
+          .clone()
+          .addScaledVector(lane.right, (side * lane.width) / 2)
+          .addScaledVector(lane.forward, (end * lane.depth) / 2);
+        bounds.expandByPoint(corner.clone().setY(lane.bottom));
+        bounds.expandByPoint(corner.setY(lane.top));
+      }
   }
   traffic.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
   root.add(traffic);
@@ -708,26 +760,23 @@ export function buildVesperTraffic(
   const update = (time: number) => {
     for (const [index, lane] of lanes.entries()) {
       for (let car = 0; car < 3; car++) {
-        const train = lane.kind === "civic-skytram";
-        const cycle = train ? lane.length + 65 : lane.length;
-        const phase =
-          (time * lane.speed + (train ? 120 - car * 16 : (car * cycle) / 3)) %
-          cycle;
-        const along = phase - cycle / 2;
-        transform.position
-          .copy(lane.center)
-          .addScaledVector(lane.forward, along * lane.direction);
-        // Taper at lane endpoints reads as entering a city gate, not popping.
-        const reveal = Math.max(
-          0,
-          Math.min(1, (lane.length / 2 - Math.abs(along)) / 12),
-        );
-        transform.rotation.set(
-          0,
-          lane.yaw + (lane.direction < 0 ? Math.PI : 0),
-          0,
-        );
-        transform.scale.setScalar(reveal);
+        if (lane.turnRadius) {
+          placeCommuter(transform, lane, time, car);
+        } else {
+          const cycle = lane.length + 65;
+          const along =
+            ((time * lane.speed + 120 - car * 16) % cycle) - cycle / 2;
+          const reveal = THREE.MathUtils.clamp(
+            (lane.length / 2 - Math.abs(along)) / 12,
+            0,
+            1,
+          );
+          transform.position
+            .copy(lane.center)
+            .addScaledVector(lane.forward, along * lane.direction);
+          transform.rotation.set(0, lane.yaw, 0);
+          transform.scale.setScalar(reveal);
+        }
         transform.updateMatrix();
         traffic.setMatrixAt(index * 3 + car, transform.matrix);
       }

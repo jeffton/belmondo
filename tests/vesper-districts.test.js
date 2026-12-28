@@ -43,6 +43,50 @@ function assertMountedLights(block, parts) {
   }
 }
 
+function assertContinuousFlight(city, traffic, lanes) {
+  const before = new THREE.Matrix4();
+  const after = new THREE.Matrix4();
+  const unitScale = new THREE.Vector3(1, 1, 1);
+  const localForward = new THREE.Vector3(0, 0, 1);
+  const start = new THREE.Vector3();
+  const travel = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  const heading = new THREE.Vector3();
+  const delta = 0.01;
+  for (const [index, lane] of lanes.entries()) {
+    if (lane.kind === "civic-skytram") continue;
+    assert(lane.turnRadius > 0, lane.kind);
+    const straight = lane.length - 2 * lane.turnRadius;
+    const leg = straight + Math.PI * lane.turnRadius;
+    const loop = 2 * leg;
+    for (let car = 0; car < 3; car++) {
+      const instance = index * 3 + car;
+      for (const mark of [0, straight, leg, leg + straight, loop]) {
+        const time = (mark + loop * (1 - car / 3)) / lane.speed;
+        city.update(time - delta);
+        traffic.getMatrixAt(instance, before);
+        city.update(time + delta);
+        traffic.getMatrixAt(instance, after);
+        const label = `${lane.kind} ${car} at ${mark}`;
+        for (const pose of [before, after]) {
+          scale.setFromMatrixScale(pose);
+          assert(scale.distanceTo(unitScale) < 1e-5, label);
+        }
+        start.setFromMatrixPosition(before);
+        travel.setFromMatrixPosition(after).sub(start);
+        assert(
+          Math.abs(travel.length() - 2 * delta * lane.speed) < 0.001,
+          label,
+        );
+        heading.copy(localForward).transformDirection(before);
+        assert(heading.dot(travel.normalize()) > 0.999, label);
+        heading.copy(localForward).transformDirection(after);
+        assert(heading.dot(travel) > 0.999, label);
+      }
+    }
+  }
+}
+
 test("Vesper inhabited districts preserve road, advertising views and complete architectural footprints", () => {
   const track = makeTrack(TRACK_INDEX.VESPER);
   const terrain = createTerrain(track);
@@ -206,6 +250,7 @@ test("Vesper commuter movement stays inside checked lanes and all tram piers cle
     }
   }
   assert(moving, "service vehicles actually move through the city");
+  assertContinuousFlight(city, traffic, lanes);
   const geometries = new Set(),
     materials = new Set();
   scene.traverse((mesh) => {
