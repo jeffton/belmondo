@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { railBed } from "./vesper-express.ts";
 import { lightStrip } from "./light-sources.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { region, type Survey } from "./relief.ts";
@@ -45,25 +46,12 @@ function transmitter(s: Survey, height: number, signal: number) {
 function studioLine(s: Survey) {
   const y = 154;
   s.box(blue, [0, y, 0], [1000, 15, 34]);
-  for (const side of [-1, 1])
-    s.box({ lit: 0xbb78a6 }, [0, y + 3, side * 17], [1000, 4, 2]);
+  railBed(s, 0, y, 0, 1000);
   for (const x of [-360, -195, -30, 135, 300]) {
     const ground = s.footing(x, 0, 42, 42, night);
     s.box(blue, [x, (ground + y) / 2, 0], [24, y - ground, 27]);
     for (const side of [-1, 1])
       s.beam(aluminium, [x, y - 59, 0], [x + 54 * side, y - 7, 0], 22, 10);
-  }
-}
-
-export function studioExpress(s: Survey) {
-  for (const x of [-112.5, -37.5, 37.5, 112.5]) {
-    s.box(night, [x, 17, 0], [73, 21, 23]);
-    s.box(brass, [x, 27, 0], [73, 5, 25]);
-    for (const side of [-1, 1]) {
-      s.box({ lit: porcelain }, [x, 19, side * 11], [58, 8, 3]);
-      for (const dx of [-17, 0, 17])
-        s.box(night, [x + dx, 19, side * 12], [4, 10, 3]);
-    }
   }
 }
 

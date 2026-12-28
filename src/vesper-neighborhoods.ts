@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
-import { studioExpress } from "./vesper-midtown.ts";
+import { railBed, studioExpress } from "./vesper-express.ts";
 import { VESPER_STREET_DATUM } from "./metropolis-course.ts";
 import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
 
@@ -403,7 +403,7 @@ function northBank(s: Block) {
 
 function southExpress(s: Block) {
   s.box(slate, [1082, 247, 19], [1412, 15, 33]);
-  s.box({ lit: 0xb77a85 }, [1082, 249, 2], [1412, 5, 3]);
+  railBed(s, 1082, 247, 19, 1412);
   for (const x of [433, 696, 919, 1160, 1447, 1731]) {
     s.box(lagoon, [x, 120, 19], [31, 241, 31]);
     for (const sign of [-1, 1])
@@ -413,8 +413,8 @@ function southExpress(s: Block) {
     s.box(slate, [x, 225, 19], [172, 32, 81]);
     s.box({ lit: apricot }, [x, 233, 19], [176, 6, 85]);
     for (const side of [-1, 1])
-      s.box(lilac, [x, 260, 19 + side * 33], [170, 45, 13]);
-    s.box(lagoon, [x, 287, 19], [191, 12, 88]);
+      s.box(lilac, [x, 262, 19 + side * 33], [170, 49, 13]);
+    s.box(lagoon, [x, 292, 19], [191, 12, 88]);
   }
   crown(s, [1640, 267, 121, 105, 341], slate, aqua, -1);
   crown(s, [1491, 300, 87, 107, 267], lagoon, lavender, 1);
@@ -506,7 +506,7 @@ export function buildVesperNeighborhoods(
   studioExpress(siteFrame(batch, new THREE.Vector3(), 0, environment));
   const studio = new THREE.Group();
   studio.name = "vesper-studio-express";
-  batch.mount(studio, studio.name, textures);
+  batch.mount(studio, studio.name, { ...textures, concrete: textures.paint });
   const south = studio.clone();
   south.name = "vesper-south-express";
   scene.add(studio, south);
