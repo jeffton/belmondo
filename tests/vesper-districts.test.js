@@ -232,7 +232,10 @@ test("Vesper commuter movement stays inside checked lanes and all tram piers cle
         traffic.getMatrixAt(index * 3 + car, matrix);
         scale.setFromMatrixScale(matrix);
         if (index === 0 && car === 0 && !matrix.equals(first)) moving = true;
-        if (scale.lengthSq() === 0) continue;
+        assert(
+          scale.distanceTo(new THREE.Vector3(1, 1, 1)) < 1e-5,
+          `${lane.kind} stays full size`,
+        );
         for (let vertex = 0; vertex < positions.count; vertex++) {
           const p = new THREE.Vector3()
             .fromBufferAttribute(positions, vertex)

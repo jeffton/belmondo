@@ -705,7 +705,6 @@ function placeCommuter(
     0.26 * Math.sin(angle),
     "YXZ",
   );
-  transform.scale.setScalar(1);
 }
 
 /** Small continuous city traffic in measured, road-clear air/street lanes. */
@@ -763,19 +762,13 @@ export function buildVesperTraffic(
         if (lane.turnRadius) {
           placeCommuter(transform, lane, time, car);
         } else {
-          const cycle = lane.length + 65;
+          const travel = lane.length / 2 - 16;
           const along =
-            ((time * lane.speed + 120 - car * 16) % cycle) - cycle / 2;
-          const reveal = THREE.MathUtils.clamp(
-            (lane.length / 2 - Math.abs(along)) / 12,
-            0,
-            1,
-          );
+            travel * Math.sin((time * lane.speed) / travel) + (1 - car) * 16;
           transform.position
             .copy(lane.center)
             .addScaledVector(lane.forward, along * lane.direction);
           transform.rotation.set(0, lane.yaw, 0);
-          transform.scale.setScalar(reveal);
         }
         transform.updateMatrix();
         traffic.setMatrixAt(index * 3 + car, transform.matrix);
