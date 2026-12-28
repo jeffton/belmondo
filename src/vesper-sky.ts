@@ -43,14 +43,22 @@ export function vesperFacade(
   if (local > 0.88 || level < 0.16) return color;
   const warm = tower % 5 !== 2;
   const lamp = warm ? [231, 154, 95] : [99, 197, 212];
-  const bay = Math.floor(local * 14);
+  const bay = Math.floor((local - 0.28) / 0.14);
   const floor = Math.floor(latitude * 148);
   const row = (floor + 2 * tower) % (5 + (tower % 3));
-  const shaft = tower % 4 === 0 && bay === 4;
-  const crown = level > 0.94 && local > 0.38 && local < 0.63;
-  if (side || (!shaft && !crown && (level > 0.85 || row > 2))) return color;
+  const shaft = tower % 4 === 0 && bay === 0 && level < 0.84;
+  const crown = tower % 3 !== 0 && level > 0.94 && local > 0.37 && local < 0.63;
+  if (bay < 0 || bay > 3 || (!shaft && !crown && (level > 0.83 || row > 2)))
+    return color;
   const dark = (bay * 3 + tower + Math.floor(floor / 4)) % 7 < 2;
-  const intensity = crown ? 0.85 : shaft ? 0.52 : row === 0 ? 0.69 : 0.3;
-  const light = intensity * (dark ? 0.14 : 1);
+  const light = crown
+    ? 0.78
+    : shaft
+      ? 0.52
+      : dark
+        ? 0.1
+        : row === 0
+          ? 0.64
+          : 0.3;
   return color.map((v, i) => v + light * (lamp[i] - v));
 }

@@ -434,7 +434,6 @@ function southExpress(s: Block) {
 }
 
 function southQuarters(s: Block) {
-  southExpress(s);
   avenue(s, -1810, -348, 0, [-1558, -1123, -716]);
   flats(
     s,
@@ -496,6 +495,12 @@ export function buildVesperNeighborhoods(
   for (const [name, x, z, yaw, build] of quarters) {
     const batch = scenicBatch("spill", nightGlazing(textures));
     const origin = new THREE.Vector3(x, VESPER_STREET_DATUM, z);
+    if (build === southQuarters) {
+      // The elevated line is hundreds of metres beyond the road's light volume.
+      southExpress(
+        siteFrame({ ...batch, lights: null }, origin, yaw, environment),
+      );
+    }
     build(siteFrame(batch, origin, yaw, environment));
     const root = new THREE.Group();
     root.name = "vesper-" + name;
