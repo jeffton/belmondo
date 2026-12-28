@@ -1,7 +1,7 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { region, type Survey } from "./relief.ts";
-import type { SitePoint } from "./scenic-site.ts";
+import { scenicBatch, siteFrame, type SitePoint } from "./scenic-site.ts";
 import type { Track } from "./track.ts";
 
 const iron = 0x364448,
@@ -23,8 +23,8 @@ function unloadingHouse(s: Survey, x: number, y: number) {
     }
   }
   s.box(teal, [x, level + 9, 0], [118, 20, 96]);
-  s.box(shadow, [x, y - 20, 0], [98, 42, 84]);
-  s.box(paint, [x, y + 3, 0], [130, 13, 104]);
+  s.box(shadow, [x, y - 20, 0], [98, 42, 136]);
+  s.box(paint, [x, y + 3, 0], [130, 13, 145]);
   s.box(teal, [x, y + 18, 0], [86, 20, 72]);
   s.box(shadow, [x, y + 20, 0], [89, 8, 77]);
   s.box(ivory, [x, y + 29, 0], [100, 5, 85]);
@@ -50,15 +50,22 @@ function trestle(s: Survey, x: number, y: number) {
         }
       }
     }
-    s.beam(teal, leg(side, side, 0.75), [x, y - 8, side * 31], 10);
-    s.box(shadow, [x, y - 3, side * 29], [44, 9, 9]);
-    s.box(ivory, [x, y - 8, side * 29], [46, 4, 12]);
+    s.beam(teal, leg(side, side, 0.75), [x, y + 1, side * 26], 7);
+    s.box(shadow, [x, y + 3, side * 45], [44, 9, 9]);
+    s.box(ivory, [x, y + 8, side * 45], [46, 4, 12]);
   }
-  s.box(iron, [x, y - 6, 0], [24, 11, 77]);
-  s.box(paint, [x, y + 3, 0], [21, 7, 42]);
+  s.box(iron, [x, y + 3, 0], [24, 11, 98]);
+  s.box(paint, [x, y + 10, 0], [21, 7, 42]);
 }
 
-function oreway(s: Survey) {
+const orewayYaw = 0.42;
+
+function oreway(
+  s: Survey,
+  root: THREE.Object3D,
+  textures: CircuitTextures,
+  environment: EnvironmentSurface,
+) {
   const towers: [number, number][] = [
     [-1380, 335],
     [-640, 369],
@@ -67,29 +74,64 @@ function oreway(s: Survey) {
   ];
   unloadingHouse(s, ...towers[0]);
   unloadingHouse(s, ...towers[3]);
+  const cable: THREE.Vector3[] = [];
   for (let i = 1; i < towers.length; i++) {
     const [a, p] = towers[i - 1],
       [b, q] = towers[i];
     if (i < towers.length - 1) trestle(s, b, q);
-    for (const side of [-1, 1]) {
-      const cable = (t: number): SitePoint => [
-        a + t * (b - a),
-        p + t * (q - p) - t * (1 - t) * (b - a) * 0.14,
-        side * 29,
-      ];
-      for (let j = 0; j < 12; j++) {
-        const hook = cable(j / 12);
-        s.beam(shadow, hook, cable((j + 1) / 12), 2.7);
-        if (j % 4 !== (side === 1 ? 1 : 3)) continue;
-        const [x, y, z] = hook;
-        s.box(iron, hook, [15, 5, 6]);
-        for (const dx of [-11, 11]) s.beam(iron, hook, [x + dx, y - 16, z], 3);
-        s.drum(side < 0 ? teal : paint, [x, y - 26, z], 9, 18, 16, 4);
-        s.drum(ivory, [x, y - 16, z], 18, 20, 4, 4);
-        if (side > 0) s.drum(iron, [x, y - 12, z], 17, 3, 6, 4);
-      }
+    for (let j = 0; j < 12; j++) {
+      const t = j / 12;
+      cable.push(
+        new THREE.Vector3(
+          a + t * (b - a),
+          p + t * (q - p) - t * (1 - t) * (b - a) * 0.14,
+          0,
+        ),
+      );
     }
   }
+  cable.push(new THREE.Vector3(...towers[3], 0));
+  const path = new THREE.CurvePath<THREE.Vector3>();
+  for (let j = 1; j < cable.length; j++) {
+    const a = cable[j - 1],
+      b = cable[j];
+    path.add(new THREE.LineCurve3(a, b));
+    for (const z of [-45, 45])
+      s.beam(shadow, [a.x, a.y, z], [b.x, b.y, z], 2.7);
+  }
+  const length = path.getLength();
+  const transform = new THREE.Matrix4();
+  const point = new THREE.Vector3();
+  const lines = [-1, 1].map((side) => {
+    const tub = scenicBatch();
+    const kit = siteFrame(tub, new THREE.Vector3(), 0, environment);
+    kit.box(iron, [0, 0, 0], [15, 5, 6]);
+    for (const dx of [-11, 11]) kit.beam(iron, [0, 0, 0], [dx, -16, 0], 3);
+    kit.drum(side < 0 ? teal : paint, [0, -26, 0], 9, 18, 16, 4);
+    kit.drum(ivory, [0, -16, 0], 18, 20, 4, 4);
+    if (side > 0) kit.drum(iron, [0, -12, 0], 17, 3, 6, 4);
+    const template = new THREE.Group();
+    tub.mount(template, "ore-tub", textures);
+    const { geometry, material } = template.children[0] as THREE.Mesh;
+    const carriers = new THREE.InstancedMesh(geometry, material, 9);
+    carriers.name = "quarry-ore-carriers";
+    carriers.position.copy(s.point([0, 0, side * 45]));
+    carriers.rotation.y = orewayYaw;
+    carriers.boundingSphere = new THREE.Sphere().setFromPoints(cable);
+    carriers.boundingSphere.radius += 40;
+    root.add(carriers);
+    return (time: number) => {
+      for (let j = 0; j < carriers.count; j++) {
+        const phase = ((j + 0.25) / carriers.count + (time * 24) / length) % 1;
+        path.getPoint(side > 0 ? phase : 1 - phase, point);
+        carriers.setMatrixAt(j, transform.makeTranslation(point.x, point.y, 0));
+      }
+      carriers.instanceMatrix.needsUpdate = true;
+    };
+  });
+  return (time: number) => {
+    for (const move of lines) move(time);
+  };
 }
 
 function aqueduct(s: Survey) {
@@ -237,7 +279,12 @@ export function buildFaultlineWaterworks(
     crossing.finish();
   }
   const pit = district("oreway");
-  oreway(pit.local(240, 290, 0.42));
+  const moveOre = oreway(
+    pit.local(240, 290, orewayYaw),
+    scene,
+    enamel,
+    environment,
+  );
   pit.finish();
   const valley = region(scene, "quarry-aqueduct", textures, environment);
   aqueduct(valley.local(-120, -2354, 1.32));
@@ -249,4 +296,5 @@ export function buildFaultlineWaterworks(
   const west = district("orchard-glasshouses");
   conservatory(west.local(-1142, 1455, 0.32), 5);
   west.finish();
+  return moveOre;
 }

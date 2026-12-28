@@ -192,6 +192,26 @@ function terracedFields(
   }
 }
 
+function reservoirFarms(s: Survey) {
+  terracedFields(s, [
+    [-76, 33, 5, 6, 0xb9b954],
+    [-70, 32, 6, 8, 0x548440],
+    [-75, 27, 8, 4, 0xc69b50],
+    [-73, 21, 6, 5, 0x829e4a],
+    [-101, 42, 7, 10, 0x829e4a],
+    [-93, 40, 5, 14, 0xbda650],
+    [-99, 55, 9, 7, 0xb9b954],
+    [-98, 63, 12, 8, 0x719541],
+    [-85, 62, 6, 9, 0xc69b50],
+    [-78, 71, 7, 5, 0x9ca847],
+    [-70, 73, 8, 6, 0xbeb859],
+    [-61, 73, 6, 5, 0x548440],
+  ]);
+  gable(s, -2083, 1440, 102, 49, 39, slate);
+  gable(s, -2166, 1451, 38, 53, 43, clay);
+  gable(s, -2028, 1508, 74, 39, 29, clay);
+}
+
 function meadows(s: Survey) {
   terracedFields(s, [
     [-99, 77, 12, 8, 0xc0ad57],
@@ -338,6 +358,14 @@ export function buildFaultlineCountry(
   const township = region(scene, "faultline-crofts", textures, environment);
   meadows(township.local(0, 0));
   township.finish();
+  const farms = region(
+    scene,
+    "faultline-reservoir-farms",
+    textures,
+    environment,
+  );
+  reservoirFarms(farms.local(0, 0));
+  farms.finish();
   const copperworks = region(
     scene,
     "faultline-rim-smelter",

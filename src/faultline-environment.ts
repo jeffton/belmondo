@@ -350,9 +350,12 @@ export function buildFaultlineEnvironment(
       box("pale", p.clone().add(new THREE.Vector3(0, -3, 0)), [16, 2, 18]);
     }
   }
-  buildFaultlineMachinery(root, terrain.heightAt(220, -350), 220, -350);
-  const machine = root.getObjectByName("faultline-excavator")!;
-  machine.scale.setScalar(1.4);
+  const animateLandmark = buildFaultlineMachinery(
+    root,
+    terrain.heightAt(220, -350),
+    220,
+    -350,
+  );
   const transferFoot = terrain.heightAt(beltB.x, beltB.z);
   box(
     "teal",
@@ -629,6 +632,7 @@ export function buildFaultlineEnvironment(
   root.userData.renderBudget = { drawBatches, triangles, instances };
   return {
     group: root,
+    animateLandmark,
     naturalMap,
     terrain,
     heightAt: terrain.heightAt,

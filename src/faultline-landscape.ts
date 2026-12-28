@@ -1,8 +1,13 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { buildFaultlineWaterworks } from "./faultline-waterworks.ts";
-import { scenicSite, type SitePoint } from "./scenic-site.ts";
+import {
+  scenicSite,
+  scenicBatch,
+  siteFrame,
+  type SitePoint,
+} from "./scenic-site.ts";
 
 type Site = ReturnType<typeof scenicSite>;
 type Cut = [station: number, setback: number, height: number, seam: number];
@@ -373,7 +378,13 @@ function crusher(site: Site) {
   site.finish();
 }
 
-function windingHouse(site: Site) {
+function windingHouse(
+  site: Site,
+  textures: CircuitTextures,
+  environment: EnvironmentSurface,
+) {
+  const batch = scenicBatch();
+  const wheel = siteFrame(batch, new THREE.Vector3(), 0, environment);
   const y = site.footing(0, 0, 66, 72, slate);
   site.box(steel, [0, y + 11, 0], [64, 22, 68]);
   site.box(green, [0, y + 26, 0], [60, 8, 66]);
@@ -390,22 +401,32 @@ function windingHouse(site: Site) {
   for (const x of [-13, 13]) {
     const p = (angle: number): SitePoint => [
       x,
-      y + 142 + 20 * Math.sin(angle),
-      -23 + 20 * Math.cos(angle),
+      20 * Math.sin(angle),
+      20 * Math.cos(angle),
     ];
     for (let i = 0; i < 12; i++) {
       const a = p((i * Math.PI) / 6),
         b = p(((i + 1) * Math.PI) / 6);
-      site.beam(safety, a, b, 6, 4);
-      if (!(i % 2)) site.beam(safety, [x, y + 142, -23], a, 3, 3);
+      wheel.beam(safety, a, b, 6, 4);
+      if (!(i % 2)) wheel.beam(i === 0 ? cream : safety, [x, 0, 0], a, 3, 3);
     }
-    site.box(steel, [x, y + 136, -23], [10, 18, 10]);
-    site.beam(steel, [x, y + 161, -16], [x, y + 39, 131], 2);
+    site.box(steel, [x * 1.7, y + 142, -23], [7, 30, 10]);
+    site.beam(steel, [x, y + 170, -10], [x, y + 39, 131], 2);
   }
   const low = site.footing(0, 132, 54, 49, slate, y + 3);
   site.box(green, [0, (low + y + 41) / 2, 132], [52, y + 41 - low, 48]);
   site.box(cream, [0, y + 42, 132], [56, 5, 50]);
-  site.finish();
+  site.box(steel, [0, y + 154, -23], [49, 6, 6]);
+  const frame = new THREE.Group();
+  frame.position.copy(site.point([0, y + 154, -23]));
+  const forward = site.point([0, y + 154, -22]).sub(frame.position);
+  frame.rotation.y = Math.atan2(forward.x, forward.z);
+  const wheels = new THREE.Group();
+  wheels.name = "quarry-winding-wheels";
+  batch.mount(wheels, wheels.name, textures);
+  frame.add(wheels);
+  site.finish().add(frame);
+  return wheels;
 }
 
 function incline(
@@ -607,12 +628,16 @@ export function buildFaultlineLandscape(
   textures: CircuitTextures,
   environment: EnvironmentSurface,
 ) {
-  buildFaultlineWaterworks(scene, track, textures, environment);
+  const oreway = buildFaultlineWaterworks(scene, track, textures, environment);
   const strata = { ...textures, concrete: environment.naturalMap! };
   const site = (name: string, u: number, d = 0, b = 0, palette = textures) =>
     scenicSite(scene, "quarry-" + name, track, palette, environment, u, d, b);
   excavations(track, (name, u, b) => site(name, u, 0, b, strata));
-  windingHouse(site("east-headgear", 0.455, -139));
+  const east = windingHouse(
+    site("east-headgear", 0.455, -139),
+    textures,
+    environment,
+  );
   blastFace(site("blast-rim", 0.483, -172, 0, strata), [
     [-49, -139, 79, 115, 142, -33, 0xac765e],
     [13, -68, 88, 103, 103, 21, 0xc79962],
@@ -636,7 +661,19 @@ export function buildFaultlineLandscape(
   ]);
   crusher(site("ore-bin", 0.522, 111));
   hauler(site("haul-truck", 0.53, 66));
-  windingHouse(site("smelter-headgear", 0.559, 135));
+  const smelter = windingHouse(
+    site("smelter-headgear", 0.559, 135),
+    textures,
+    environment,
+  );
+  const excavator = environment.animateLandmark;
+  environment.animateLandmark = (time) => {
+    excavator?.(time);
+    oreway(time);
+    east.rotation.x = 1.18 * time;
+    smelter.rotation.x = -1.05 * time;
+  };
+  environment.animateLandmark(0);
   const woods = (
     name: string,
     u: number,

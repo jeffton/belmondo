@@ -6,7 +6,7 @@ export function buildFaultlineMachinery(
   floorY: number,
   centerX: number,
   centerZ: number,
-): void {
+) {
   const root = new THREE.Group();
   root.name = "faultline-excavator";
   root.position.set(centerX, floorY, centerZ);
@@ -48,12 +48,16 @@ export function buildFaultlineMachinery(
 
   const box = new THREE.BoxGeometry(1, 1, 1);
   const cylinder = new THREE.CylinderGeometry(0.5, 0.5, 1, 12, 1, false);
+  const wheel = new THREE.Group();
+  wheel.position.set(47, 68, 0);
+  root.add(wheel);
   const batches = new Map<
     string,
     {
       geometry: THREE.BufferGeometry;
       material: THREE.Material;
       matrices: THREE.Matrix4[];
+      parent: THREE.Group;
     }
   >();
   const transform = new THREE.Object3D();
@@ -64,15 +68,16 @@ export function buildFaultlineMachinery(
     position: THREE.Vector3,
     scale: THREE.Vector3,
     rotation = new THREE.Euler(),
+    parent = root,
   ) {
     transform.position.copy(position);
     transform.rotation.copy(rotation);
     transform.scale.copy(scale);
     transform.updateMatrix();
-    const key = `${geometry === box ? "box" : "cylinder"}:${material.uuid}`;
+    const key = `${parent.id}:${geometry === box ? "box" : "cylinder"}:${material.uuid}`;
     let batch = batches.get(key);
     if (!batch) {
-      batch = { geometry, material, matrices: [] };
+      batch = { geometry, material, matrices: [], parent };
       batches.set(key, batch);
     }
     batch.matrices.push(transform.matrix.clone());
@@ -87,6 +92,7 @@ export function buildFaultlineMachinery(
     sy: number,
     sz: number,
     rotation = new THREE.Euler(),
+    parent = root,
   ) {
     addPart(
       box,
@@ -94,6 +100,7 @@ export function buildFaultlineMachinery(
       new THREE.Vector3(x, y, z),
       new THREE.Vector3(sx, sy, sz),
       rotation,
+      parent,
     );
   }
 
@@ -104,6 +111,7 @@ export function buildFaultlineMachinery(
     radius: number,
     length: number,
     material: THREE.Material,
+    parent = root,
   ) {
     addPart(
       cylinder,
@@ -111,6 +119,7 @@ export function buildFaultlineMachinery(
       new THREE.Vector3(x, y, z),
       new THREE.Vector3(radius * 2, length, radius * 2),
       new THREE.Euler(0, 0, Math.PI / 2),
+      parent,
     );
   }
 
@@ -237,26 +246,36 @@ export function buildFaultlineMachinery(
   );
 
   // Bucket wheel: a vertical, faceted disk on a transverse axle with bold teeth.
-  const wheelX = 47;
-  const wheelY = 68;
-  roller(wheelX, wheelY, 0, 16.5, 8.5, materials.tealShade);
-  roller(wheelX, wheelY, -4.8, 7.2, 2.2, materials.steel);
-  roller(wheelX, wheelY, 4.8, 7.2, 2.2, materials.steel);
-  roller(wheelX, wheelY, -6.1, 2.8, 1.5, materials.tooth);
-  roller(wheelX, wheelY, 6.1, 2.8, 1.5, materials.tooth);
+  roller(0, 0, 0, 16.5, 8.5, materials.tealShade, wheel);
+  for (const sign of [-1, 1]) {
+    roller(sign * 4.8, 0, 0, 7.2, 2.2, materials.steel, wheel);
+    roller(sign * 6.1, 0, 0, 2.8, 1.5, materials.tooth, wheel);
+    beam(
+      materials.tooth,
+      sign * 4.4,
+      10,
+      0,
+      1,
+      11,
+      3,
+      new THREE.Euler(),
+      wheel,
+    );
+  }
   for (let i = 0; i < 16; i++) {
     const angle = (i / 16) * Math.PI * 2;
-    const y = wheelY + Math.sin(angle) * 16.9;
+    const y = -Math.sin(angle) * 16.9;
     const z = Math.cos(angle) * 16.9;
     beam(
       materials.tooth,
-      wheelX,
+      0,
       y,
       z,
       5.2,
       4.6,
       3.8,
       new THREE.Euler(angle, 0, 0),
+      wheel,
     );
   }
   // Short intake chute and a discharge lip beneath the wheel.
@@ -288,13 +307,18 @@ export function buildFaultlineMachinery(
     roller(beltCenterX, 24.0, z, 1.6, 12.2, materials.track);
   }
 
-  for (const { geometry, material, matrices } of batches.values()) {
+  for (const { geometry, material, matrices, parent } of batches.values()) {
     const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.frustumCulled = true;
     matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
     mesh.instanceMatrix.needsUpdate = true;
-    root.add(mesh);
+    if (parent === wheel) mesh.name = "faultline-bucket-wheel";
+    parent.add(mesh);
   }
+  root.scale.setScalar(1.4);
+  return (time: number) => {
+    wheel.rotation.x = time * 0.68;
+  };
 }

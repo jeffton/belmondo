@@ -3,7 +3,7 @@ import type { Track } from "./track.ts";
 import type { CircuitTextures, EnvironmentSurface } from "./environment.ts";
 import { scenicSite, type SitePoint } from "./scenic-site.ts";
 
-import { buildSolarFurnaces } from "./solar-furnaces.ts";
+import { buildConcentrator, buildSolarFurnaces } from "./solar-furnaces.ts";
 import { buildSolarGrid } from "./solar-grid.ts";
 
 type Site = ReturnType<typeof scenicSite>;
@@ -140,6 +140,7 @@ function storage(site: Site, x: number, z: number, r: number, h: number) {
   site.drum(copper, [x, y + h * 0.95, z], r, r, h * 0.1, 12);
   site.drum(ivory, [x, y + h + 3, z], r * 0.98, r * 0.26, 6, 12);
   site.drum(iron, [x, y + h + 7, z], r * 0.26, r * 0.26, 3);
+  return y + h + 7;
 }
 
 function powerBlock(site: Site) {
@@ -219,8 +220,8 @@ export function buildSolarLandscape(
   saddle.finish();
   const crest = site("west-collector", 0.372, 248, 1);
   storage(crest, 0, 0, 21, 76);
-  storage(crest, 13, 57, 18, 44);
-  crest.finish();
+  const tankTop = storage(crest, 13, 57, 18, 44);
+  buildConcentrator(crest, textures, environment, tankTop);
 
   const bluff = strata("wind-gap", 0.398, -152, -1);
   butte(bluff, -16, -67, 82, 105, 126, -0.17, dune);

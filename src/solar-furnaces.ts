@@ -14,68 +14,103 @@ const ceramic = 0xffe6bb,
   vermilion = 0xf16832,
   carbon = 0x233141;
 
-function concentrators(
-  scene: THREE.Object3D,
+const dishRadius = 72;
+
+function trackingDish(
   textures: CircuitTextures,
   environment: EnvironmentSurface,
-  mirrors: [x: number, radius: number, z: number][],
 ) {
   const batch = scenicBatch("self-lit");
-  const root = new THREE.Group();
-  root.name = "solar-concentrators";
-  for (const [x, r, z] of mirrors) {
-    const site = siteFrame(
-      batch,
-      new THREE.Vector3(x, 0, z),
-      2.24,
-      environment,
+  const site = siteFrame(batch, new THREE.Vector3(), 0, environment);
+  const r = dishRadius;
+  const dish = (i: number, radius: number, depth: number): SitePoint => {
+    const a = (i * Math.PI) / 10;
+    const h = Math.sin(a) * radius;
+    return [
+      r * Math.cos(a) * radius,
+      r * (0.94 * h + 0.34 * (depth + 0.15)),
+      r * (0.94 * (depth + 0.15) - 0.34 * h),
+    ];
+  };
+  const focus = dish(0, 0, 0.79);
+  for (let i = 0; i < 20; i++) {
+    const edge = (radius: number, depth: number) =>
+      [dish(i, radius, depth), dish(i + 1, radius, depth)] as const;
+    const [a, b] = edge(1, 0.26);
+    const [c, d] = edge(1, 0.19);
+    site.face(ceramic, a, b, d, c);
+    site.face(alloy, c, d, dish(0, 0, -0.15));
+    if (i % 5 === 2) site.beam(carbon, a, focus, 2.8);
+    const [l, m] = edge(0.52, 0.07);
+    const [p, q] = edge(0.96, 0.26);
+    site.face(carbon, a, b, q, p);
+    const reflection = [
+      0x476792, 0x354968, 0x263953, 0x253550, 0x39527c, 0x708ca1, 0xf5c080,
+      0xffe7a5, 0xb38b71, 0x4c6d91,
+    ][i % 10];
+    batch.polygon({ lit: reflection }, [p, q, m, l].map(site.point));
+    batch.polygon(
+      { lit: i % 10 === 7 ? 0xefd2a1 : 0x20344c },
+      [l, m, dish(0, 0, 0)].map(site.point),
     );
-    const { footing, beam, drum } = site;
-    const base = footing(0, 0, 48, 40, umber);
-    const pivot = base + r * 1.33;
-    drum(carbon, [0, base + 5, 0], 24, 21, 10);
-    drum(vermilion, [0, base + 12, 0], 21, 21, 5);
-    for (const side of [-1, 1]) {
-      beam(ceramic, [side * 14, base + 13, 0], [side * 6, pivot, -10], 11, 17);
-      beam(alloy, [side * 9, pivot - 24, -10], [side * r * 0.6, pivot, 2], 5);
-    }
-    beam(carbon, [-22, pivot, -14], [22, pivot, -14], 17);
-    const dish = (i: number, radius: number, depth: number): SitePoint => {
-      const a = (i * Math.PI) / 10;
-      const h = Math.sin(a) * radius;
-      return [
-        r * Math.cos(a) * radius,
-        pivot + r * (0.94 * h + 0.34 * depth),
-        r * (0.94 * depth - 0.34 * h),
-      ];
-    };
-    const focus = dish(0, 0, 0.79);
-    for (let i = 0; i < 20; i++) {
-      const edge = (radius: number, depth: number) =>
-        [dish(i, radius, depth), dish(i + 1, radius, depth)] as const;
-      const [a, b] = edge(1, 0.26);
-      const [c, d] = edge(1, 0.19);
-      site.face(ceramic, a, b, d, c);
-      site.face(alloy, c, d, dish(0, 0, -0.15));
-      if (i % 5 === 2) beam(carbon, a, focus, 2.8);
-      const [l, m] = edge(0.52, 0.07);
-      const [p, q] = edge(0.96, 0.26);
-      site.face(carbon, a, b, q, p);
-      const reflection = [
-        0x476792, 0x354968, 0x263953, 0x253550, 0x39527c, 0x708ca1, 0xf5c080,
-        0xffe7a5, 0xb38b71, 0x4c6d91,
-      ][i % 10];
-      batch.polygon({ lit: reflection }, [p, q, m, l].map(site.point));
-      batch.polygon(
-        { lit: i % 10 === 7 ? 0xefd2a1 : 0x20344c },
-        [l, m, dish(0, 0, 0)].map(site.point),
-      );
-    }
-    site.box(vermilion, focus, [15, 15, 14]);
-    site.box({ lit: 0xffe8a3 }, [0, focus[1], focus[2] + 8], [10, 10, 3]);
   }
-  batch.mount(root, root.name, textures);
-  scene.add(root);
+  site.box(vermilion, focus, [15, 15, 14]);
+  site.box({ lit: 0xffe8a3 }, [0, focus[1], focus[2] + 8], [10, 10, 3]);
+  const head = new THREE.Group();
+  batch.mount(head, "solar-tracking-dishes", textures);
+  return head;
+}
+
+export function buildConcentrator(
+  crest: Site,
+  textures: CircuitTextures,
+  environment: EnvironmentSurface,
+  tankTop: number,
+) {
+  const x = 6,
+    z = 234;
+  const base = crest.footing(x, z, 63, 62, umber);
+  const pivot = base + dishRadius * 1.33;
+  crest.drum(carbon, [x, base + 8, z], 30, 25, 16);
+  crest.drum(vermilion, [x, base + 19, z], 25, 25, 7);
+  const axis = crest.point([x, pivot, z]);
+  const support = scenicBatch();
+  const kit = siteFrame(support, axis, 2.24, environment);
+  for (const side of [-1, 1]) {
+    kit.beam(
+      ceramic,
+      [side * 18, base + 19 - pivot, 0],
+      [side * 9, 0, 0],
+      14,
+      19,
+    );
+    kit.beam(alloy, [side * 12, -36, 0], [side * 27, 0, 0], 6);
+  }
+  kit.beam(carbon, [-29, 0, 0], [29, 0, 0], 18);
+  const level = Math.max(tankTop + 14, base + 43);
+  crest.beam(vermilion, [13, tankTop, 57], [13, level, 57], 7);
+  crest.beam(ceramic, [13, level, 57], [x, level, z], 8);
+  crest.beam(vermilion, [x, level, z], [x, base + 14, z], 8);
+  for (const t of [0.33, 0.67]) {
+    const a = 13 + t * (x - 13),
+      b = 57 + t * (z - 57);
+    const y = crest.footing(a, b, 18, 18, umber);
+    crest.beam(carbon, [a, y, b], [a, level, b], 9);
+    crest.box(vermilion, [a, level, b], [13, 12, 13]);
+  }
+  const station = crest.finish();
+  support.mount(station, "solar-trunnion", textures);
+  const head = trackingDish(textures, environment);
+  head.rotation.order = "YXZ";
+  head.rotation.y = 2.24;
+  head.position.copy(axis);
+  station.add(head);
+  const receiver = environment.animateLandmark;
+  environment.animateLandmark = (time) => {
+    receiver?.(time);
+    head.rotation.x = 0.22 * Math.sin(time * 0.52);
+  };
+  environment.animateLandmark(0);
 }
 
 type Site = ReturnType<typeof scenicSite>;
@@ -171,20 +206,6 @@ export function buildSolarFurnaces(
   environment: EnvironmentSurface,
 ) {
   const metal = { ...textures, concrete: textures.paint };
-  concentrators(scene, metal, environment, [
-    [-2200, 53, 923],
-    [-2380, 64, 1010],
-    [-2600, 80, 1150],
-    [-2800, 64, 1190],
-  ]);
-  concentrators(scene, metal, environment, [
-    [-3410, 77, 975],
-    [-3500, 63, 790],
-  ]);
-  concentrators(scene, metal, environment, [
-    [710, 64, -200],
-    [559, 87, -84],
-  ]);
   furnace(
     scenicSite(
       scene,
